@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.granuch.tomesmith.book.BookError
 import io.github.granuch.tomesmith.book.BookException
+import io.github.granuch.tomesmith.book.BookText
 import io.github.granuch.tomesmith.data.ReadingDao
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +22,7 @@ sealed interface ReaderState {
 
     class Ready(val book: OpenBook) : ReaderState {
         val segments = chapterSegments(book.content.chapters, book.content.length)
+        val text = BookText(book.content)
     }
 }
 

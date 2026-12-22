@@ -29,13 +29,16 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -57,6 +60,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import io.github.granuch.tomesmith.R
+import io.github.granuch.tomesmith.book.SearchResult
 import io.github.granuch.tomesmith.settings.TextSettings
 import io.github.granuch.tomesmith.ui.ActionButton
 import io.github.granuch.tomesmith.ui.PageColors
@@ -68,7 +72,7 @@ import java.util.Date
 import kotlinx.coroutines.delay
 
 /** What is shown over the page. */
-private enum class Overlay { NONE, MENU, TEXT, CONTENTS, NOTE }
+private enum class Overlay { NONE, MENU, TEXT, CONTENTS, NOTE, SEARCH, FOUND }
 
 /** How long the screen stays on without a page turn. After that the phone's own timeout applies. */
 private const val SCREEN_ON_MS = 5 * 60_000L
@@ -131,14 +135,35 @@ private fun OpenedBook(
     var overlay by rememberSaveable { mutableStateOf(Overlay.NONE) }
     /** The name of the footnote that is shown. */
     var note by rememberSaveable { mutableStateOf("") }
+    val words = rememberTextFieldState()
+    val query = words.text.toString()
+    // A chosen place belongs to the words it was found with.
+    var chosenHit by rememberSaveable { mutableIntStateOf(-1) }
+    var chosenFor by rememberSaveable { mutableStateOf("") }
+    val selectedHit = if (chosenFor == query) chosenHit else -1
+    val searched by produceState<SearchResult?>(null, state, query) {
+        // Not after every letter of a quickly typed word.
+        delay(200)
+        value = state.text.find(query)
+    }
+    val found = searched?.takeIf { it.query == query }
     var pager by remember { mutableStateOf<BookPagerView?>(null) }
     val jump: (Int) -> Unit = { offset ->
         onJump(offset)
         pager?.goTo(offset)
     }
     val jumpBack: () -> Unit = { onJumpBack()?.let { pager?.goTo(it) } }
-    BackHandler(enabled = overlay != Overlay.NONE && overlay != Overlay.MENU) { overlay = Overlay.NONE }
-    FullScreen(barsVisible = overlay == Overlay.MENU || overlay == Overlay.CONTENTS, darkPage = isDark(text.theme, isSystemInDarkTheme()))
+    val selectHit: (Int) -> Unit = { i ->
+        found?.hits?.getOrNull(i)?.let {
+            chosenHit = i
+            chosenFor = query
+            jump(it.start)
+        }
+    }
+    BackHandler(enabled = overlay != Overlay.NONE && overlay != Overlay.MENU) {
+        overlay = if (overlay == Overlay.FOUND) Overlay.SEARCH else Overlay.NONE
+    }
+    FullScreen(barsVisible = overlay == Overlay.MENU || overlay == Overlay.CONTENTS || overlay == Overlay.SEARCH, darkPage = isDark(text.theme, isSystemInDarkTheme()))
     KeepScreenOn(place.page)
     val colors = MaterialTheme.colorScheme
     val style = PageStyle(css(colors.pageText), css(colors.background), css(colors.primary), text)
@@ -176,13 +201,37 @@ private fun OpenedBook(
                         }
                     }
                     it.restyle(style)
+                    it.mark(if (overlay == Overlay.FOUND) found?.hits.orEmpty() else emptyList(), selectedHit)
                 },
             )
-            Progress(state, place, jumpBack)
+            Box {
+                Progress(state, place, jumpBack)
+                if (overlay == Overlay.FOUND) {
+                    FoundBar(
+                        selected = selectedHit,
+                        count = found?.hits?.size ?: 0,
+                        onList = { overlay = Overlay.SEARCH },
+                        onSelect = selectHit,
+                        onClose = { overlay = Overlay.NONE },
+                        modifier = Modifier.matchParentSize(),
+                    )
+                }
+            }
         }
         val ownFont = remember(text.ownFont) { text.ownFont?.let { fonts.ownFile(it.file) } }
         when (overlay) {
-            Overlay.NONE -> Unit
+            Overlay.NONE, Overlay.FOUND -> Unit
+            Overlay.SEARCH -> SearchPanel(
+                words = words,
+                result = found,
+                selected = selectedHit,
+                content = state.book.content,
+                onChoose = {
+                    overlay = Overlay.FOUND
+                    selectHit(it)
+                },
+                onClose = { overlay = Overlay.NONE },
+            )
             Overlay.NOTE -> NotePanel(
                 note = state.book.content.notes[note].orEmpty(),
                 text = text,
@@ -196,7 +245,7 @@ private fun OpenedBook(
                 onClose = { overlay = Overlay.NONE },
             )
             Overlay.MENU -> {
-                Menu(state.book.title, onText = { overlay = Overlay.TEXT }, onBack)
+                Menu(state.book.title, onSearch = { overlay = Overlay.SEARCH }, onText = { overlay = Overlay.TEXT }, onBack)
                 MenuBottom(
                     state = state,
                     place = place,

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
@@ -44,7 +45,7 @@ import io.github.granuch.tomesmith.R
 import kotlin.math.roundToInt
 
 @Composable
-internal fun Menu(title: String, onText: () -> Unit, onBack: () -> Unit) {
+internal fun Menu(title: String, onSearch: () -> Unit, onText: () -> Unit, onBack: () -> Unit) {
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
         Row(
             modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
@@ -52,6 +53,7 @@ internal fun Menu(title: String, onText: () -> Unit, onBack: () -> Unit) {
         ) {
             MenuButton(R.drawable.ic_back, R.string.back_to_library, onBack)
             Text(title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+            MenuButton(R.drawable.ic_search, R.string.search, onSearch)
             MenuButton(R.drawable.ic_text, R.string.text_settings, onText)
         }
         HorizontalDivider()
@@ -59,9 +61,14 @@ internal fun Menu(title: String, onText: () -> Unit, onBack: () -> Unit) {
 }
 
 @Composable
-internal fun MenuButton(@DrawableRes icon: Int, @StringRes label: Int, onClick: () -> Unit) {
-    Box(Modifier.size(56.dp).clickable(onClick = onClick, role = Role.Button), contentAlignment = Alignment.Center) {
-        Icon(painterResource(icon), stringResource(label), Modifier.size(24.dp))
+internal fun MenuButton(@DrawableRes icon: Int, @StringRes label: Int, onClick: () -> Unit, enabled: Boolean = true) {
+    Box(Modifier.size(56.dp).clickable(enabled, onClick = onClick, role = Role.Button), contentAlignment = Alignment.Center) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = stringResource(label),
+            modifier = Modifier.size(24.dp),
+            tint = if (enabled) LocalContentColor.current else MaterialTheme.colorScheme.outlineVariant,
+        )
     }
 }
 
