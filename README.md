@@ -2,9 +2,13 @@
 
 A free e-book reader for Android: a library that keeps itself in order, comfortable reading, and honest statistics about it. Without ads and accounts, and it never goes online by itself.
 
-| Library | Footnotes | Contents | Search |
+| Library | Reading | Quotes | Statistics |
 |---|---|---|---|
-| ![The library as a grid of covers](docs/images/library.png) | ![A footnote over the page](docs/images/footnote.png) | ![The table of contents in the black theme](docs/images/contents.png) | ![Every found place with the words around it](docs/images/search.png) |
+| ![The library as a grid of covers](docs/images/library.png) | ![A page in the dark theme with a marked quote](docs/images/reading.png) | ![Quotes and a note under the names of their books](docs/images/quotes.png) | ![A month of reading day by day](docs/images/statistics.png) |
+
+| Contents | Footnotes | Search |
+|---|---|---|
+| ![The table of contents in the black theme](docs/images/contents.png) | ![A footnote over the page](docs/images/footnote.png) | ![Every found place with the words around it](docs/images/search.png) |
 
 ## What it does
 
