@@ -45,6 +45,9 @@ class ContentBuilder(private val partLimit: Int = 40_000, private val mergeBelow
     private var pendingGap = false
     private var hasText = false
 
+    /** Where the text after the last page break begins. */
+    private var pageStart = 0
+
     private val anchors = HashMap<String, Int>()
     private val targets = HashSet<String>()
 
@@ -78,6 +81,9 @@ class ContentBuilder(private val partLimit: Int = 40_000, private val mergeBelow
         val kind = block ?: return
         while (open.isNotEmpty()) endStyle()
         if (blockLength > 0) {
+            // Many EPUB files hold several chapters. Close to the top of a page, for example under a picture or a
+            // line like "Part one", the title stays where it is.
+            if (kind == Block.TITLE && offset > partStart && offset - pageStart >= CHAPTER_AFTER) pendingBreak = true
             flushSeparators()
             hasText = true
             html.append('<').append(kind.open).append(" data-o=\"").append(offset).append("\">").append(body).append("</").append(kind.close).append('>')
@@ -189,10 +195,14 @@ class ContentBuilder(private val partLimit: Int = 40_000, private val mergeBelow
         parts += BookPart(html.toString(), partStart, offset - partStart)
         html.setLength(0)
         partStart = offset
+        pageStart = offset
     }
 
     private fun flushSeparators() {
-        if (pendingBreak) html.append("<div class=\"break\"></div>") else if (pendingGap) html.append("<div class=\"gap\"></div>")
+        if (pendingBreak) {
+            html.append("<div class=\"break\"></div>")
+            pageStart = offset
+        } else if (pendingGap) html.append("<div class=\"gap\"></div>")
         pendingBreak = false
         pendingGap = false
     }
@@ -209,6 +219,11 @@ class ContentBuilder(private val partLimit: Int = 40_000, private val mergeBelow
     }
 
     private fun attribute(value: String) = value.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;")
+
+    private companion object {
+        /** A title after at least so many characters begins a new page. */
+        const val CHAPTER_AFTER = 200
+    }
 }
 
 /** What a reference to a footnote looks like: `1`, `*`, `[12]`, `(a)`. */

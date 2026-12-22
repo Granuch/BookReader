@@ -58,7 +58,7 @@ font:${text.size}px/${text.lineHeight / 100f} $family;text-align:${if (text.just
 p,h2,h3,.image{padding:0 ${text.margin}px}
 p{margin:0;text-indent:1.5em;orphans:2;widows:2}
 h2,h3{text-align:left;hyphens:manual;line-height:1.25;break-after:avoid;break-inside:avoid}
-h2{font-size:1.35em;margin:0 0 .8em}h2+h2{margin-top:-.5em}h3{font-size:1.1em;margin:1em 0 .5em}
+h2{font-size:1.35em;margin:0 0 .8em}p+h2,.image+h2{margin-top:1.2em}h2+h2{margin-top:-.5em}h3{font-size:1.1em;margin:1em 0 .5em}
 .quote,.verse,.signature{margin-left:1.5em;text-indent:0}.quote{font-style:italic}.verse{text-align:left}.signature{text-align:right;font-style:italic}
 .item{text-indent:0;margin-left:1em}.gap{height:1em}.break{${if (text.scroll) "height:4em" else "break-before:column"}}
 .image{text-align:center;break-inside:avoid;margin:.5em 0}img{max-width:100%;max-height:92vh}

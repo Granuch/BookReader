@@ -69,6 +69,18 @@ class EpubParserTest {
         assertFalse(content.parts[0].html.contains("bad()"))
     }
 
+    @Test fun aChapterInTheMiddleOfAFileBeginsANewPage() {
+        val long = "word ".repeat(50).trim()
+        val file = "OEBPS/text/a one.xhtml" to
+            "<html><body><p>Part one</p><h1>One</h1><p>$long</p><h2></h2><h2>1.1</h2><h2>Number Twelve</h2><p>Short.</p><h2>1.2</h2><p>$long</p><h3>Deep</h3><p>End</p></body></html>"
+        val content = parser.content(epub(container, opf(), file, two, picture))
+        val text = content.parts.joinToString("") { it.plainText() }
+        content.parts.forEach { it.assertOffsets(text) }
+        val before = content.parts.first().html.split("<div class=\"break\"></div>").map { it.replace(Regex("<[^>]*>"), "|").replace(Regex("\\|+"), "|") }
+        // A title after a few words stays, and so do the smaller ones. The last page is the next file.
+        assertEquals(listOf("|Part one|One|$long|", "|1.1|Number Twelve|Short.|1.2|$long|Deep|End|", "|Two|Loose text|Inner|Deep|Item|"), before)
+    }
+
     @Test fun readsNewContents() {
         val nav = "OEBPS/nav.xhtml" to
             """<html xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="landmarks"><ol><li><a href="text/b.xhtml">Wrong</a></li></ol></nav>
