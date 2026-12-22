@@ -94,7 +94,7 @@ fun BookScreen(
                 }
             }
             Facts(details)
-            if (details.files.any { it.isOwn }) RemoveButton(book.title, onRemove)
+            RemoveButton(details, onRemove)
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -154,10 +154,12 @@ private fun Facts(details: BookDetails) {
     }
     Fact(stringResource(R.string.fact_added), dateAndTime(details.book.addedAt))
     for (file in details.files) {
-        val place = if (file.isOwn) stringResource(R.string.file_own) else if (file.path.isEmpty()) file.name else "${file.path}/${file.name}"
-        Fact(stringResource(R.string.fact_file), place, size(file, details.book.format.name))
+        Fact(stringResource(R.string.fact_file), place(file), size(file, details.book.format.name))
     }
 }
+
+@Composable
+private fun place(file: BookFileEntity): String = if (file.isOwn) stringResource(R.string.file_own) else if (file.path.isEmpty()) file.name else "${file.path}/${file.name}"
 
 @Composable
 private fun size(file: BookFileEntity, format: String): String =
@@ -175,19 +177,42 @@ private fun Fact(name: String, value: String, note: String? = null) {
     }
 }
 
-/** Only for a copy of our own: files in the folder belong to the user. */
+/** Names every file that goes, because the user cannot get them back here. */
 @Composable
-private fun RemoveButton(title: String, onRemove: () -> Unit) {
+private fun RemoveButton(details: BookDetails, onRemove: () -> Unit) {
     var asking by rememberSaveable { mutableStateOf(false) }
     Spacer(Modifier.height(12.dp))
-    TextButton({ asking = true }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.remove_from_library)) }
+    TextButton({ asking = true }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.delete_book)) }
     if (asking) {
         AlertDialog(
             onDismissRequest = { asking = false },
-            confirmButton = { TextButton({ asking = false; onRemove() }) { Text(stringResource(R.string.remove)) } },
+            confirmButton = { TextButton({ asking = false; onRemove() }) { Text(stringResource(R.string.delete)) } },
             dismissButton = { TextButton({ asking = false }) { Text(stringResource(R.string.cancel)) } },
-            title = { Text(title, style = MaterialTheme.typography.titleLarge) },
-            text = { Text(stringResource(R.string.remove_text)) },
+            title = { Text(stringResource(R.string.delete_title, details.book.title), style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (file in details.files) if (!file.isOwn) Text(place(file), color = MaterialTheme.colorScheme.onSurface)
+                    Text(stringResource(if (details.files.all { it.isOwn }) R.string.remove_text else R.string.delete_text))
+                }
+            },
         )
     }
+}
+
+/** Shown when the book could not be deleted. */
+@Composable
+fun RemovalDialog(problem: RemovalProblem?, onChooseFolder: () -> Unit, onClose: () -> Unit) {
+    if (problem == null) return
+    val close: @Composable () -> Unit = { TextButton(onClose) { Text(stringResource(if (problem == RemovalProblem.FAILED) R.string.close else R.string.cancel)) } }
+    val text = when (problem) {
+        RemovalProblem.PERMISSION -> R.string.delete_permission
+        RemovalProblem.OTHER_FOLDER -> R.string.delete_other_folder
+        RemovalProblem.FAILED -> R.string.delete_failed
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = if (problem == RemovalProblem.FAILED) close else ({ TextButton(onChooseFolder) { Text(stringResource(R.string.choose_folder)) } }),
+        dismissButton = if (problem == RemovalProblem.FAILED) null else close,
+        text = { Text(stringResource(text)) },
+    )
 }

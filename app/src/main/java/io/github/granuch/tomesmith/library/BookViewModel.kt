@@ -6,10 +6,11 @@ import io.github.granuch.tomesmith.book.folded
 import io.github.granuch.tomesmith.book.sortNameOf
 import io.github.granuch.tomesmith.data.BookEntity
 import io.github.granuch.tomesmith.data.BookFileEntity
+import io.github.granuch.tomesmith.data.BookRemover
 import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.LibraryBook
 import io.github.granuch.tomesmith.data.LibraryDao
-import io.github.granuch.tomesmith.data.OwnBooks
+import io.github.granuch.tomesmith.data.Removal
 import io.github.granuch.tomesmith.data.ShelfBookEntity
 import io.github.granuch.tomesmith.data.ShelfEntity
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,10 +21,16 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+enum class RemovalProblem { PERMISSION, OTHER_FOLDER, FAILED }
+
 /** Everything the page of one book shows. [stored] is what the file says. */
 data class BookDetails(val book: LibraryBook, val stored: BookEntity, val files: List<BookFileEntity>, val shelves: List<ShelfEntity>)
 
-class BookViewModel(private val bookId: Long, private val library: LibraryDao, private val own: OwnBooks) : ViewModel() {
+class BookViewModel(private val bookId: Long, private val library: LibraryDao, private val remover: BookRemover) : ViewModel() {
+    /** Why the book is still there after the user wanted to delete it. */
+    private val _problem = MutableStateFlow<RemovalProblem?>(null)
+    val problem: StateFlow<RemovalProblem?> = _problem.asStateFlow()
+
     /** Null until the data has arrived from the disk. */
     val state: StateFlow<BookDetails?> = combine(library.shownBook(bookId), library.bookChanges(bookId), library.fileChanges(bookId), library.shelves()) { book, stored, files, shelves ->
         if (book == null || stored == null) null else BookDetails(book, stored, files, shelves.sortedBy { folded(it.name) })
@@ -39,9 +46,22 @@ class BookViewModel(private val bookId: Long, private val library: LibraryDao, p
 
     fun remove(onRemoved: () -> Unit) {
         viewModelScope.launch {
-            own.remove(bookId)
-            onRemoved()
+            when (remover.remove(bookId)) {
+                Removal.DONE -> onRemoved()
+                Removal.NEEDS_PERMISSION -> _problem.value = RemovalProblem.PERMISSION
+                Removal.FAILED -> _problem.value = RemovalProblem.FAILED
+            }
         }
+    }
+
+    /** The user has chosen [folder] once more, to allow deleting in it. */
+    fun allowAndRemove(folder: String, onRemoved: () -> Unit) {
+        _problem.value = null
+        viewModelScope.launch { if (remover.allow(folder)) remove(onRemoved) else _problem.value = RemovalProblem.OTHER_FOLDER }
+    }
+
+    fun closeProblem() {
+        _problem.value = null
     }
 }
 

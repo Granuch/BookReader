@@ -11,12 +11,15 @@ import java.io.InputStream
 
 data class FolderFile(val documentId: String, val path: String, val name: String, val size: Long, val modifiedAt: Long)
 
-/** The folder with the user's books. It is only ever read. */
+/** The folder with the user's books. Nothing in it is changed, except when the user deletes a book. */
 interface BookFolder {
     /** Lists all files with subfolders, or throws [IOException] when any part of the folder cannot be read. */
     fun list(): List<FolderFile>
 
     fun open(documentId: String): InputStream
+
+    /** Throws [IOException] when the file is still there or was not there at all. */
+    fun delete(documentId: String)
 }
 
 /**
@@ -58,6 +61,16 @@ class SafBookFolder(private val resolver: ContentResolver, private val tree: Uri
         // Access revoked in the middle of a scan must not mark the book as damaged.
         throw IOException("Cannot open the file", e)
     } ?: throw IOException("Cannot open the file")
+
+    override fun delete(documentId: String) {
+        val deleted = try {
+            DocumentsContract.deleteDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, documentId))
+        } catch (e: RuntimeException) {
+            // A missing file and a missing permission arrive as different runtime exceptions.
+            throw IOException("Cannot delete the file", e)
+        }
+        if (!deleted) throw IOException("The file was not deleted")
+    }
 
     private companion object {
         val COLUMNS = arrayOf(
@@ -105,4 +118,10 @@ class SafFolderAccess(private val resolver: ContentResolver) : FolderAccess {
 fun folderName(folder: String): String {
     val id = DocumentsContract.getTreeDocumentId(folder.toUri())
     return id.substringAfter(':').ifEmpty { id.removeSuffix(":") }
+}
+
+/** Where the folder picker has to open to show [folder] at once. */
+fun folderStart(folder: String): Uri {
+    val tree = folder.toUri()
+    return DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
 }

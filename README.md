@@ -8,7 +8,7 @@ A free e-book reader for Android: a library that keeps itself in order, comforta
 
 ## What it does
 
-- **Library.** Choose the folder with your FB2 and EPUB books once. New, changed and deleted files are noticed by themselves, and nothing in the folder is ever changed. A book can also be opened from a file manager or shared from another app; Tomesmith then keeps its own copy, which can be removed on the page of the book.
+- **Library.** Choose the folder with your FB2 and EPUB books once. New, changed and deleted files are noticed by themselves, and nothing in the folder is changed unless you delete a book yourself. A book can also be opened from a file manager or shared from another app; Tomesmith then keeps its own copy, which can be deleted on the page of the book.
 - **Order.** Group the books by author, series, genre, status or shelves of your own, as covers or as a list, and search in them. A long press opens the page of a book with its annotation and details, where a wrong title, author or series can be corrected without changing the file.
 - **Moving from FBReader.** The settings can take over how far you are in your books.
 - **Reading.** Pages turn with a tap or a swipe. The font, its size, spacing, margins and colors can be changed, and sliding a finger along the left edge sets the brightness. A table of contents and a slider lead to any place in the book, and one tap leads back.
