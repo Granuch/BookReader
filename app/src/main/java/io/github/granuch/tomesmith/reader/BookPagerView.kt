@@ -33,7 +33,7 @@ import org.json.JSONArray
  *
  * The web pages never receive touches and run no scripts of their own.
  */
-class BookPagerView(context: Context) : FrameLayout(context) {
+class BookPagerView(context: Context) : FrameLayout(context), Pager {
     /** Called when a page has come to rest. [turned] is false for the page shown after opening. */
     var onPage: (page: Page, turned: Boolean) -> Unit = { _, _ -> }
     var onCenterTap: () -> Unit = {}
@@ -138,7 +138,7 @@ class BookPagerView(context: Context) : FrameLayout(context) {
     }
 
     /** Shows the page with the character [offset]. The page that was there stays until the new one is ready. */
-    fun goTo(offset: Int) {
+    override fun goTo(offset: Int) {
         finishAnimation()
         pendingTurns = 0
         anchor = offset

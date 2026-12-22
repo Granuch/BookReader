@@ -43,7 +43,7 @@ import io.github.granuch.tomesmith.ui.MenuButton
 import kotlin.math.roundToInt
 
 @Composable
-internal fun Menu(title: String, onSearch: () -> Unit, onText: () -> Unit, onBack: () -> Unit) {
+internal fun Menu(title: String, onSearch: (() -> Unit)?, onText: () -> Unit, onBack: () -> Unit) {
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
         Row(
             modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
@@ -51,7 +51,7 @@ internal fun Menu(title: String, onSearch: () -> Unit, onText: () -> Unit, onBac
         ) {
             MenuButton(R.drawable.ic_back, R.string.back_to_library, onBack)
             Text(title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-            MenuButton(R.drawable.ic_search, R.string.search, onSearch)
+            if (onSearch != null) MenuButton(R.drawable.ic_search, R.string.search, onSearch)
             MenuButton(R.drawable.ic_text, R.string.text_settings, onText)
         }
         HorizontalDivider()

@@ -7,7 +7,7 @@
     <string name="tab_settings">Settings</string>
 
     <string name="choose_folder_title">Where are your books?</string>
-    <string name="choose_folder_text">Choose the folder with your FB2, EPUB and TXT files. Tomesmith looks into its subfolders too, and changes nothing in it unless you delete a book yourself.</string>
+    <string name="choose_folder_text">Choose the folder with your FB2, EPUB, PDF and TXT files. Tomesmith looks into its subfolders too, and changes nothing in it unless you delete a book yourself.</string>
     <string name="choose_folder">Choose folder</string>
 
     <plurals name="book_count">
@@ -16,7 +16,7 @@
     </plurals>
     <string name="reading_folder">Looking for books…</string>
     <string name="no_books_title">No books here yet</string>
-    <string name="no_books_text">There are no FB2, EPUB or TXT files in the folder “%1$s”. Add some, or choose another folder in the settings.</string>
+    <string name="no_books_text">There are no FB2, EPUB, PDF or TXT files in the folder “%1$s”. Add some, or choose another folder in the settings.</string>
     <string name="percent_read">%1$d%% read</string>
 
     <string name="library_search">Title, author or series</string>
@@ -132,6 +132,8 @@
     <string name="search_next">Next place</string>
     <!-- Which of the found places is shown, for example "3 of 27". -->
     <string name="search_position">%1$d of %2$d</string>
+    <string name="page_of">Page %1$d of %2$d</string>
+    <string name="pdf_page_broken">This page cannot be shown</string>
     <string name="chapter_of">%1$d of %2$d</string>
 
     <string name="import_failed">The other app did not hand over the file. Try to open it again.</string>

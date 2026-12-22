@@ -8,15 +8,15 @@ A free e-book reader for Android: a library that keeps itself in order, comforta
 
 ## What it does
 
-- **Library.** Choose the folder with your FB2, EPUB and TXT books once. New, changed and deleted files are noticed by themselves, and nothing in the folder is changed unless you delete a book yourself. A book can also be opened from a file manager or shared from another app; Tomesmith then keeps its own copy, which can be deleted on the page of the book.
+- **Library.** Choose the folder with your FB2, EPUB, PDF and TXT books once. New, changed and deleted files are noticed by themselves, and nothing in the folder is changed unless you delete a book yourself. A book can also be opened from a file manager or shared from another app; Tomesmith then keeps its own copy, which can be deleted on the page of the book.
 - **Order.** Group the books by author, series, genre, status or shelves of your own, as covers or as a list, and search in them. A long press opens the page of a book with its annotation and details, where a wrong title, author or series can be corrected without changing the file.
 - **Moving from FBReader.** The settings can take over how far you are in your books.
-- **Reading.** Pages turn with a tap or a swipe. The font, its size, spacing, margins and colors can be changed, and sliding a finger along the left edge sets the brightness. A table of contents and a slider lead to any place in the book, and one tap leads back.
+- **Reading.** Pages turn with a tap or a swipe. A page of a PDF can be enlarged with two fingers or a double tap. The font, its size, spacing, margins and colors can be changed, and sliding a finger along the left edge sets the brightness. A table of contents and a slider lead to any place in the book, and one tap leads back.
 - **Footnotes, links and search.** Footnotes open over the page. The search lists every place with the words around it and marks them on the page.
 - **Statistics.** Reading time for today, for the week and for every book, measured by the pages that were really read.
 - **Backup.** Once a day the progress, statistics and settings are saved to a folder of your choice; the last ten copies are kept and can be restored.
 
-The project is young. Next come PDF and more detailed statistics. What has changed in every version is in the [changelog](CHANGELOG.md).
+The project is young. Next come more detailed statistics. What has changed in every version is in the [changelog](CHANGELOG.md).
 
 ## Install
 

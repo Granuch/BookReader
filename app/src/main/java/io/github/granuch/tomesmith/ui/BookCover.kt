@@ -1,5 +1,6 @@
 package io.github.granuch.tomesmith.ui
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -67,7 +68,8 @@ fun BookCover(cover: File?, title: String, authors: String?, id: Long, progress:
         if (cover == null || failed) {
             DrawnCover(title, authors, id)
         } else {
-            AsyncImage(cover, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, onError = { failed = true })
+            // A white cover, such as the first page of a PDF, would have no edges on white.
+            AsyncImage(cover, null, Modifier.fillMaxSize().border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.extraSmall), contentScale = ContentScale.Crop, onError = { failed = true })
         }
     }
 }

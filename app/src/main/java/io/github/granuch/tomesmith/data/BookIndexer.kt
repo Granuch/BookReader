@@ -3,6 +3,7 @@ package io.github.granuch.tomesmith.data
 import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.book.EpubParser
 import io.github.granuch.tomesmith.book.Fb2Parser
+import io.github.granuch.tomesmith.book.PdfParser
 import io.github.granuch.tomesmith.book.TxtParser
 import java.io.File
 import java.io.InputStream
@@ -15,6 +16,7 @@ class BookIndexer(
     private val fb2: Fb2Parser,
     private val epub: EpubParser,
     private val txt: TxtParser = TxtParser(),
+    private val pdf: PdfParser = PdfParser(),
 ) {
     /** Reads [content], whose hash is [hash], and links it with [file]. Returns the id of the book. */
     suspend fun add(content: File, hash: String, format: BookFormat, file: BookFileEntity, time: Long): Long {
@@ -22,6 +24,7 @@ class BookIndexer(
             BookFormat.FB2 -> fb2.metadata(content)
             BookFormat.EPUB -> epub.metadata(content)
             BookFormat.TXT -> txt.metadata(content)
+            BookFormat.PDF -> pdf.metadata(content)
         }
         val book = BookEntity(
             contentHash = hash,

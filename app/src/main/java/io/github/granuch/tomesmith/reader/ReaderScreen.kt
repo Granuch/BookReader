@@ -153,7 +153,7 @@ private fun OpenedBook(
         value = state.text.find(query)
     }
     val found = searched?.takeIf { it.query == query }
-    var pager by remember { mutableStateOf<BookPagerView?>(null) }
+    var pager by remember { mutableStateOf<Pager?>(null) }
     val jump: (Int) -> Unit = { offset ->
         onJump(offset)
         pager?.goTo(offset)
@@ -180,7 +180,31 @@ private fun OpenedBook(
         // menu does not lay out the pages again.
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
             ClockAndBattery()
-            AndroidView(
+            val pdf = state.book.pdf
+            if (pdf != null) {
+                val pdfLook = PdfLook(colors.background.toArgb(), colors.pageText.toArgb(), text.animation)
+                val broken = stringResource(R.string.pdf_page_broken)
+                AndroidView(
+                    factory = { context ->
+                        PdfPagerView(context).apply {
+                            this.onPage = { shown, turned -> latestOnPage(shown, turned) }
+                            this.onEdgeSlide = brightness::slide
+                            brokenPage = broken
+                            open(pdf, pdfLook, place.offset)
+                            pager = this
+                        }
+                    },
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    onRelease = {
+                        pager = null
+                        it.release()
+                    },
+                    update = {
+                        it.onCenterTap = { overlay = if (overlay == Overlay.NONE) Overlay.MENU else Overlay.NONE }
+                        it.restyle(pdfLook)
+                    },
+                )
+            } else AndroidView(
                 factory = { context ->
                     BookPagerView(context).apply {
                         this.onPage = { shown, turned -> latestOnPage(shown, turned) }
@@ -254,7 +278,7 @@ private fun OpenedBook(
                 onClose = { overlay = Overlay.NONE },
             )
             Overlay.MENU -> {
-                Menu(state.book.title, onSearch = { overlay = Overlay.SEARCH }, onText = { overlay = Overlay.TEXT }, onBack)
+                Menu(state.book.title, onSearch = if (state.book.pdf == null) ({ overlay = Overlay.SEARCH }) else null, onText = { overlay = Overlay.TEXT }, onBack)
                 MenuBottom(
                     state = state,
                     place = place,
@@ -274,7 +298,7 @@ private fun OpenedBook(
                 },
                 onClose = { overlay = Overlay.NONE },
             )
-            Overlay.TEXT -> TextPanel(text, ownFont, fontError, onText, onChooseFont, brightness, Modifier.align(Alignment.BottomCenter))
+            Overlay.TEXT -> TextPanel(text, state.book.pdf == null, ownFont, fontError, onText, onChooseFont, brightness, Modifier.align(Alignment.BottomCenter))
         }
     }
 }
@@ -335,7 +359,12 @@ private fun Progress(state: ReaderState.Ready, place: Place, onJumpBack: () -> U
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 val style = MaterialTheme.typography.labelMedium
                 Text(
-                    text = if (!shown || state.segments.size < 2) "" else stringResource(R.string.chapter_of, segmentAt(state.segments, place.offset) + 1, state.segments.size),
+                    text = when {
+                        !shown -> ""
+                        state.book.pdf != null -> stringResource(R.string.page_of, place.offset + 1, length)
+                        state.segments.size < 2 -> ""
+                        else -> stringResource(R.string.chapter_of, segmentAt(state.segments, place.offset) + 1, state.segments.size)
+                    },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = style,
                 )

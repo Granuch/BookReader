@@ -31,6 +31,7 @@ import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.library.percent
 import io.github.granuch.tomesmith.library.progress
+import io.github.granuch.tomesmith.library.thickness
 import io.github.granuch.tomesmith.ui.BookCover
 import io.github.granuch.tomesmith.ui.ScreenHeader
 import io.github.granuch.tomesmith.ui.duration
@@ -109,7 +110,7 @@ private fun BookRow(item: BookTime, coverFile: (String) -> File) {
     val book = item.book
     HorizontalDivider()
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        BookCover(book.coverFile?.let(coverFile), book.title, book.authors, book.id, book.progress, book.length, Modifier.width(50.dp))
+        BookCover(book.coverFile?.let(coverFile), book.title, book.authors, book.id, book.progress, book.thickness, Modifier.width(50.dp))
         Spacer(Modifier.width(6.dp))
         Column(Modifier.weight(1f)) {
             Text(book.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
