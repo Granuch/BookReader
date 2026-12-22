@@ -76,6 +76,8 @@ fun BookCover(cover: File?, title: String, authors: String?, id: Long, progress:
 
 private class CoverColors(val paper: Color, val ink: Color)
 
+private val PALE = Color(0xFFE5E1DA)
+
 private val CoverPalette = listOf(
     CoverColors(Color(0xFFE9B93A), Color(0xFF2A2008)),
     CoverColors(Color(0xFF1C2440), Color(0xFFF2E3D5)),
@@ -83,8 +85,11 @@ private val CoverPalette = listOf(
     CoverColors(Color(0xFF2F5D43), Color(0xFFEAF2DC)),
     CoverColors(Color(0xFF7FB9C4), Color(0xFF10303A)),
     CoverColors(Color(0xFF5B4A78), Color(0xFFF1ECF7)),
-    CoverColors(Color(0xFFE5E1DA), Color(0xFF7A1420)),
+    CoverColors(PALE, Color(0xFF7A1420)),
 )
+
+/** What one remembers of a drawn cover: its paper, or the ink when the paper is almost white. */
+internal fun drawnCoverColor(id: Long): Color = CoverPalette[id.mod(CoverPalette.size)].let { if (it.paper == PALE) it.ink else it.paper }
 
 /** A cover for books that have none. The color depends on the id, so it never changes and neighbors differ. */
 @Composable

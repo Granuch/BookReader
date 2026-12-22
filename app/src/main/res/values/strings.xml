@@ -172,10 +172,41 @@
     <!-- The language of this file, for the names of days and months. -->
     <string name="language" translatable="false">en</string>
     <string name="no_statistics">Your reading time will appear here after you read a few pages.</string>
-    <string name="time_today">today</string>
-    <string name="time_week">this week</string>
-    <string name="time_total">in total</string>
-    <string name="week_by_day">This week</string>
+    <string name="span_day">Day</string>
+    <string name="span_week">Week</string>
+    <string name="span_month">Month</string>
+    <string name="span_year">Year</string>
+    <string name="span_calendar">Calendar</string>
+    <string name="period_earlier">Earlier</string>
+    <string name="period_later">Later</string>
+    <string name="period_empty">Nothing was read in this time.</string>
+    <string name="today">Today</string>
+    <!-- Labels under a time, for example "5 h 12 min / in this week". -->
+    <string name="time_read">of reading</string>
+    <string name="time_per_day">per reading day</string>
+    <!-- For example "6 of 7". -->
+    <string name="days_of">%1$d of %2$d</string>
+    <plurals name="days_with_book">
+        <item quantity="one">day with a book</item>
+        <item quantity="other">days with a book</item>
+    </plurals>
+    <plurals name="sessions_count">
+        <item quantity="one">session</item>
+        <item quantity="other">sessions</item>
+    </plurals>
+    <string name="session_longest">longest session</string>
+    <string name="when_read">When you read</string>
+    <string name="by_day">Day by day</string>
+    <string name="by_month">Month by month</string>
+    <string name="calendar_hint">Minutes of reading. Tap a day to see more.</string>
+    <string name="time_of_day">Time of day</string>
+    <!-- The value of the highest bar of a chart. -->
+    <string name="chart_highest">up to %1$s</string>
+    <string name="sessions_of_day">Sessions</string>
+    <string name="sessions_longest">Longest sessions</string>
+    <string name="time_ever">Since the beginning</string>
+    <!-- A day or month and its reading time, for screen readers. -->
+    <string name="bar_value">%1$s: %2$s</string>
     <string name="time_by_book">Books</string>
     <string name="minutes">%1$d min</string>
     <string name="hours">%1$d h</string>

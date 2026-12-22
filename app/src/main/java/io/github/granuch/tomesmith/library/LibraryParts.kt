@@ -3,7 +3,6 @@ package io.github.granuch.tomesmith.library
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,9 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.DropdownMenu
@@ -33,13 +29,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -105,33 +97,6 @@ internal fun SearchRow(words: TextFieldState, onClose: () -> Unit) {
                 focus.requestFocus()
             })
         }
-    }
-}
-
-@Composable
-internal fun Groups(current: LibraryGroup, onChoose: (LibraryGroup) -> Unit) {
-    Column {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp).selectableGroup()) {
-            for (group in LibraryGroup.entries) {
-                val selected = group == current
-                val line = MaterialTheme.colorScheme.primary
-                Box(
-                    modifier = Modifier
-                        .height(48.dp)
-                        .selectable(selected, role = Role.Tab, onClick = { onChoose(group) })
-                        .drawBehind { if (selected) drawRect(line, Offset(12.dp.toPx(), size.height - 3.dp.toPx()), Size(size.width - 24.dp.toPx(), 3.dp.toPx())) }
-                        .padding(horizontal = 12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(group.label),
-                        color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = if (selected) FontWeight.Bold else null,
-                    )
-                }
-            }
-        }
-        HorizontalDivider()
     }
 }
 
@@ -236,7 +201,7 @@ internal fun LetterIndex(letters: List<String>, modifier: Modifier, onChoose: (I
     }
 }
 
-private val LibraryGroup.label: Int
+internal val LibraryGroup.label: Int
     get() = when (this) {
         LibraryGroup.ALL -> R.string.group_all
         LibraryGroup.AUTHORS -> R.string.group_authors
