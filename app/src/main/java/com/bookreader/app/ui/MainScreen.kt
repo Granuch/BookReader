@@ -1,0 +1,155 @@
+package com.bookreader.app.ui
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
+import com.bookreader.app.AppContainer
+import com.bookreader.app.R
+import com.bookreader.app.data.folderName
+import com.bookreader.app.library.LibraryScreen
+import com.bookreader.app.library.LibraryViewModel
+import com.bookreader.app.settings.SettingsScreen
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+
+@Serializable
+private data object LibraryRoute : NavKey
+
+@Serializable
+private data object SettingsRoute : NavKey
+
+private class Tab(val route: NavKey, @get:DrawableRes val icon: Int, @get:StringRes val label: Int)
+
+private val Tabs = listOf(
+    Tab(LibraryRoute, R.drawable.ic_library, R.string.tab_library),
+    Tab(SettingsRoute, R.drawable.ic_settings, R.string.tab_settings),
+)
+
+/** Connects the screens with the data and with each other. */
+@Composable
+fun MainScreen(container: AppContainer) {
+    // The library is always at the bottom, so Back leads to it from every other tab.
+    val backStack = rememberNavBackStack(LibraryRoute)
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folder: Uri? ->
+        if (folder != null) container.updater.chooseFolder(folder.toString())
+    }
+    val chooseFolder = { picker.launch(null) }
+
+    Scaffold(
+        bottomBar = {
+            TabBar(selected = backStack.last()) { route ->
+                while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+                if (route != LibraryRoute) backStack.add(route)
+            }
+        },
+        contentWindowInsets = WindowInsets.safeDrawing,
+    ) { padding ->
+        NavDisplay(
+            backStack = backStack,
+            onBack = { backStack.removeLastOrNull() },
+            entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
+            transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+            popTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+            predictivePopTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+            entryProvider = entryProvider {
+                entry<LibraryRoute> {
+                    val model = viewModel { LibraryViewModel(container.library, container.settings, container.updater) }
+                    LifecycleStartEffect(model) {
+                        model.refresh()
+                        onStopOrDispose { }
+                    }
+                    val state by model.state.collectAsStateWithLifecycle()
+                    state?.let { LibraryScreen(it, container.covers::file, chooseFolder, model::refresh, padding) }
+                }
+                entry<SettingsRoute> {
+                    val theme by container.settings.theme.collectAsStateWithLifecycle(null)
+                    val folder by container.settings.folder.collectAsStateWithLifecycle(null)
+                    theme?.let {
+                        SettingsScreen(
+                            theme = it,
+                            folderName = folder?.let(::folderName),
+                            onTheme = { chosen -> container.scope.launch { container.settings.setTheme(chosen) } },
+                            onChooseFolder = chooseFolder,
+                            contentPadding = padding,
+                        )
+                    }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun TabBar(selected: NavKey, onSelect: (NavKey) -> Unit) {
+    Column(
+        Modifier
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
+    ) {
+        HorizontalDivider()
+        Row(Modifier.fillMaxWidth().selectableGroup()) {
+            for (tab in Tabs) {
+                val active = tab.route == selected
+                val color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 60.dp)
+                        .selectable(selected = active, role = Role.Tab, onClick = { onSelect(tab.route) }),
+                    verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(painterResource(tab.icon), null, Modifier.size(22.dp), tint = color)
+                    Text(
+                        text = stringResource(tab.label),
+                        color = color,
+                        fontWeight = if (active) FontWeight.SemiBold else null,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+            }
+        }
+    }
+}

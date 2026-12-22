@@ -8,7 +8,6 @@ import com.bookreader.app.book.EpubParser
 import com.bookreader.app.book.Fb2Parser
 import java.io.File
 import java.io.IOException
-import java.io.InputStream
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -23,24 +22,6 @@ import org.junit.runner.RunWith
 /** Runs on a device against the real SQLite engine. */
 @RunWith(AndroidJUnit4::class)
 class LibraryScannerTest {
-    private class FakeFolder : BookFolder {
-        val files = LinkedHashMap<String, Pair<FolderFile, ByteArray>>()
-        var opened = 0
-        var broken = false
-
-        fun put(id: String, name: String, text: String, modifiedAt: Long = 1, path: String = "") {
-            val data = text.toByteArray()
-            files[id] = FolderFile(id, path, name, data.size.toLong(), modifiedAt) to data
-        }
-
-        override fun list(): List<FolderFile> = if (broken) throw IOException("No access") else files.values.map { it.first }
-
-        override fun open(documentId: String): InputStream {
-            opened++
-            return files.getValue(documentId).second.inputStream()
-        }
-    }
-
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val directory = File(context.cacheDir, "scanner-test")
     private lateinit var database: AppDatabase
@@ -76,6 +57,14 @@ class LibraryScannerTest {
         assertEquals("Степь", book.title)
         assertEquals("Антон Чехов, Второй", book.authors)
         assertEquals(BookStatus.PLANNED, book.status)
+    }
+
+    @Test fun booksFoundTogetherAreSortedByTitle() {
+        folder.put("1", "a.fb2", fb2("Б"))
+        folder.put("2", "b.fb2", fb2("В"))
+        folder.put("3", "c.fb2", fb2("А"))
+        scan()
+        assertEquals(listOf("А", "Б", "В"), books().map { it.title })
     }
 
     @Test fun doesNotReadUnchangedFilesAgain() {

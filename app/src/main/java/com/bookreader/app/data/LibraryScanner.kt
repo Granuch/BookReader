@@ -32,18 +32,22 @@ class LibraryScanner(
     /** Throws [IOException] and changes nothing when the folder cannot be listed. */
     suspend fun scan(folder: BookFolder): ScanResult = mutex.withLock {
         withContext(Dispatchers.IO) {
+            // A scan that was killed leaves its temporary copy behind.
+            temporary.deleteRecursively()
             val found = folder.list().filter { formatOf(it.name) != null }
             val known = library.files().associateBy { it.documentId }
             val outdated = library.booksWithOldMetadata(METADATA_VERSION).toSet()
 
             // New files go first: a moved book then never disappears from the library in between.
+            // Books found together get the same time, so that they are ordered by title.
+            val time = now()
             var added = 0
             var failed = 0
             for (file in found) {
                 ensureActive()
                 val old = known[file.documentId]
                 if (old != null && old.size == file.size && old.modifiedAt == file.modifiedAt && old.bookId !in outdated) continue
-                if (read(folder, file)) added++ else failed++
+                if (read(folder, file, time)) added++ else failed++
             }
             val gone = known.keys - found.map { it.documentId }.toSet()
             gone.chunked(500).forEach { library.removeFiles(it) }
@@ -51,7 +55,7 @@ class LibraryScanner(
         }
     }
 
-    private suspend fun read(folder: BookFolder, file: FolderFile): Boolean {
+    private suspend fun read(folder: BookFolder, file: FolderFile, time: Long): Boolean {
         val row = BookFileEntity(file.documentId, null, file.name, file.path, file.size, file.modifiedAt, null)
         temporary.mkdirs()
         val copy = File.createTempFile("scan", null, temporary)
@@ -71,7 +75,7 @@ class LibraryScanner(
                 seriesId = null,
                 seriesNumber = metadata.series?.number,
                 coverFile = metadata.cover?.let { covers.save(hash, it) },
-                addedAt = now(),
+                addedAt = time,
                 metadataVersion = METADATA_VERSION,
             )
             library.saveBook(book, metadata, row)

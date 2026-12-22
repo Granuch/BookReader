@@ -1,9 +1,11 @@
 package com.bookreader.app.data
 
 import android.content.ContentResolver
+import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import androidx.core.net.toUri
 import java.io.IOException
 import java.io.InputStream
 
@@ -50,12 +52,46 @@ class SafBookFolder(private val resolver: ContentResolver, private val tree: Uri
         return files
     }
 
-    override fun open(documentId: String): InputStream =
-        resolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, documentId)) ?: throw IOException("Cannot open the file")
+    override fun open(documentId: String): InputStream = try {
+        resolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, documentId))
+    } catch (e: RuntimeException) {
+        // Access revoked in the middle of a scan must not mark the book as damaged.
+        throw IOException("Cannot open the file", e)
+    } ?: throw IOException("Cannot open the file")
 
     private companion object {
         val COLUMNS = arrayOf(
             Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED,
         )
     }
+}
+
+/** Android's permission to read a folder, which survives restarts until the user revokes it. */
+interface FolderAccess {
+    /** Keeps the access that the folder picker has just given. */
+    fun keep(folder: String)
+
+    fun release(folder: String)
+
+    fun has(folder: String): Boolean
+
+    fun open(folder: String): BookFolder
+}
+
+class SafFolderAccess(private val resolver: ContentResolver) : FolderAccess {
+    override fun keep(folder: String) = resolver.takePersistableUriPermission(folder.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+    override fun release(folder: String) {
+        if (has(folder)) resolver.releasePersistableUriPermission(folder.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+
+    override fun has(folder: String): Boolean = resolver.persistedUriPermissions.any { it.uri == folder.toUri() && it.isReadPermission }
+
+    override fun open(folder: String): BookFolder = SafBookFolder(resolver, folder.toUri())
+}
+
+/** The folder as the user knows it, for example "Books/Classics". */
+fun folderName(folder: String): String {
+    val id = DocumentsContract.getTreeDocumentId(folder.toUri())
+    return id.substringAfter(':').ifEmpty { id.removeSuffix(":") }
 }
