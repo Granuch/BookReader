@@ -2,7 +2,9 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-22
+
+Bookmarks, quotes and notes, and statistics that answer more questions.
 
 ### Reading
 - Bookmarks: the ribbon in the menu puts one on the page, also in a PDF. All of them are listed next to the contents, with the words of the page.

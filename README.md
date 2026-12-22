@@ -14,10 +14,10 @@ A free e-book reader for Android: a library that keeps itself in order, comforta
 - **Reading.** Pages turn with a tap or a swipe, or the book scrolls as one long text (an experiment). A page of a PDF can be enlarged with two fingers or a double tap. The font, its size, spacing, margins and colors can be changed, and sliding a finger along the left edge sets the brightness. A table of contents, bookmarks and a slider lead to any place in the book, and one tap leads back.
 - **Quotes and notes.** Hold a finger on a word to select text: keep it as a quote, write a note about it, copy or share it, or look it up in a dictionary or translator that is installed on the phone.
 - **Footnotes, links and search.** Footnotes open over the page. The search lists every place with the words around it and marks them on the page.
-- **Statistics.** Days, weeks, months and years with their books, the hours when you read, and a calendar, measured by the pages that were really read.
-- **Backup.** Once a day the progress, statistics and settings are saved to a folder of your choice; the last ten copies are kept and can be restored.
+- **Statistics.** Days, weeks, months and years with their books, the hours when you read, your speed, and a calendar, measured by the pages that were really read.
+- **Backup.** Once a day the progress, quotes, statistics and settings are saved to a folder of your choice; the last ten copies are kept and can be restored.
 
-The project is young. Next come more detailed statistics. What has changed in every version is in the [changelog](CHANGELOG.md).
+The project is young. Next comes sending books to the phone over Wi-Fi. What has changed in every version is in the [changelog](CHANGELOG.md).
 
 ## Install
 
