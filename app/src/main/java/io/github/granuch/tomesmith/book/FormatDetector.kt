@@ -16,11 +16,12 @@ fun detectFormat(file: File): BookFormat? {
     }
     if (start.size > 1 && start[0] == 'P'.code.toByte() && start[1] == 'K'.code.toByte()) {
         return try {
-            ZipFile(file).use { zip ->
+            openZip(file).use { zip ->
                 val names = zip.entries().asSequence().map { it.name.lowercase() }.toList()
                 when {
                     names.any { it == "meta-inf/container.xml" || it.endsWith(".opf") } -> BookFormat.EPUB
                     names.any { it.endsWith(".fb2") } -> BookFormat.FB2
+                    isComic(names) -> BookFormat.CBZ
                     else -> null
                 }
             }
@@ -42,6 +43,28 @@ fun detectFormat(file: File): BookFormat? {
         file.length() >= MIN_TEXT_BYTES && isPlainText(start) -> BookFormat.TXT
         else -> null
     }
+}
+
+/**
+ * Old programs write the names of files in the encoding of their computer. As UTF-8 such names cannot be read:
+ * Java refuses the archive, and Android puts question marks into the names and then does not find the files.
+ * Read as Latin the names are wrong but complete, and their numbers are right.
+ */
+internal fun openZip(file: File, onWrongNames: () -> Unit = {}): ZipFile {
+    try {
+        val zip = ZipFile(file)
+        val readable = try {
+            zip.entries().asSequence().none { '\uFFFD' in it.name }
+        } catch (e: IllegalArgumentException) {
+            // Android 13 notices it only here.
+            false
+        }
+        if (readable) return zip
+        zip.close()
+    } catch (e: ZipException) {
+        // It may also be no archive at all; then the next line says so.
+    }
+    return ZipFile(file, Charsets.ISO_8859_1).also { onWrongNames() }
 }
 
 /** A few words are a note or a log and not a book. */

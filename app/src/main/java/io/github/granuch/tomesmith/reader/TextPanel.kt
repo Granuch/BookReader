@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.granuch.tomesmith.R
+import io.github.granuch.tomesmith.book.ReadingDirection
 import io.github.granuch.tomesmith.settings.PageTheme
 import io.github.granuch.tomesmith.settings.TextFont
 import io.github.granuch.tomesmith.settings.TextSettings
@@ -65,8 +66,9 @@ import java.io.File
 @Composable
 fun TextPanel(
     text: TextSettings,
-    /** False for a PDF, whose letters cannot be changed. */
-    hasText: Boolean,
+    /** Whether the next page is on the left; null for a text, which turns as its language does. */
+    rightToLeft: Boolean?,
+    onDirection: (ReadingDirection) -> Unit,
     ownFont: File?,
     @StringRes fontError: Int?,
     onChange: ((TextSettings) -> TextSettings) -> Unit,
@@ -74,6 +76,8 @@ fun TextPanel(
     brightness: BrightnessControl,
     modifier: Modifier = Modifier,
 ) {
+    // The letters of finished pages cannot be changed.
+    val hasText = rightToLeft == null
     Column(
         modifier
             .fillMaxWidth()
@@ -108,6 +112,7 @@ fun TextPanel(
                     Toggle(R.string.text_hyphens, text.hyphens) { on -> onChange { it.copy(hyphens = on) } }
                     Toggle(R.string.text_scroll, text.scroll) { on -> onChange { it.copy(scroll = on) } }
                 }
+                rightToLeft?.let { on -> Toggle(R.string.text_right_to_left, on) { onDirection(if (it) ReadingDirection.RIGHT_TO_LEFT else ReadingDirection.LEFT_TO_RIGHT) } }
                 Toggle(R.string.text_animation, text.animation) { on -> onChange { it.copy(animation = on) } }
                 Toggle(R.string.brightness_phone, brightness.level == null, brightness::followPhone)
                 Text(

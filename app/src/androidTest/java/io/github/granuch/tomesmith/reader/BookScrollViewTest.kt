@@ -10,6 +10,7 @@ import androidx.activity.ComponentActivity
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.granuch.tomesmith.book.BookContent
+import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.book.BookText
 import io.github.granuch.tomesmith.book.ContentBuilder
 import io.github.granuch.tomesmith.settings.TextSettings
@@ -69,7 +70,7 @@ class BookScrollViewTest {
         view.onRest = { page, moved -> shown += page to moved }
         view.onRead = { piece, _ -> read += piece }
         activity.setContentView(FrameLayout(activity).apply { addView(view) })
-        view.open(OpenBook("Test", content, BookImages({ null }, {})), style(), offset)
+        view.open(OpenBook("Test", content, BookImages({ null }, {}), BookFormat.FB2), style(), offset)
     }
 
     private fun text(page: Page) = runBlocking { BookText(content).text(page.start, page.end) }

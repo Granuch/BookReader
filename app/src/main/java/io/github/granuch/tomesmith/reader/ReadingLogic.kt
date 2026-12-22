@@ -83,11 +83,12 @@ private const val HEADING_ONLY = 200
  * Where the segments of the progress bar begin. The first one always begins at 0. A heading that is
  * directly followed by another one, like "Part 1" before "Chapter 1", does not count. When there are
  * too many chapters to tell apart, only the top level is used, and after that a single segment.
+ * [headingOnly] is the length up to which there is no more than a heading; a book of pages has none.
  */
-fun chapterSegments(chapters: List<Chapter>, length: Int): List<Int> {
+fun chapterSegments(chapters: List<Chapter>, length: Int, headingOnly: Int = HEADING_ONLY): List<Int> {
     for (list in listOf(chapters, chapters.filter { it.depth == 0 })) {
         val starts = list.map { it.start }.filter { it < length }.distinct().sorted()
-        val kept = starts.filterIndexed { i, start -> i == starts.lastIndex || starts[i + 1] - start > HEADING_ONLY }
+        val kept = starts.filterIndexed { i, start -> i == starts.lastIndex || starts[i + 1] - start > headingOnly }
         if (kept.size in 1..MAX_SEGMENTS) {
             // A short text before the first chapter, such as an epigraph, belongs to that chapter.
             return if (kept.first() <= length / 50) listOf(0) + kept.drop(1) else listOf(0) + kept

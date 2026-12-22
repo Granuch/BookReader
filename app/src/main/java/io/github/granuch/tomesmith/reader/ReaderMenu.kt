@@ -25,6 +25,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -39,6 +41,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.ui.MenuButton
@@ -66,6 +69,7 @@ internal fun Menu(title: String, bookmarked: Boolean, onBookmark: () -> Unit, on
 internal fun MenuBottom(
     state: ReaderState.Ready,
     place: Place,
+    rightToLeft: Boolean,
     onJump: (Int) -> Unit,
     onJumpBack: () -> Unit,
     onContents: () -> Unit,
@@ -99,6 +103,7 @@ internal fun MenuBottom(
                 state = state,
                 offset = if (percent == 100) content.length else offset,
                 percent = percent,
+                rightToLeft = rightToLeft,
                 onMove = { chosen = it },
                 onChoose = {
                     chosen?.let { onJump(offsetAt(it, content.length)) }
@@ -141,20 +146,22 @@ private fun PanelButton(@DrawableRes icon: Int, @StringRes label: Int, onClick: 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PlaceSlider(state: ReaderState.Ready, offset: Int, percent: Int, onMove: (Int) -> Unit, onChoose: () -> Unit) {
+private fun PlaceSlider(state: ReaderState.Ready, offset: Int, percent: Int, rightToLeft: Boolean, onMove: (Int) -> Unit, onChoose: () -> Unit) {
     val label = stringResource(R.string.place_in_book)
     // Whole percents.
     val slider = remember { SliderState(percent.toFloat(), steps = 99, trackRange = 0f..100f) }
     LaunchedEffect(percent) { slider.value = percent.toFloat() }
-    Slider(
-        state = slider,
-        onValueChange = {
-            slider.value = it
-            onMove(it.roundToInt())
-        },
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).semantics { contentDescription = label },
-        onValueChangeFinished = onChoose,
-        thumb = { Box(Modifier.size(width = 4.dp, height = 24.dp).background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraSmall)) },
-        track = { ChapterBar(state, offset) },
-    )
+    CompositionLocalProvider(LocalLayoutDirection provides if (rightToLeft) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+        Slider(
+            state = slider,
+            onValueChange = {
+                slider.value = it
+                onMove(it.roundToInt())
+            },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).semantics { contentDescription = label },
+            onValueChangeFinished = onChoose,
+            thumb = { Box(Modifier.size(width = 4.dp, height = 24.dp).background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraSmall)) },
+            track = { ChapterBar(state, offset, rightToLeft) },
+        )
+    }
 }

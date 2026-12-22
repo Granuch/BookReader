@@ -1,6 +1,8 @@
 package io.github.granuch.tomesmith.stats
 
 import io.github.granuch.tomesmith.book.BookFormat
+import io.github.granuch.tomesmith.book.LengthUnit
+import io.github.granuch.tomesmith.book.unit
 import io.github.granuch.tomesmith.data.BookPace
 import io.github.granuch.tomesmith.data.LibraryBook
 import java.time.LocalDate
@@ -13,7 +15,7 @@ private const val ENOUGH_MS = 10 * 60_000L
 /** Longer than a year ahead nobody can say anything. */
 private const val FARTHEST_DAYS = 366
 
-/** Characters per minute, and pages per minute for a PDF. */
+/** In the unit of the book: characters or pages per minute. */
 @JvmInline
 value class Speed(val perMinute: Double) {
     /** How long it takes to read [length]. */
@@ -21,11 +23,11 @@ value class Speed(val perMinute: Double) {
 }
 
 /**
- * The speed in this book, or the usual one while there is little data. Pages of a PDF and characters
- * are never mixed. Null when nobody knows yet.
+ * The speed in this book of the given [format], or the usual one while there is little data. Only books with
+ * the same unit are compared. Null when nobody knows yet.
  */
-fun speedOf(bookId: Long, isPdf: Boolean, paces: List<BookPace>): Speed? {
-    val same = paces.filter { (it.format == BookFormat.PDF) == isPdf }
+fun speedOf(bookId: Long, format: BookFormat, paces: List<BookPace>): Speed? {
+    val same = paces.filter { it.format.unit == format.unit }
     fun speed(paces: List<BookPace>): Speed? {
         val ms = paces.sumOf { it.readMs }
         val length = paces.sumOf { it.length }
@@ -44,9 +46,9 @@ private fun charactersPerWord(language: String?): Double = when (language?.lower
     else -> 6.0
 }
 
-/** Words per minute, or null while there is little to say. A PDF does not tell how many words it has. */
+/** Words per minute, or null while there is little to say. Pages of a PDF or a comic do not tell how many words they have. */
 fun wordsPerMinute(moments: List<Moment>, books: Map<Long, LibraryBook>): Int? {
-    val known = moments.filter { moment -> books[moment.bookId]?.let { it.format != BookFormat.PDF } == true }
+    val known = moments.filter { moment -> books[moment.bookId]?.let { it.format.unit == LengthUnit.CHARACTERS } == true }
     val ms = known.sumOf { it.paceMs }
     if (ms < ENOUGH_MS) return null
     val words = known.sumOf { it.length / charactersPerWord(books.getValue(it.bookId).language) } / (ms / 60_000.0)

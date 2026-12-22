@@ -90,6 +90,7 @@ class ReadingLogicTest {
     @Test fun segmentsFollowChapters() {
         assertEquals(listOf(0, 30_000, 60_000), chapterSegments(chapters(0 to 0, 30_000 to 0, 60_000 to 0), 90_000))
         assertEquals(listOf(0), chapterSegments(emptyList(), 90_000))
+        assertEquals("Chapters of a comic are only a few pages long", listOf(0, 20, 45), chapterSegments(chapters(1 to 0, 20 to 0, 45 to 0), 60, headingOnly = 0))
     }
 
     @Test fun headingBeforeAnotherHeadingIsNotAChapter() {

@@ -137,7 +137,7 @@ private fun Bookmarks(book: OpenBook, bookmarks: List<BookmarkEntity>, onChoose:
                     modifier = Modifier.weight(1f).clickable { onChoose(bookmark.charOffset) }.heightIn(min = 56.dp).padding(start = 20.dp, top = 10.dp, bottom = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
                 ) {
-                    val text = if (book.pdf != null) stringResource(R.string.page_number, bookmark.charOffset + 1) else bookmark.excerpt
+                    val text = if (book.pages != null) stringResource(R.string.page_number, bookmark.charOffset + 1) else bookmark.excerpt
                     Text(text, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     PlaceLine(book.content, bookmark.charOffset)
                 }
@@ -149,7 +149,7 @@ private fun Bookmarks(book: OpenBook, bookmarks: List<BookmarkEntity>, onChoose:
 
 @Composable
 private fun Quotes(book: OpenBook, quotes: List<QuoteEntity>, onChoose: (Int) -> Unit, onRemove: (Long) -> Unit) {
-    if (quotes.isEmpty()) return Nothing(if (book.pdf == null) R.string.no_quotes else R.string.no_quotes_pdf)
+    if (quotes.isEmpty()) return Nothing(if (book.pages == null) R.string.no_quotes else R.string.no_quotes_pages)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues()) {
         items(quotes, key = { it.id }) { quote ->
             QuoteRow(quote, onChoose = { onChoose(quote.startOffset) }, onRemove = { onRemove(quote.id) }) { PlaceLine(book.content, quote.startOffset) }

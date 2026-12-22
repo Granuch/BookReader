@@ -1,6 +1,7 @@
 package io.github.granuch.tomesmith.data
 
 import io.github.granuch.tomesmith.book.BookFormat
+import io.github.granuch.tomesmith.book.ComicParser
 import io.github.granuch.tomesmith.book.EpubParser
 import io.github.granuch.tomesmith.book.Fb2Parser
 import io.github.granuch.tomesmith.book.PdfParser
@@ -17,6 +18,7 @@ class BookIndexer(
     private val epub: EpubParser,
     private val txt: TxtParser = TxtParser(),
     private val pdf: PdfParser = PdfParser(),
+    private val comics: ComicParser = ComicParser(),
 ) {
     /** Reads [content], whose hash is [hash], and links it with [file]. Returns the id of the book. */
     suspend fun add(content: File, hash: String, format: BookFormat, file: BookFileEntity, time: Long): Long {
@@ -25,6 +27,7 @@ class BookIndexer(
             BookFormat.EPUB -> epub.metadata(content)
             BookFormat.TXT -> txt.metadata(content)
             BookFormat.PDF -> pdf.metadata(content)
+            BookFormat.CBZ -> comics.metadata(content)
         }
         val book = BookEntity(
             contentHash = hash,

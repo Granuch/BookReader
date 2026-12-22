@@ -6,6 +6,7 @@ import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import io.github.granuch.tomesmith.book.BookError
 import io.github.granuch.tomesmith.book.BookFormat
+import io.github.granuch.tomesmith.book.ReadingDirection
 import io.github.granuch.tomesmith.book.TextEncoding
 
 enum class BookStatus { PLANNED, READING, FINISHED, DROPPED }
@@ -75,6 +76,13 @@ data class BookGenreEntity(val bookId: Long, val genre: String)
     foreignKeys = [ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["bookId"])],
 )
 data class BookEncodingEntity(@PrimaryKey val bookId: Long, val encoding: TextEncoding)
+
+/** To which side the pages of a book turn, chosen by the user. Without a row the file decides. */
+@Entity(
+    tableName = "book_direction",
+    foreignKeys = [ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["bookId"])],
+)
+data class BookDirectionEntity(@PrimaryKey val bookId: Long, val direction: ReadingDirection)
 
 /** An older version of a book that the user wants to keep. */
 @Entity(
@@ -164,7 +172,7 @@ data class PageVisitEntity(
 
 /**
  * A page the user wants to find again. [charOffset] is the first character of that page, and [excerpt] the
- * text that follows, so that the bookmark can be recognized without the book. A PDF has no excerpt.
+ * text that follows, so that the bookmark can be recognized without the book. A PDF and a comic have no excerpt.
  */
 @Entity(
     tableName = "bookmark",

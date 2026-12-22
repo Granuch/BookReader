@@ -1,6 +1,16 @@
 package io.github.granuch.tomesmith.book
 
-enum class BookFormat { FB2, EPUB, TXT, PDF }
+enum class BookFormat { FB2, EPUB, TXT, PDF, CBZ }
+
+/** What the length of a book is counted in. A page of a PDF takes minutes and one of a comic seconds, so they are different units too. */
+enum class LengthUnit { CHARACTERS, PAGES, COMIC_PAGES }
+
+val BookFormat.unit: LengthUnit
+    get() = when (this) {
+        BookFormat.FB2, BookFormat.EPUB, BookFormat.TXT -> LengthUnit.CHARACTERS
+        BookFormat.PDF -> LengthUnit.PAGES
+        BookFormat.CBZ -> LengthUnit.COMIC_PAGES
+    }
 
 /** [sortName] is the form used for alphabetical lists, for example "Chekhov, Anton". */
 data class Author(val name: String, val sortName: String)
@@ -24,7 +34,9 @@ class BookMetadata(
     val cover: ByteArray?,
     /** A number inside of the file that stays the same when a new version of the book is made. */
     val identifier: String? = null,
-)
+) {
+    fun withCover(cover: ByteArray?) = BookMetadata(title, authors, series, genres, language, annotation, cover, identifier)
+}
 
 /** The same number is written with and without its kind in front. */
 internal fun identifierOf(text: String?): String? = text?.trim()?.lowercase()?.removePrefix("urn:")?.removePrefix("uuid:")?.ifEmpty { null }

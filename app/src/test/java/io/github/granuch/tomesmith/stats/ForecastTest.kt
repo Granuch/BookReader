@@ -17,18 +17,19 @@ class ForecastTest {
 
     @Test fun theSpeedInThisBookWinsWhenThereIsEnoughOfIt() {
         val paces = listOf(pace(1, 20, 20_000), pace(2, 100, 200_000), pace(3, 5, 50_000))
-        assertEquals(1000.0, speedOf(1, false, paces)!!.perMinute, 0.01)
+        assertEquals(1000.0, speedOf(1, BookFormat.FB2, paces)!!.perMinute, 0.01)
         // Five minutes say little, so the usual speed of all books is taken.
-        assertEquals(270_000 / 125.0, speedOf(3, false, paces)!!.perMinute, 0.01)
-        assertNull(speedOf(3, false, listOf(pace(3, 5, 50_000))))
+        assertEquals(270_000 / 125.0, speedOf(3, BookFormat.FB2, paces)!!.perMinute, 0.01)
+        assertNull(speedOf(3, BookFormat.FB2, listOf(pace(3, 5, 50_000))))
         assertEquals(30 * 60_000L, Speed(1000.0).timeFor(30_000))
     }
 
     @Test fun pagesAndCharactersAreNotMixed() {
-        val paces = listOf(pace(1, 60, 60_000), pace(2, 30, 15, BookFormat.PDF))
-        assertEquals(0.5, speedOf(9, true, paces)!!.perMinute, 0.001)
-        assertEquals(1000.0, speedOf(9, false, paces)!!.perMinute, 0.001)
-        assertNull(speedOf(9, true, paces.take(1)))
+        val paces = listOf(pace(1, 60, 60_000), pace(2, 30, 15, BookFormat.PDF), pace(3, 20, 100, BookFormat.CBZ))
+        assertEquals(0.5, speedOf(9, BookFormat.PDF, paces)!!.perMinute, 0.001)
+        assertEquals("A page of a comic is not a page of a PDF", 5.0, speedOf(9, BookFormat.CBZ, paces)!!.perMinute, 0.001)
+        assertEquals("All texts are read in characters", 1000.0, speedOf(9, BookFormat.TXT, paces)!!.perMinute, 0.001)
+        assertNull(speedOf(9, BookFormat.PDF, paces.take(1)))
     }
 
     private fun days(vararg minutes: Pair<Int, Int>) = minutes.associate { (ago, m) -> today.minusDays(ago.toLong()) to m * 60_000L }
@@ -53,14 +54,14 @@ class ForecastTest {
         assertEquals(listOf(null, null), current.map { it.finish })
     }
 
-    @Test fun wordsPerMinuteDependOnTheLanguageAndNotOnPdfPages() {
+    @Test fun wordsPerMinuteDependOnTheLanguageAndNotOnPages() {
         fun book(id: Long, language: String?, format: BookFormat = BookFormat.EPUB) = LibraryBook(id, "B", null, null, format, BookStatus.READING, 0, null, null, null, language = language)
-        val books = listOf(book(1, "en-GB"), book(2, "ru"), book(3, null), book(4, "en", BookFormat.PDF)).associateBy { it.id }
+        val books = listOf(book(1, "en-GB"), book(2, "ru"), book(3, null), book(4, "en", BookFormat.PDF), book(5, "en", BookFormat.CBZ)).associateBy { it.id }
         fun read(book: Long, minutes: Int, length: Long) = Moment(book, today, 0, 0, length, minutes * 60_000L)
         assertEquals(200, wordsPerMinute(listOf(read(1, 20, 23_000)), books))
         assertEquals(200, wordsPerMinute(listOf(read(2, 20, 26_400)), books))
         assertEquals("Both languages together", 200, wordsPerMinute(listOf(read(1, 10, 11_400), read(2, 10, 13_200)), books))
-        assertEquals("Pages of a PDF are not words", 200, wordsPerMinute(listOf(read(3, 20, 24_000), read(4, 60, 30)), books))
+        assertEquals("Pages are not words", 200, wordsPerMinute(listOf(read(3, 20, 24_000), read(4, 60, 30), read(5, 60, 300)), books))
         assertNull("Too little", wordsPerMinute(listOf(read(1, 9, 9_000), read(4, 60, 30)), books))
         assertNull("A book that nobody knows", wordsPerMinute(listOf(read(9, 60, 90_000)), books))
     }

@@ -6,23 +6,16 @@ import android.graphics.Matrix
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.util.SizeF
-import java.io.ByteArrayOutputStream
-import java.io.Closeable
 import java.io.File
 import java.io.IOException
-import kotlin.math.roundToInt
 
-/**
- * The pages of a PDF file, drawn by Android itself. In such a book one page counts as one character,
- * so places, percentages and statistics work as in every other book.
- *
- * Android opens only one page at a time, so the calls wait for each other. None belongs to the main thread.
- */
-class PdfBook(file: File) : Closeable {
+/** The pages of a PDF file, drawn by Android itself, which opens only one page at a time. */
+class PdfBook(file: File) : FixedPages {
     private val renderer = open(file)
     private var closed = false
 
-    val pageCount: Int = renderer.pageCount
+    override val pageCount: Int = renderer.pageCount
+    override val isArt get() = false
 
     init {
         if (pageCount == 0) {
@@ -31,11 +24,10 @@ class PdfBook(file: File) : Closeable {
         }
     }
 
-    /** In points, of which 72 are an inch. Throws [IOException] for a damaged page. */
-    fun size(page: Int): SizeF = use(page) { SizeF(it.width.toFloat(), it.height.toFloat()) }
+    /** In points, of which 72 are an inch. */
+    override fun size(page: Int): SizeF = use(page) { SizeF(it.width.toFloat(), it.height.toFloat()) }
 
-    /** Draws a page on white paper. [place] leads from points to the pixels of [target]. */
-    fun draw(page: Int, target: Bitmap, place: Matrix) = use(page) {
+    override fun draw(page: Int, target: Bitmap, place: Matrix) = use(page) {
         target.eraseColor(Color.WHITE)
         it.render(target, null, place, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
     }
@@ -74,26 +66,8 @@ class PdfBook(file: File) : Closeable {
 class PdfParser {
     /** The first page is the cover. */
     fun metadata(file: File): BookMetadata = PdfBook(file).use { book ->
-        BookMetadata(null, emptyList(), null, emptyList(), null, null, cover(book))
+        BookMetadata(null, emptyList(), null, emptyList(), null, null, book.cover())
     }
 
-    fun content(book: PdfBook): BookContent = BookContent(List(book.pageCount) { BookPart("", it, 1) }, emptyList(), emptyMap(), emptyMap(), null)
-
-    private fun cover(book: PdfBook): ByteArray? {
-        val size = try {
-            book.size(0)
-        } catch (e: IOException) {
-            // The other pages may still be fine.
-            return null
-        }
-        val scale = COVER_WIDTH / size.width
-        val height = (size.height * scale).roundToInt().coerceIn(1, 3 * COVER_WIDTH)
-        val picture = Bitmap.createBitmap(COVER_WIDTH, height, Bitmap.Config.ARGB_8888)
-        book.draw(0, picture, Matrix().apply { setScale(scale, scale) })
-        return ByteArrayOutputStream().also { picture.compress(Bitmap.CompressFormat.JPEG, 88, it) }.toByteArray()
-    }
-
-    private companion object {
-        const val COVER_WIDTH = 480
-    }
+    fun content(book: PdfBook): BookContent = book.content()
 }

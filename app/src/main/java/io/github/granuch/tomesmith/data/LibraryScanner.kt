@@ -92,6 +92,7 @@ class LibraryScanner(
                 lower.endsWith(".epub") -> BookFormat.EPUB
                 lower.endsWith(".txt") -> BookFormat.TXT
                 lower.endsWith(".pdf") -> BookFormat.PDF
+                lower.endsWith(".cbz") -> BookFormat.CBZ
                 else -> null
             }
         }

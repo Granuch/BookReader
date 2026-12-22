@@ -284,7 +284,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     }
                 }
                 entry<ReaderRoute> { route ->
-                    val model = viewModel { ReaderViewModel(route.bookId, container.opener, container.reading, container.recorder, container.updater::refresh, createSavedStateHandle(), route.visited) }
+                    val model = viewModel { ReaderViewModel(route.bookId, container.opener, container.library, container.reading, container.recorder, container.updater::refresh, createSavedStateHandle(), route.visited) }
                     LifecycleResumeEffect(model) {
                         container.recorder.resumed()
                         onPauseOrDispose { container.readingPaused() }
@@ -292,6 +292,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     val state by model.state.collectAsStateWithLifecycle()
                     val place by model.place.collectAsStateWithLifecycle()
                     val speed by model.speed.collectAsStateWithLifecycle()
+                    val direction by model.direction.collectAsStateWithLifecycle()
                     val lookModel = viewModel { TextViewModel(container.settings, container.fonts) }
                     val look by lookModel.look.collectAsStateWithLifecycle()
                     val fontError by lookModel.fontError.collectAsStateWithLifecycle()
@@ -306,6 +307,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             place = place,
                             speed = speed,
                             look = it,
+                            direction = direction,
                             fontError = fontError,
                             fonts = container.fonts,
                             onPage = model::onPage,
@@ -316,6 +318,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             onFailure = model::onFailure,
                             onText = lookModel::change,
                             onBrightness = lookModel::setBrightness,
+                            onDirection = model::setDirection,
                             // Many file managers do not know the type of a font, so every file is offered.
                             onChooseFont = { fontPicker.launch(arrayOf("*/*")) },
                             notes = notes,

@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.granuch.tomesmith.book.BookContent
+import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.book.BookPart
 import io.github.granuch.tomesmith.book.BookText
 import io.github.granuch.tomesmith.book.ContentBuilder
@@ -88,7 +89,7 @@ class BookPagerViewTest {
         activity.setContentView(FrameLayout(activity).apply { addView(pager, width, FrameLayout.LayoutParams.MATCH_PARENT) })
         pager.fonts = { name -> fonts.open(name).also { if (it != null) Thread.sleep(fontDelay) } }
         val images = BookImages({ requested += it; image }, {})
-        pager.open(OpenBook("Test", content, images), style, offset)
+        pager.open(OpenBook("Test", content, images, BookFormat.FB2), style, offset)
     }
 
     /** Turns pages one by one until the book does not move any more. */

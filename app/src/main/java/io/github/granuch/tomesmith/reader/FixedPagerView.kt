@@ -23,7 +23,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.animation.DecelerateInterpolator
 import android.widget.OverScroller
-import io.github.granuch.tomesmith.book.PdfBook
+import io.github.granuch.tomesmith.book.FixedPages
 import java.io.IOException
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
@@ -39,8 +39,8 @@ interface Pager {
     fun goTo(offset: Int)
 }
 
-/** Colors of paper and ink, and whether pages slide. */
-data class PdfLook(val paper: Int, val ink: Int, val animation: Boolean)
+/** Colors of paper and ink, whether pages slide, and whether the next page is on the left. */
+data class PagesLook(val paper: Int, val ink: Int, val animation: Boolean, val rightToLeft: Boolean = false)
 
 /**
  * White becomes [paper] and black [ink]. On dark paper light and dark change places, but a red picture
@@ -66,7 +66,7 @@ internal fun pageColors(paper: Int, ink: Int): ColorMatrix {
 private val BRIGHTNESS = floatArrayOf(0.213f, 0.715f, 0.072f)
 
 /** Where a page is drawn: enlarged [zoom] times and moved. 1 shows the whole page. */
-internal data class PdfPlace(val zoom: Float, val x: Float, val y: Float)
+internal data class PagePlace(val zoom: Float, val x: Float, val y: Float)
 
 /** The rectangle of a page of [size] that fits into the screen, in the middle. */
 internal fun fitted(size: SizeF, width: Int, height: Int): RectF {
@@ -76,10 +76,10 @@ internal fun fitted(size: SizeF, width: Int, height: Int): RectF {
     return RectF(left, top, left + size.width * scale, top + size.height * scale)
 }
 
-internal fun PdfPlace.apply(area: RectF) = RectF(area.left * zoom + x, area.top * zoom + y, area.right * zoom + x, area.bottom * zoom + y)
+internal fun PagePlace.apply(area: RectF) = RectF(area.left * zoom + x, area.top * zoom + y, area.right * zoom + x, area.bottom * zoom + y)
 
 /** Moves the page so that no edge comes further into the screen than it has to. */
-internal fun PdfPlace.within(area: RectF, width: Int, height: Int): PdfPlace {
+internal fun PagePlace.within(area: RectF, width: Int, height: Int): PagePlace {
     val now = apply(area)
     fun shift(from: Float, to: Float, screen: Int) = when {
         to - from <= screen -> (screen - (to - from)) / 2 - from
@@ -91,16 +91,16 @@ internal fun PdfPlace.within(area: RectF, width: Int, height: Int): PdfPlace {
 }
 
 /** Enlarges around the point under the fingers. */
-internal fun PdfPlace.zoomed(to: Float, focusX: Float, focusY: Float): PdfPlace {
+internal fun PagePlace.zoomed(to: Float, focusX: Float, focusY: Float): PagePlace {
     val factor = to / zoom
-    return PdfPlace(to, focusX - (focusX - x) * factor, focusY - (focusY - y) * factor)
+    return PagePlace(to, focusX - (focusX - x) * factor, focusY - (focusY - y) * factor)
 }
 
 /**
- * Shows a PDF page by page, with the same gestures as [BookPagerView] and two more: two fingers or a
- * double tap in the middle enlarge the page, and then a finger moves it.
+ * Shows a PDF or a comic page by page, with the same gestures as [BookPagerView] and two more: two fingers
+ * or a double tap in the middle enlarge the page, and then a finger moves it.
  */
-class PdfPagerView(context: Context) : View(context), Pager {
+class FixedPagerView(context: Context) : View(context), Pager {
     var onPage: (page: Page, turned: Boolean) -> Unit = { _, _ -> }
     var onCenterTap: () -> Unit = {}
     var onEdgeSlide: (Float?) -> Unit = {}
@@ -112,10 +112,10 @@ class PdfPagerView(context: Context) : View(context), Pager {
 
     /** One after the other: the page that is needed first is also asked for first. */
     private val engine = Dispatchers.IO.limitedParallelism(1)
-    private var book: PdfBook? = null
-    private var look: PdfLook? = null
+    private var book: FixedPages? = null
+    private var look: PagesLook? = null
     private var index = 0
-    private var place = PdfPlace(1f, 0f, 0f)
+    private var place = PagePlace(1f, 0f, 0f)
 
     /** Null instead of a picture means that the page is broken. */
     private class Drawn(val picture: Bitmap?, val size: SizeF)
@@ -124,7 +124,7 @@ class PdfPagerView(context: Context) : View(context), Pager {
     private val jobs = HashMap<Int, Job>()
 
     /** The visible part of an enlarged page in full sharpness. */
-    private class Detail(val picture: Bitmap, val index: Int, val place: PdfPlace)
+    private class Detail(val picture: Bitmap, val index: Int, val place: PagePlace)
 
     private var detail: Detail? = null
     private var detailJob: Job? = null
@@ -139,7 +139,7 @@ class PdfPagerView(context: Context) : View(context), Pager {
     private var animator: ValueAnimator? = null
     private val scroller = OverScroller(context)
 
-    fun open(book: PdfBook, look: PdfLook, offset: Int) {
+    fun open(book: FixedPages, look: PagesLook, offset: Int) {
         this.book = book
         index = offset.coerceIn(0, book.pageCount - 1)
         restyle(look)
@@ -147,13 +147,15 @@ class PdfPagerView(context: Context) : View(context), Pager {
         report(turned = false)
     }
 
-    fun restyle(look: PdfLook) {
+    fun restyle(look: PagesLook) {
         if (look == this.look) return
+        // A page that is still sliding would end on the wrong side.
+        if (look.rightToLeft != this.look?.rightToLeft) finishAnimation()
         this.look = look
         setBackgroundColor(look.paper)
         words.color = look.ink
-        // A white page stays as it is.
-        paint.colorFilter = if (look.paper == Color.WHITE) null else ColorMatrixColorFilter(pageColors(look.paper, look.ink))
+        // A white page stays as it is, and so does a drawing: an artist has chosen its colors.
+        paint.colorFilter = if (look.paper == Color.WHITE || book?.isArt == true) null else ColorMatrixColorFilter(pageColors(look.paper, look.ink))
         invalidate()
     }
 
@@ -165,6 +167,9 @@ class PdfPagerView(context: Context) : View(context), Pager {
         loadAround()
         report(turned = false)
     }
+
+    /** On which side of the screen the next page is: 1 is the right one. */
+    private val nextSide get() = if (look?.rightToLeft == true) -1 else 1
 
     /** Goes one page forward (1) or back (-1). A page that is not drawn yet appears empty for a moment. */
     fun turn(step: Int) {
@@ -198,11 +203,14 @@ class PdfPagerView(context: Context) : View(context), Pager {
     /** Before a page is known, it is most likely as large as its neighbor. */
     private fun area(i: Int): RectF = fitted((pages[i] ?: pages[index] ?: pages.values.firstOrNull())?.size ?: SizeF(210f, 297f), width, height)
 
-    /** A phone held sideways shows the width of the page, because a whole page would be too small to read. */
-    private fun start(i: Int): PdfPlace {
+    /**
+     * A phone held sideways shows the width of a page with text, because the whole page would be too small to
+     * read. The page of a comic is one picture and is shown whole.
+     */
+    private fun start(i: Int): PagePlace {
         val area = area(i)
-        val zoom = if (width > height) (width / area.width()).coerceIn(1f, MAX_ZOOM) else 1f
-        return PdfPlace(zoom, 0f, 0f).zoomed(zoom, 0f, 0f).copy(y = -area.top * zoom).within(area, width, height)
+        val zoom = if (width > height && book?.isArt == false) (width / area.width()).coerceIn(1f, MAX_ZOOM) else 1f
+        return PagePlace(zoom, 0f, 0f).zoomed(zoom, 0f, 0f).copy(y = -area.top * zoom).within(area, width, height)
     }
 
     private fun loadAround() {
@@ -278,11 +286,18 @@ class PdfPagerView(context: Context) : View(context), Pager {
 
     override fun onDraw(canvas: Canvas) {
         drawPage(canvas, index, place, shift)
-        if (shift < 0 && canTurn(1)) drawPage(canvas, index + 1, neighbor(1), shift + width)
-        if (shift > 0 && canTurn(-1)) drawPage(canvas, index - 1, neighbor(-1), shift - width)
+        val coming = comingStep()
+        if (coming != 0 && canTurn(coming)) drawPage(canvas, index + coming, neighbor(coming), if (shift < 0) shift + width else shift - width)
     }
 
-    private fun drawPage(canvas: Canvas, i: Int, place: PdfPlace, dx: Float) {
+    /** Which page comes into the screen: 1 for the next one, -1 for the one before, 0 while nothing moves. */
+    private fun comingStep(): Int = when {
+        shift < 0 -> nextSide
+        shift > 0 -> -nextSide
+        else -> 0
+    }
+
+    private fun drawPage(canvas: Canvas, i: Int, place: PagePlace, dx: Float) {
         val page = pages[i] ?: return
         val shown = place.apply(area(i)).apply { offset(dx, 0f) }
         canvas.save()
@@ -303,13 +318,13 @@ class PdfPagerView(context: Context) : View(context), Pager {
     }
 
     /** The next page keeps the enlargement and begins at its top, the previous one at its bottom. */
-    private fun neighbor(step: Int): PdfPlace {
+    private fun neighbor(step: Int): PagePlace {
         val area = area(index + step)
         return place.copy(y = if (step > 0) -area.top * place.zoom else height - area.bottom * place.zoom).within(area, width, height)
     }
 
     private fun animate(from: Float, step: Int) {
-        val target = -step * width.toFloat()
+        val target = -step * nextSide * width.toFloat()
         val animation = ValueAnimator.ofFloat(from, target)
         animation.duration = if (look?.animation == false) 0 else (TURN_MS * abs(target - from) / width.coerceAtLeast(1)).toLong().coerceIn(60, TURN_MS)
         animation.interpolator = DecelerateInterpolator()
@@ -344,7 +359,7 @@ class PdfPagerView(context: Context) : View(context), Pager {
 
     private fun report(turned: Boolean) = onPage(Page(index, index + 1), turned)
 
-    private fun move(to: PdfPlace) {
+    private fun move(to: PagePlace) {
         place = to.within(area(index), width, height)
         invalidate()
     }
@@ -376,7 +391,7 @@ class PdfPagerView(context: Context) : View(context), Pager {
 
             // At the edges a tap turns at once. Only in the middle it may become a double tap.
             override fun onSingleTapUp(e: MotionEvent): Boolean {
-                if (!isCenter(e.x)) turn(if (e.x < width / 2) -1 else 1)
+                if (!isCenter(e.x)) turn(if (e.x < width / 2) -nextSide else nextSide)
                 return true
             }
 
@@ -490,7 +505,7 @@ class PdfPagerView(context: Context) : View(context), Pager {
             Drag.TURN -> {
                 val dx = (event.x - downX).coerceIn(-width.toFloat(), width.toFloat())
                 // The first and the last page only give way a little.
-                shift = if (canTurn(if (dx < 0) 1 else -1)) dx else dx / 6
+                shift = if (canTurn(if (dx < 0) nextSide else -nextSide)) dx else dx / 6
                 invalidate()
             }
             Drag.MOVE -> move(place.copy(x = place.x + event.x - lastX, y = place.y + event.y - lastY))
@@ -504,8 +519,8 @@ class PdfPagerView(context: Context) : View(context), Pager {
     private fun settle(speed: Float, mayTurn: Boolean = false) {
         val step = when {
             !mayTurn -> 0
-            shift < 0 && (speed < -flingSpeed || shift < -width * 0.35f && speed < flingSpeed) -> 1
-            shift > 0 && (speed > flingSpeed || shift > width * 0.35f && speed > -flingSpeed) -> -1
+            shift < 0 && (speed < -flingSpeed || shift < -width * 0.35f && speed < flingSpeed) -> nextSide
+            shift > 0 && (speed > flingSpeed || shift > width * 0.35f && speed > -flingSpeed) -> -nextSide
             else -> 0
         }
         animate(shift, if (canTurn(step)) step else 0)
@@ -523,7 +538,7 @@ class PdfPagerView(context: Context) : View(context), Pager {
     }
 
     private companion object {
-        const val TAG = "PdfPagerView"
+        const val TAG = "FixedPagerView"
         const val TURN_MS = 220L
         const val MAX_ZOOM = 6f
 

@@ -10,6 +10,7 @@ import io.github.granuch.tomesmith.book.Author
 import io.github.granuch.tomesmith.book.BookError
 import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.book.BookMetadata
+import io.github.granuch.tomesmith.book.ReadingDirection
 import io.github.granuch.tomesmith.book.TextEncoding
 import kotlinx.coroutines.flow.Flow
 
@@ -146,10 +147,11 @@ interface LibraryDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun keepVersions(versions: List<VersionKeptEntity>)
 
-    /** Puts the book [to] on the shelves of [from] and gives it the corrections, unless it has its own. */
+    /** Puts the book [to] on the shelves of [from] and gives it the corrections and the direction, unless it has its own. */
     @Transaction
     suspend fun inherit(from: Long, to: Long) {
         inheritShelves(from, to)
+        inheritDirection(from, to)
         if (correction(to) == null) correction(from)?.let { saveCorrection(it.copy(bookId = to)) }
     }
 
@@ -168,6 +170,16 @@ interface LibraryDao {
 
     @Query("DELETE FROM book_encoding WHERE bookId = :bookId")
     suspend fun removeEncoding(bookId: Long)
+
+    /** Null while the user has not chosen one. */
+    @Query("SELECT direction FROM book_direction WHERE bookId = :bookId")
+    suspend fun direction(bookId: Long): ReadingDirection?
+
+    @Upsert
+    suspend fun saveDirection(direction: BookDirectionEntity)
+
+    @Query("INSERT OR IGNORE INTO book_direction (bookId, direction) SELECT :to, direction FROM book_direction WHERE bookId = :from")
+    suspend fun inheritDirection(from: Long, to: Long)
 
     @Query("SELECT * FROM shelf")
     fun shelves(): Flow<List<ShelfEntity>>

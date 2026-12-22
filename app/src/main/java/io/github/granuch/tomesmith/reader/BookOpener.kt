@@ -3,11 +3,15 @@ package io.github.granuch.tomesmith.reader
 import io.github.granuch.tomesmith.book.BookContent
 import io.github.granuch.tomesmith.book.BookException
 import io.github.granuch.tomesmith.book.BookFormat
+import io.github.granuch.tomesmith.book.ComicBook
+import io.github.granuch.tomesmith.book.ComicParser
 import io.github.granuch.tomesmith.book.EpubImages
 import io.github.granuch.tomesmith.book.EpubParser
 import io.github.granuch.tomesmith.book.Fb2Parser
+import io.github.granuch.tomesmith.book.FixedPages
 import io.github.granuch.tomesmith.book.PdfBook
 import io.github.granuch.tomesmith.book.PdfParser
+import io.github.granuch.tomesmith.book.ReadingDirection
 import io.github.granuch.tomesmith.book.TxtParser
 import io.github.granuch.tomesmith.data.BookEntity
 import io.github.granuch.tomesmith.data.BookFileEntity
@@ -37,8 +41,11 @@ class OpenBook(
     val title: String,
     val content: BookContent,
     private val images: BookImages,
-    /** The pages of a PDF, which has no text to lay out. */
-    val pdf: PdfBook? = null,
+    val format: BookFormat,
+    /** The pages of a PDF or a comic, which have no text to lay out. */
+    val pages: FixedPages? = null,
+    /** To which side the pages turn. */
+    val direction: ReadingDirection = ReadingDirection.LEFT_TO_RIGHT,
 ) : Closeable {
 
     /** Returns null for an unknown picture. May be called from any thread. */
@@ -77,6 +84,7 @@ class BookOpener(
     private val directory: File,
     private val txt: TxtParser = TxtParser(),
     private val pdf: PdfParser = PdfParser(),
+    private val comics: ComicParser = ComicParser(),
 ) {
     private val mutex = Mutex()
 
@@ -94,19 +102,24 @@ class BookOpener(
                 BookFormat.EPUB -> {
                     val content = epub.content(file)
                     val images = EpubImages(file)
-                    OpenBook(title, content, BookImages(images::read, images::close))
+                    OpenBook(title, content, BookImages(images::read, images::close), book.format)
                 }
-                BookFormat.TXT -> OpenBook(title, txt.content(file, library.encoding(bookId)), BookImages({ null }, { }))
-                BookFormat.PDF -> PdfBook(file).let { OpenBook(title, pdf.content(it), BookImages({ null }, it::close), it) }
+                BookFormat.TXT -> OpenBook(title, txt.content(file, library.encoding(bookId)), BookImages({ null }, { }), book.format)
+                BookFormat.PDF -> PdfBook(file).let { pages(title, pdf.content(it), book, it, null) }
+                BookFormat.CBZ -> ComicBook(file).let { pages(title, comics.content(it), book, it, it.info.direction) }
                 BookFormat.FB2 -> {
                     val folder = File(directory, "images-${System.nanoTime()}").apply { mkdirs() }
                     val pictures = HashMap<String, File>()
                     val content = fb2.content(file) { id, data -> pictures[id] = File(folder, pictures.size.toString()).apply { writeBytes(data) } }
-                    OpenBook(title, content, BookImages({ pictures[it]?.takeIf(File::exists)?.readBytes() }, { folder.deleteRecursively() }))
+                    OpenBook(title, content, BookImages({ pictures[it]?.takeIf(File::exists)?.readBytes() }, { folder.deleteRecursively() }), book.format)
                 }
             }
         }
     }
+
+    /** What the user has chosen goes before what the file says about its [direction]. */
+    private suspend fun pages(title: String, content: BookContent, book: BookEntity, pages: FixedPages, direction: ReadingDirection?) =
+        OpenBook(title, content, BookImages({ null }, pages::close), book.format, pages, library.direction(book.id) ?: direction ?: ReadingDirection.LEFT_TO_RIGHT)
 
     /**
      * Shows the SHA-1 of the file to [wanted]. When that knows the book, its answer is returned together
@@ -126,6 +139,7 @@ class BookOpener(
         BookFormat.FB2 -> fb2.content(file) { _, _ -> }
         BookFormat.TXT -> txt.content(file, library.encoding(book.id))
         BookFormat.PDF -> PdfBook(file).use { pdf.content(it) }
+        BookFormat.CBZ -> ComicBook(file).use { comics.content(it) }
     }
 
     private suspend fun <T> withFile(bookId: Long, action: suspend (BookEntity, File) -> T): T = withContext(Dispatchers.IO) {

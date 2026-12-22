@@ -7,6 +7,9 @@ import androidx.lifecycle.viewModelScope
 import io.github.granuch.tomesmith.book.BookError
 import io.github.granuch.tomesmith.book.BookException
 import io.github.granuch.tomesmith.book.BookText
+import io.github.granuch.tomesmith.book.ReadingDirection
+import io.github.granuch.tomesmith.data.BookDirectionEntity
+import io.github.granuch.tomesmith.data.LibraryDao
 import io.github.granuch.tomesmith.data.ReadingDao
 import io.github.granuch.tomesmith.stats.Speed
 import io.github.granuch.tomesmith.stats.speedOf
@@ -26,7 +29,7 @@ sealed interface ReaderState {
     data class Failed(val error: BookError?, val changed: Boolean = false, val engine: Boolean = false) : ReaderState
 
     class Ready(val book: OpenBook) : ReaderState {
-        val segments = chapterSegments(book.content.chapters, book.content.length)
+        val segments = if (book.pages == null) chapterSegments(book.content.chapters, book.content.length) else chapterSegments(book.content.chapters, book.content.length, headingOnly = 0)
         val text = BookText(book.content)
     }
 }
@@ -34,6 +37,7 @@ sealed interface ReaderState {
 class ReaderViewModel(
     private val bookId: Long,
     private val opener: BookOpener,
+    private val library: LibraryDao,
     private val reading: ReadingDao,
     private val recorder: ReadingRecorder,
     private val onFileChanged: () -> Unit,
@@ -47,9 +51,14 @@ class ReaderViewModel(
     private val _place = MutableStateFlow(Place())
     val place: StateFlow<Place> = _place.asStateFlow()
 
+    private val _direction = MutableStateFlow(ReadingDirection.LEFT_TO_RIGHT)
+
+    /** To which side the pages of a PDF or a comic turn. */
+    val direction: StateFlow<ReadingDirection> = _direction.asStateFlow()
+
     /** How fast this book is read; null while nobody knows. It follows the reading. */
     val speed: StateFlow<Speed?> = combine(reading.paces(), _state) { paces, state ->
-        (state as? ReaderState.Ready)?.let { speedOf(bookId, isPdf = it.book.pdf != null, paces) }
+        (state as? ReaderState.Ready)?.let { speedOf(bookId, it.book.format, paces) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     // Survives when Android stops the app in the background.
@@ -66,6 +75,7 @@ class ReaderViewModel(
         _state.value = try {
             val stopped = reading.position(bookId)?.charOffset
             ReaderState.Ready(opener.open(bookId)).also { ready ->
+                _direction.value = ready.book.direction
                 // Only once: after a restart by Android the user is somewhere else.
                 visiting = visited != null && saved.get<Boolean>(ARRIVED) != true
                 saved[ARRIVED] = true
@@ -114,6 +124,12 @@ class ReaderViewModel(
             setPlace(place.value.offset, place.value.page)
         }
         recorder.pageRead(bookId, piece, Visit.limitFor(speed.value?.timeFor(piece.end - piece.start)))
+    }
+
+    /** Kept for this book, whatever its file says. */
+    fun setDirection(direction: ReadingDirection) {
+        _direction.value = direction
+        viewModelScope.launch { library.saveDirection(BookDirectionEntity(bookId, direction)) }
     }
 
     /** The user goes to [offset] without turning pages. The page itself is reported as usual. */
