@@ -37,10 +37,10 @@ private val BlockSpace = 14.dp
 /**
  * The cover with the edge of the pages next to it, like a book lying on a table: a long book is
  * thicker, and the read part is filled with the accent color. [length] is in characters, or null
- * when it is not known yet.
+ * when it is not known yet. A cover that could not be loaded is tried again when [attempt] changes.
  */
 @Composable
-fun BookCover(cover: File?, title: String, authors: String?, id: Long, progress: Float, length: Int?, modifier: Modifier = Modifier) {
+fun BookCover(cover: File?, title: String, authors: String?, id: Long, progress: Float, length: Int?, modifier: Modifier = Modifier, attempt: Any? = null) {
     val unread = MaterialTheme.colorScheme.pages
     val read = MaterialTheme.colorScheme.primary
     val thickness = if (length == null) 6.dp else (4 + length / 120_000).coerceAtMost(BlockSpace.value.toInt()).dp
@@ -63,7 +63,7 @@ fun BookCover(cover: File?, title: String, authors: String?, id: Long, progress:
             .clip(MaterialTheme.shapes.extraSmall),
     ) {
         // The picture may be missing although the database knows its name, for example after a restore.
-        var failed by remember(cover) { mutableStateOf(false) }
+        var failed by remember(cover, attempt) { mutableStateOf(false) }
         if (cover == null || failed) {
             DrawnCover(title, authors, id)
         } else {

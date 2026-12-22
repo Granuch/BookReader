@@ -27,7 +27,7 @@ class MainActivity : ComponentActivity() {
         val container = (application as TomesmithApp).container
         lifecycleScope.launch {
             // The window keeps its plain background for the few milliseconds of this request.
-            val lastBook = if (savedInstanceState == null) container.reading.lastBook() else null
+            val lastBook = if (savedInstanceState == null) container.bookToOpen() else null
             setContent {
                 TomesmithTheme { MainScreen(container, lastBook) }
             }

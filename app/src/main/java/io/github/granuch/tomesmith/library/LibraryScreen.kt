@@ -91,7 +91,7 @@ fun LibraryScreen(
                     Top(state, coverFile, onOpen, onChooseFolder, onRefresh)
                 }
             }
-            items(state.others, key = { it.id }, contentType = { "book" }) { BookCell(it, coverFile, onOpen) }
+            items(state.others, key = { it.id }, contentType = { "book" }) { BookCell(it, coverFile, state.scan, onOpen) }
         }
     }
 }
@@ -113,7 +113,7 @@ private fun Top(
             ScanState.IDLE, ScanState.RUNNING -> Unit
         }
         if (state.broken.isNotEmpty()) BrokenFiles(state.broken)
-        if (state.current != null) CurrentBook(state.current, coverFile, onOpen)
+        if (state.current != null) CurrentBook(state.current, coverFile, state.scan, onOpen)
         if (state.bookCount == 0 && state.scan == ScanState.IDLE) {
             Column {
                 Text(stringResource(R.string.no_books_title), style = MaterialTheme.typography.titleMedium)
@@ -141,10 +141,10 @@ private fun headerNote(state: LibraryState): String? {
 }
 
 @Composable
-private fun CurrentBook(book: LibraryBook, coverFile: (String) -> File, onOpen: (Long) -> Unit) {
+private fun CurrentBook(book: LibraryBook, coverFile: (String) -> File, scan: ScanState, onOpen: (Long) -> Unit) {
     Column {
         Row(Modifier.height(IntrinsicSize.Min)) {
-            Cover(book, coverFile, Modifier.width(126.dp).clickable(onClick = { onOpen(book.id) }))
+            Cover(book, coverFile, scan, Modifier.width(126.dp).clickable(onClick = { onOpen(book.id) }))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(book.title, maxLines = 4, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
@@ -161,9 +161,9 @@ private fun CurrentBook(book: LibraryBook, coverFile: (String) -> File, onOpen: 
 }
 
 @Composable
-private fun BookCell(book: LibraryBook, coverFile: (String) -> File, onOpen: (Long) -> Unit) {
+private fun BookCell(book: LibraryBook, coverFile: (String) -> File, scan: ScanState, onOpen: (Long) -> Unit) {
     Column(Modifier.clickable(onClick = { onOpen(book.id) })) {
-        Cover(book, coverFile)
+        Cover(book, coverFile, scan)
         Spacer(Modifier.height(7.dp))
         Column(Modifier.padding(end = 6.dp)) {
             Text(book.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
@@ -172,9 +172,10 @@ private fun BookCell(book: LibraryBook, coverFile: (String) -> File, onOpen: (Lo
     }
 }
 
+/** A scan may have extracted a missing cover, so its end is a reason to try again. */
 @Composable
-private fun Cover(book: LibraryBook, coverFile: (String) -> File, modifier: Modifier = Modifier) =
-    BookCover(book.coverFile?.let(coverFile), book.title, book.authors, book.id, book.progress, book.length, modifier)
+private fun Cover(book: LibraryBook, coverFile: (String) -> File, scan: ScanState, modifier: Modifier = Modifier) =
+    BookCover(book.coverFile?.let(coverFile), book.title, book.authors, book.id, book.progress, book.length, modifier, attempt = scan)
 
 @Composable
 private fun Authors(book: LibraryBook) {

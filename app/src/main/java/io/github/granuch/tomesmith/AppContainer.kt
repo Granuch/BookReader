@@ -22,6 +22,7 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class TomesmithApp : Application() {
@@ -59,6 +60,12 @@ class AppContainer(private val context: Context) {
     val backups = BackupManager(
         scope, database, settings, access, BackupArchive(context), File(context.cacheDir, "backup"), AppDatabase.pendingRestore(context),
     )
+
+    /**
+     * The book to open on launch. After a restore into a fresh app there are books but no folder yet;
+     * then the library has to come first and ask for it.
+     */
+    suspend fun bookToOpen(): Long? = if (settings.folder.first() == null) null else reading.lastBook()
 
     /** Saves the time of the last page and then, once a day, everything. */
     fun readingPaused() {
