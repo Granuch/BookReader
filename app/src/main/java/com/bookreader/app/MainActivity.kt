@@ -2,38 +2,24 @@ package com.bookreader.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import com.bookreader.app.ui.BookReaderTheme
+import com.bookreader.app.ui.MainScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // Changing the theme recreates the activity, so the system buttons always get a contrasting color.
+        val clear = SystemBarStyle.auto(Color.Transparent.toArgb(), Color.Transparent.toArgb())
+        enableEdgeToEdge(clear, clear)
         super.onCreate(savedInstanceState)
+        window.isNavigationBarContrastEnforced = false
+        val container = (application as BookReaderApp).container
         setContent {
-            MaterialTheme {
-                HomeScreen()
-            }
-        }
-    }
-}
-
-@Composable
-private fun HomeScreen() {
-    Surface(modifier = Modifier.fillMaxSize()) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.displayMedium,
-            )
+            BookReaderTheme { MainScreen(container) }
         }
     }
 }

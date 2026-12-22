@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shown before the first frame is drawn. Keep equal to the background in ui/Theme.kt. -->
+    <color name="window_background">#FFFFFF</color>
+    <color name="icon_background">#1E48B4</color>
+</resources>

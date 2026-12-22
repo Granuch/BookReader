@@ -2,7 +2,7 @@
 
 A personal e-book reader for Android, written in Kotlin with Jetpack Compose.
 
-The project is at an early stage: the app currently shows a single placeholder screen. Planned: a library built from a folder on the phone, reading EPUB, FB2, PDF and TXT, and detailed reading statistics.
+The project is at an early stage. The app builds a library from the FB2 and EPUB files in a folder on the phone and shows it as a grid of covers; opening a book does not work yet. Planned: reading EPUB, FB2, PDF and TXT, and detailed reading statistics.
 
 ## Requirements
 
@@ -28,3 +28,13 @@ CI runs the same command on every push and pull request:
 ```sh
 ./gradlew assembleDebug lintDebug testDebugUnitTest
 ```
+
+The tests in `app/src/androidTest` need a device or an emulator and do not run in CI:
+
+```sh
+./gradlew connectedDebugAndroidTest
+```
+
+## Third-party assets
+
+The interface font is Fira Sans Condensed, under the SIL Open Font License. The license text is in `app/src/main/assets/licenses/`.
