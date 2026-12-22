@@ -37,6 +37,7 @@ class BookIndexer(
             coverFile = metadata.cover?.let { covers.save(hash, it) },
             addedAt = time,
             metadataVersion = METADATA_VERSION,
+            identifier = metadata.identifier,
         )
         return library.saveBook(book, metadata, file)
     }
@@ -50,7 +51,7 @@ class BookIndexer(
 
     companion object {
         /** Increase it when the parsers learn to extract more, and every book will be read again. */
-        const val METADATA_VERSION = 1
+        const val METADATA_VERSION = 2
 
         fun copyWithHash(input: InputStream, target: File): String {
             val digest = MessageDigest.getInstance("SHA-256")

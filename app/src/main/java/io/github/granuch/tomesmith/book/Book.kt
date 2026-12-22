@@ -22,7 +22,12 @@ class BookMetadata(
     val language: String?,
     val annotation: String?,
     val cover: ByteArray?,
+    /** A number inside of the file that stays the same when a new version of the book is made. */
+    val identifier: String? = null,
 )
+
+/** The same number is written with and without its kind in front. */
+internal fun identifierOf(text: String?): String? = text?.trim()?.lowercase()?.removePrefix("urn:")?.removePrefix("uuid:")?.ifEmpty { null }
 
 /**
  * A piece of the book small enough for one web page. [start] and [length] count the characters

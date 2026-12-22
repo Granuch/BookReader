@@ -74,6 +74,7 @@ fun LibraryScreen(
     onAbout: (Long) -> Unit,
     /** Null makes a new shelf. */
     onShelf: (Long?) -> Unit,
+    onVersions: () -> Unit,
     onView: ((LibraryView) -> LibraryView) -> Unit,
     onChooseFolder: () -> Unit,
     onRefresh: () -> Unit,
@@ -127,6 +128,7 @@ fun LibraryScreen(
                     item(key = "top", span = { GridItemSpan(maxLineSpan) }) {
                         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             if (backupFailed) Notice(stringResource(R.string.backup_failed_notice), stringResource(R.string.try_again), onBackUp)
+                            if (state.oldVersions > 0) Notice(pluralStringResource(R.plurals.versions_found, state.oldVersions, state.oldVersions), stringResource(R.string.versions_look), onVersions)
                             Top(state, showCurrent, coverFile, onOpen, onAbout, onChooseFolder, onRefresh)
                             if (query.isNotBlank() && sections.isEmpty()) Text(stringResource(R.string.library_nothing), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }

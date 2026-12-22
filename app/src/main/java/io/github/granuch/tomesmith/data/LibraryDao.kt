@@ -43,6 +43,19 @@ data class BrokenFile(val name: String, val path: String, val error: BookError)
 
 data class BookCoverFile(val id: Long, val coverFile: String)
 
+/** What tells versions of one book from different books, as it is in the files. */
+data class VersionFacts(
+    val id: Long,
+    val format: BookFormat,
+    val title: String,
+    val authors: String?,
+    val seriesNumber: Double?,
+    val identifier: String?,
+    val modifiedAt: Long,
+    /** The user wants to keep this version. */
+    val kept: Boolean = false,
+)
+
 /** What the file itself says, without the corrections. [authors] has one name in every line. */
 data class FileMetadata(val title: String, val authors: String?, val series: String?, val seriesNumber: Double?)
 
@@ -110,6 +123,32 @@ interface LibraryDao {
 
     @Query("DELETE FROM book_correction WHERE bookId = :bookId")
     suspend fun removeCorrection(bookId: Long)
+
+    @Query(
+        """
+        SELECT b.id, b.format, b.title, b.seriesNumber, b.identifier,
+            (SELECT group_concat(name, ', ') FROM (
+                SELECT a.name AS name FROM book_author ba JOIN author a ON a.id = ba.authorId
+                WHERE ba.bookId = b.id ORDER BY ba.position)) AS authors,
+            (SELECT MAX(f.modifiedAt) FROM book_file f WHERE f.bookId = b.id) AS modifiedAt,
+            EXISTS (SELECT 1 FROM version_kept k WHERE k.bookId = b.id) AS kept
+        FROM book b WHERE EXISTS (SELECT 1 FROM book_file f WHERE f.bookId = b.id)
+        """,
+    )
+    fun versionFacts(): Flow<List<VersionFacts>>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun keepVersions(versions: List<VersionKeptEntity>)
+
+    /** Puts the book [to] on the shelves of [from] and gives it the corrections, unless it has its own. */
+    @Transaction
+    suspend fun inherit(from: Long, to: Long) {
+        inheritShelves(from, to)
+        if (correction(to) == null) correction(from)?.let { saveCorrection(it.copy(bookId = to)) }
+    }
+
+    @Query("INSERT OR IGNORE INTO shelf_book (shelfId, bookId) SELECT shelfId, :to FROM shelf_book WHERE bookId = :from")
+    suspend fun inheritShelves(from: Long, to: Long)
 
     /** Null while the encoding is found out by the app. */
     @Query("SELECT encoding FROM book_encoding WHERE bookId = :bookId")
@@ -192,7 +231,7 @@ interface LibraryDao {
         val id = if (existing == null) {
             insertBook(book.copy(seriesId = seriesId))
         } else {
-            updateMetadata(existing.id, book.title, book.language, book.annotation, seriesId, book.seriesNumber, book.coverFile, book.metadataVersion)
+            updateMetadata(existing.id, book.title, book.language, book.annotation, seriesId, book.seriesNumber, book.coverFile, book.metadataVersion, book.identifier)
             existing.id
         }
         clearAuthors(id)
@@ -212,12 +251,12 @@ interface LibraryDao {
     @Query(
         """
         UPDATE book SET title = :title, language = :language, annotation = :annotation, seriesId = :seriesId,
-            seriesNumber = :seriesNumber, coverFile = :coverFile, metadataVersion = :version
+            seriesNumber = :seriesNumber, coverFile = :coverFile, metadataVersion = :version, identifier = :identifier
         WHERE id = :id
         """,
     )
     suspend fun updateMetadata(
-        id: Long, title: String, language: String?, annotation: String?, seriesId: Long?, seriesNumber: Double?, coverFile: String?, version: Int,
+        id: Long, title: String, language: String?, annotation: String?, seriesId: Long?, seriesNumber: Double?, coverFile: String?, version: Int, identifier: String?,
     )
 
     @Query("SELECT id FROM series WHERE name = :name")

@@ -47,6 +47,15 @@ class EpubParserTest {
         assertArrayEquals("jpeg".toByteArray(), data.cover)
     }
 
+    @Test fun findsTheNumberThatVersionsShare() {
+        fun number(metadata: String, marked: String = "") =
+            parser.metadata(epub(container, opf(metadata = "<dc:title>A</dc:title>$metadata").let { (name, text) -> name to text.replace("<package ", "<package $marked ") }, one, two, picture)).identifier
+        assertEquals("b9fd-48", number("<dc:identifier id=\"isbn\">978</dc:identifier><dc:identifier id=\"main\"> urn:uuid:B9FD-48 </dc:identifier>", "unique-identifier=\"main\""))
+        assertEquals("978", number("<dc:identifier id=\"isbn\">978</dc:identifier>"))
+        assertEquals(null, number(""))
+        assertEquals(null, number("<dc:identifier> </dc:identifier>"))
+    }
+
     @Test fun readsTextAndOldContents() {
         val ncx = "OEBPS/toc.ncx" to
             """<ncx><navMap><navPoint><navLabel><text>First</text></navLabel><content src="text/a%20one.xhtml"/></navPoint>

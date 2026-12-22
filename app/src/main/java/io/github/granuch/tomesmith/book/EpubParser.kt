@@ -81,7 +81,15 @@ private class EpubPackage(private val zip: ZipFile) {
             language = first("language"),
             annotation = first("description")?.let { Jsoup.parse(it).text() }?.ifEmpty { null },
             cover = cover(),
+            identifier = identifierOf(identifier()),
         )
+    }
+
+    /** A book may have several, and says itself which one is meant. */
+    private fun identifier(): String? {
+        val all = opf.all("identifier")
+        val main = opf.all("package").firstOrNull()?.attr("unique-identifier")
+        return (all.firstOrNull { !main.isNullOrEmpty() && it.attr("id") == main } ?: all.firstOrNull())?.text()
     }
 
     fun content(): BookContent {
