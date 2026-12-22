@@ -124,19 +124,20 @@ class PageLetters(private val runs: List<LetterRun>) {
 
         private fun isLetter(c: Char) = c.isLetterOrDigit() || c == '\u00AD' || c.category == CharCategory.NON_SPACING_MARK
 
-        /** Reads the answer of `lettersOn` in [PAGE_SCRIPT]. */
-        fun parse(json: String): PageLetters {
+        /**
+         * Reads the answer of `lettersOn` or `lettersBetween` in the scripts of the page. [firstBlock] keeps the
+         * paragraphs of several parts apart, and [shift] moves everything down.
+         */
+        fun runs(json: String, firstBlock: Int = 0, shift: Float = 0f): List<LetterRun> {
             val list = JSONArray(json)
-            return PageLetters(
-                List(list.length()) { i ->
-                    val run = list.getJSONArray(i)
-                    val edges = run.getJSONArray(5)
-                    LetterRun(
-                        run.getInt(0), run.getInt(1), run.getString(2), run.getDouble(3).toFloat(), run.getDouble(4).toFloat(),
-                        FloatArray(edges.length()) { edges.getDouble(it).toFloat() },
-                    )
-                },
-            )
+            return List(list.length()) { i ->
+                val run = list.getJSONArray(i)
+                val edges = run.getJSONArray(5)
+                LetterRun(
+                    firstBlock + run.getInt(0), run.getInt(1), run.getString(2), run.getDouble(3).toFloat() + shift, run.getDouble(4).toFloat() + shift,
+                    FloatArray(edges.length()) { edges.getDouble(it).toFloat() },
+                )
+            }
         }
     }
 }

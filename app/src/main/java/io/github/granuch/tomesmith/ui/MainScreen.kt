@@ -295,6 +295,8 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             fontError = fontError,
                             fonts = container.fonts,
                             onPage = model::onPage,
+                            onRest = model::onRest,
+                            onRead = model::onRead,
                             onJump = model::jump,
                             onJumpBack = model::jumpBack,
                             onFailure = model::onFailure,

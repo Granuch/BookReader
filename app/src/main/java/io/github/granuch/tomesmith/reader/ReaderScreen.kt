@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -94,6 +95,8 @@ fun ReaderScreen(
     @StringRes fontError: Int?,
     fonts: FontStore,
     onPage: (Page, Boolean) -> Unit,
+    onRest: (Page, Boolean) -> Unit,
+    onRead: (Page, Boolean) -> Unit,
     onJump: (Int) -> Unit,
     onJumpBack: () -> Int?,
     onFailure: () -> Unit,
@@ -107,7 +110,7 @@ fun ReaderScreen(
     when (state) {
         ReaderState.Loading -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         is ReaderState.Failed -> Failure(state, onBack)
-        is ReaderState.Ready -> OpenedBook(state, place, speed, look, fontError, fonts, onPage, onJump, onJumpBack, onFailure, onText, onBrightness, onChooseFont, notes, actions, onBack)
+        is ReaderState.Ready -> OpenedBook(state, place, speed, look, fontError, fonts, onPage, onRest, onRead, onJump, onJumpBack, onFailure, onText, onBrightness, onChooseFont, notes, actions, onBack)
     }
 }
 
@@ -138,6 +141,8 @@ private fun OpenedBook(
     @StringRes fontError: Int?,
     fonts: FontStore,
     onPage: (Page, Boolean) -> Unit,
+    onRest: (Page, Boolean) -> Unit,
+    onRead: (Page, Boolean) -> Unit,
     onJump: (Int) -> Unit,
     onJumpBack: () -> Int?,
     onFailure: () -> Unit,
@@ -181,7 +186,7 @@ private fun OpenedBook(
         }
     }
     var selection by remember { mutableStateOf<Selection?>(null) }
-    BackHandler(enabled = selection != null) { (pager as? BookPagerView)?.clearSelection() }
+    BackHandler(enabled = selection != null) { (pager as? BookView)?.clearSelection() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     /** The words that were selected when a panel was opened over them, and their place. */
@@ -195,7 +200,7 @@ private fun OpenedBook(
         selection?.range?.let { range ->
             scope.launch {
                 action(range, state.text.text(range.start, range.end))
-                (pager as? BookPagerView)?.clearSelection()
+                (pager as? BookView)?.clearSelection()
             }
         }
     }
@@ -210,6 +215,8 @@ private fun OpenedBook(
     val style = PageStyle(css(colors.pageText), css(colors.background), css(colors.primary), text)
     val marks = remember(notes.quotes) { notes.quotes.map { QuoteMark(it.id, TextRange(it.startOffset, it.endOffset), it.note != null) } }
     val latestOnPage by rememberUpdatedState(onPage)
+    val latestOnRest by rememberUpdatedState(onRest)
+    val latestOnRead by rememberUpdatedState(onRead)
     val latestOnFailure by rememberUpdatedState(onFailure)
     Box(Modifier.fillMaxSize().background(colors.background)) {
         // Only the camera cutout moves the text. The system bars appear over it, so that opening the
@@ -240,46 +247,56 @@ private fun OpenedBook(
                         it.restyle(pdfLook)
                     },
                 )
-            } else AndroidView(
-                factory = { context ->
-                    BookPagerView(context).apply {
-                        this.onPage = { shown, turned -> latestOnPage(shown, turned) }
-                        this.onFailure = { latestOnFailure() }
-                        this.onEdgeSlide = brightness::slide
-                        this.fonts = fonts::open
-                        open(state.book, style, place.offset)
-                        pager = this
-                    }
-                },
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                onRelease = {
-                    pager = null
-                    it.release()
-                },
-                update = {
-                    it.onCenterTap = { overlay = if (overlay == Overlay.NONE) Overlay.MENU else Overlay.NONE }
-                    it.onLink = { target ->
-                        overlay = Overlay.NONE
-                        if (target in state.book.content.notes) {
-                            note = target
-                            overlay = Overlay.NOTE
+            } else key(text.scroll) {
+                AndroidView(
+                    factory = { context ->
+                        val view: BookView = if (text.scroll) {
+                            BookScrollView(context).apply {
+                                this.onRest = { shown, moved -> latestOnRest(shown, moved) }
+                                this.onRead = { piece, moved -> latestOnRead(piece, moved) }
+                            }
                         } else {
-                            state.book.content.places[target]?.let(jump)
+                            BookPagerView(context).apply { this.onPage = { shown, turned -> latestOnPage(shown, turned) } }
                         }
-                    }
-                    it.onQuote = { id ->
-                        quoteId = id
-                        overlay = Overlay.QUOTE
-                    }
-                    it.onSelection = { now ->
-                        selection = now
-                        if (now != null) overlay = Overlay.NONE
-                    }
-                    it.restyle(style)
-                    it.markQuotes(marks)
-                    it.mark(if (overlay == Overlay.FOUND) found?.hits.orEmpty() else emptyList(), selectedHit)
-                },
-            )
+                        view.apply {
+                            this.onFailure = { latestOnFailure() }
+                            this.onEdgeSlide = brightness::slide
+                            this.fonts = fonts::open
+                            open(state.book, style, place.offset)
+                            pager = this
+                        }
+                    },
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    onRelease = {
+                        // The other view may be there already.
+                        if (pager === it) pager = null
+                        it.release()
+                    },
+                    update = {
+                        it.onCenterTap = { overlay = if (overlay == Overlay.NONE) Overlay.MENU else Overlay.NONE }
+                        it.onLink = { target ->
+                            overlay = Overlay.NONE
+                            if (target in state.book.content.notes) {
+                                note = target
+                                overlay = Overlay.NOTE
+                            } else {
+                                state.book.content.places[target]?.let(jump)
+                            }
+                        }
+                        it.onQuote = { id ->
+                            quoteId = id
+                            overlay = Overlay.QUOTE
+                        }
+                        it.onSelection = { now ->
+                            selection = now
+                            if (now != null) overlay = Overlay.NONE
+                        }
+                        it.restyle(style)
+                        it.markQuotes(marks)
+                        it.mark(if (overlay == Overlay.FOUND) found?.hits.orEmpty() else emptyList(), selectedHit)
+                    },
+                )
+            }
             Box {
                 Progress(state, place, speed, jumpBack)
                 if (overlay == Overlay.FOUND) {
@@ -302,7 +319,7 @@ private fun OpenedBook(
                 actions = listOf(
                     PanelAction(R.drawable.ic_quote, R.string.quote) {
                         actions.saveQuote(now.range, state.text, null)
-                        (pager as? BookPagerView)?.clearSelection()
+                        (pager as? BookView)?.clearSelection()
                     },
                     PanelAction(R.drawable.ic_note, R.string.note) {
                         withSelected { range, words ->

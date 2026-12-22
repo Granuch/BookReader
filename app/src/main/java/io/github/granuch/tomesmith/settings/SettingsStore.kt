@@ -109,6 +109,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             hyphens = settings[HYPHENS] ?: default.hyphens,
             theme = settings.enum(PAGE_THEME, default.theme),
             animation = settings[ANIMATION] ?: default.animation,
+            scroll = settings[SCROLL] ?: default.scroll,
         ).valid()
     }
 
@@ -125,6 +126,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         settings[HYPHENS] = text.hyphens
         settings[PAGE_THEME] = text.theme.name
         settings[ANIMATION] = text.animation
+        settings[SCROLL] = text.scroll
     }
 
     /** Settings that make sense on another phone. Folders and font files do not. */
@@ -144,6 +146,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             .put("hyphens", text.hyphens)
             .put("pageTheme", text.theme.name)
             .put("animation", text.animation)
+            .put("scroll", text.scroll)
     }
 
     /** What is missing in [saved], for example because the backup is older, keeps its current value. */
@@ -166,6 +169,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
                 hyphens = saved.optBoolean("hyphens", now.hyphens),
                 theme = PageTheme.entries.find { it.name == saved.optString("pageTheme") } ?: now.theme,
                 animation = saved.optBoolean("animation", now.animation),
+                scroll = saved.optBoolean("scroll", now.scroll),
             )
         }
     }
@@ -190,6 +194,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         private val LIBRARY_LIST = booleanPreferencesKey("libraryList")
         private val BRIGHTNESS = floatPreferencesKey("brightness")
         private val LOOK_UP_APP = stringPreferencesKey("lookUpApp")
+        private val SCROLL = booleanPreferencesKey("scroll")
         private val ANIMATION = booleanPreferencesKey("animation")
 
         /** An unknown name, for example from a newer version, counts as not set. */

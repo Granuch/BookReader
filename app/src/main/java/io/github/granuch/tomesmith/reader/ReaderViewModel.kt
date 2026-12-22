@@ -98,6 +98,24 @@ class ReaderViewModel(
         recorder.pageShown(bookId, page, offset, book.content.length, turned, Visit.limitFor(speed.value?.timeFor(page.end - page.start)), visiting)
     }
 
+    /** A text that is scrolled has come to rest with [shown] on the screen. */
+    fun onRest(shown: Page, moved: Boolean) {
+        val book = (state.value as? ReaderState.Ready)?.book ?: return
+        if (moved) visiting = false
+        val offset = if (moved) shown.start else place.value.offset
+        setPlace(offset, shown)
+        if (!visiting) recorder.placeReached(bookId, shown, offset, book.content.length, moved)
+    }
+
+    /** The next piece of a text that is scrolled is being read. It takes the part of a page in the statistics. */
+    fun onRead(piece: Page, moved: Boolean) {
+        if (moved) {
+            jumps.turned()
+            setPlace(place.value.offset, place.value.page)
+        }
+        recorder.pageRead(bookId, piece, Visit.limitFor(speed.value?.timeFor(piece.end - piece.start)))
+    }
+
     /** The user goes to [offset] without turning pages. The page itself is reported as usual. */
     fun jump(offset: Int) {
         jumps.jumped(from = place.value.offset)

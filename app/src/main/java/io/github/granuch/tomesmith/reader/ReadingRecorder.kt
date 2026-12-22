@@ -36,9 +36,18 @@ class ReadingRecorder(
      * During a [visit] somebody only looks at a quote, so the place in the book and its status stay.
      */
     fun pageShown(bookId: Long, page: Page, offset: Int, length: Int, turned: Boolean, limitMs: Long = Visit.IDLE_MS, visit: Boolean = false) {
-        val time = now()
+        pageRead(bookId, page, limitMs)
+        if (!visit) placeReached(bookId, page, offset, length, turned)
+    }
+
+    /** Only the time: [page] is being read from now on. */
+    fun pageRead(bookId: Long, page: Page, limitMs: Long) {
         save(timer.show(bookId, page, limitMs))
-        if (visit) return
+    }
+
+    /** Only the place: [page] is on the screen. */
+    fun placeReached(bookId: Long, page: Page, offset: Int, length: Int, turned: Boolean) {
+        val time = now()
         scope.launch {
             mutex.withLock {
                 reading.savePosition(ReadingPositionEntity(bookId, offset, length, time))

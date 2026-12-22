@@ -31,6 +31,8 @@ data class TextSettings(
     val hyphens: Boolean = true,
     val theme: PageTheme = PageTheme.APP,
     val animation: Boolean = true,
+    /** An experiment: one long text instead of pages. */
+    val scroll: Boolean = false,
 ) {
     /** Keeps every value in a range where a page still holds a few lines. */
     fun valid() = copy(
