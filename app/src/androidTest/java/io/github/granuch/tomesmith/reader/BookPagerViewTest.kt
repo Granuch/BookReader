@@ -17,6 +17,9 @@ import io.github.granuch.tomesmith.book.ContentBuilder
 import io.github.granuch.tomesmith.settings.TextFont
 import io.github.granuch.tomesmith.settings.TextSettings
 import java.io.ByteArrayOutputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.SocketTimeoutException
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -25,6 +28,7 @@ import org.json.JSONArray
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -593,6 +597,19 @@ class BookPagerViewTest {
         main { pager.release() }
         open(content, 1, image = picture)
         assertEquals(pages[1], next().first)
+    }
+
+    /** The app may use the network since it can receive books, but a book must not be able to. */
+    @Test fun aBookCannotReachTheNetwork() {
+        ServerSocket(0, 5, InetAddress.getByName("127.0.0.1")).use { server ->
+            val address = "http://127.0.0.1:${server.localPort}"
+            val html = "<p data-o=\"0\">Text<img src=\"$address/a.png\"></p><style>@import url($address/b.css);p{background:url($address/c.png)}</style>" +
+                "<iframe src=\"$address/d\"></iframe><script>fetch('$address/e')</script><link rel=\"stylesheet\" href=\"$address/f.css\"><meta http-equiv=\"refresh\" content=\"0;url=$address/g\">"
+            open(BookContent(listOf(BookPart(html, 0, 4)), emptyList(), emptyMap(), emptyMap(), null), 0)
+            next()
+            server.soTimeout = 2_000
+            assertThrows(SocketTimeoutException::class.java) { server.accept() }
+        }
     }
 
     @Test fun aPartWithoutTextIsAFailureAndNotAPage() {

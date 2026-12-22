@@ -24,6 +24,7 @@ import io.github.granuch.tomesmith.reader.FontStore
 import io.github.granuch.tomesmith.reader.ReadingRecorder
 import io.github.granuch.tomesmith.settings.AppTheme
 import io.github.granuch.tomesmith.settings.SettingsStore
+import io.github.granuch.tomesmith.upload.BookReceiver
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -63,6 +64,7 @@ class AppContainer(private val context: Context) {
 
     private val indexer = BookIndexer(library, covers, fb2, epub)
     val ownBooks = OwnBooks(library, indexer, File(context.filesDir, "books"), { settings.folder.first()?.let(access::has) == true })
+    val receiver = BookReceiver(ownBooks, context.filesDir)
     val remover = BookRemover(library, settings, access, ownBooks)
     val updater = LibraryUpdater(scope, settings, LibraryScanner(library, indexer, File(context.cacheDir, "scan")), ownBooks, access)
     val opener = BookOpener(library, settings, access, ownBooks, fb2, epub, File(context.cacheDir, "reader"))

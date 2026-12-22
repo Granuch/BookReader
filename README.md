@@ -1,6 +1,6 @@
 # Tomesmith
 
-A free e-book reader for Android: a library that keeps itself in order, comfortable reading, and honest statistics about it. Without ads, accounts and internet access.
+A free e-book reader for Android: a library that keeps itself in order, comfortable reading, and honest statistics about it. Without ads and accounts, and it never goes online by itself.
 
 | Library | Footnotes | Contents | Search |
 |---|---|---|---|
@@ -10,6 +10,7 @@ A free e-book reader for Android: a library that keeps itself in order, comforta
 
 - **Library.** Choose the folder with your FB2, EPUB, PDF and TXT books once. New, changed and deleted files are noticed by themselves, and nothing in the folder is changed unless you delete a book yourself. A book can also be opened from a file manager or shared from another app; Tomesmith then keeps its own copy, which can be deleted on the page of the book.
 - **Order.** Group the books by author, series, genre, status or shelves of your own, as covers or as a list, and search in them. A long press opens the page of a book with its annotation and details, where a wrong title, author or series can be corrected without changing the file. When you copy a new version of a book to the phone, Tomesmith offers to delete the old ones.
+- **Books over Wi-Fi.** Open the address on the screen of the phone in any browser in the same Wi-Fi, enter the code and drop your books there. Tomesmith receives only while that screen is open, takes nothing but books and gives nothing away. The connection is not encrypted, so use it in a Wi-Fi you trust.
 - **Moving from FBReader.** The settings can take over how far you are in your books.
 - **Reading.** Pages turn with a tap or a swipe, or the book scrolls as one long text (an experiment). A page of a PDF can be enlarged with two fingers or a double tap. The font, its size, spacing, margins and colors can be changed, and sliding a finger along the left edge sets the brightness. A table of contents, bookmarks and a slider lead to any place in the book, and one tap leads back.
 - **Quotes and notes.** Hold a finger on a word to select text: keep it as a quote, write a note about it, copy or share it, or look it up in a dictionary or translator that is installed on the phone.
@@ -17,7 +18,7 @@ A free e-book reader for Android: a library that keeps itself in order, comforta
 - **Statistics.** Days, weeks, months and years with their books, the hours when you read, your speed, and a calendar, measured by the pages that were really read.
 - **Backup.** Once a day the progress, quotes, statistics and settings are saved to a folder of your choice; the last ten copies are kept and can be restored.
 
-The project is young. Next comes sending books to the phone over Wi-Fi. What has changed in every version is in the [changelog](CHANGELOG.md).
+The project is young. What has changed in every version is in the [changelog](CHANGELOG.md).
 
 ## Install
 

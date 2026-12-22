@@ -1,5 +1,7 @@
 package io.github.granuch.tomesmith.ui
 
+import android.content.pm.PackageManager
+import android.net.ConnectivityManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -89,6 +91,12 @@ import io.github.granuch.tomesmith.settings.TransferSection
 import io.github.granuch.tomesmith.settings.TransferViewModel
 import io.github.granuch.tomesmith.stats.StatisticsScreen
 import io.github.granuch.tomesmith.stats.StatisticsViewModel
+import io.github.granuch.tomesmith.upload.LOCAL_NETWORK_PERMISSION
+import io.github.granuch.tomesmith.upload.UploadScreen
+import io.github.granuch.tomesmith.upload.UploadViewModel
+import io.github.granuch.tomesmith.upload.needsLocalNetworkPermission
+import io.github.granuch.tomesmith.upload.uploadPage
+import io.github.granuch.tomesmith.upload.wifiAddress
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -103,6 +111,9 @@ private data object StatisticsRoute : NavKey
 
 @Serializable
 private data object SettingsRoute : NavKey
+
+@Serializable
+private data object UploadRoute : NavKey
 
 @Serializable
 private data class ReaderRoute(val bookId: Long, val visited: Int? = null) : NavKey
@@ -328,6 +339,22 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     val state by model.state.collectAsStateWithLifecycle()
                     state?.let { StatisticsScreen(it, container.covers::file, model::choose, model::move, model::show, model::delete, padding) }
                 }
+                entry<UploadRoute> {
+                    val context = LocalContext.current
+                    val model = viewModel {
+                        val app = context.applicationContext
+                        UploadViewModel(app.getSystemService(ConnectivityManager::class.java).wifiAddress(), { nonce -> uploadPage(app.resources, nonce) }, container.receiver)
+                    }
+                    var allowed by remember { mutableStateOf(!needsLocalNetworkPermission || context.checkSelfPermission(LOCAL_NETWORK_PERMISSION) == PackageManager.PERMISSION_GRANTED) }
+                    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
+                    LifecycleStartEffect(model, allowed) {
+                        if (allowed) model.start()
+                        onStopOrDispose { model.stop() }
+                    }
+                    val state by model.state.collectAsStateWithLifecycle()
+                    val events by model.events.collectAsStateWithLifecycle()
+                    UploadScreen(state, events, allowed, { permission.launch(LOCAL_NETWORK_PERMISSION) }, model::start, { backStack.remove(UploadRoute) }, padding)
+                }
                 entry<SettingsRoute> {
                     val theme by container.settings.theme.collectAsStateWithLifecycle(null)
                     val folder by container.settings.folder.collectAsStateWithLifecycle(null)
@@ -346,6 +373,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             folderName = folder?.let(::folderName),
                             onTheme = { chosen -> container.scope.launch { container.settings.setTheme(chosen) } },
                             onChooseFolder = chooseFolder,
+                            onReceive = { backStack.add(UploadRoute) },
                             contentPadding = padding,
                             backup = {
                                 BackupSection(
