@@ -28,8 +28,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -61,7 +64,9 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import io.github.granuch.tomesmith.R
+import io.github.granuch.tomesmith.book.BookText
 import io.github.granuch.tomesmith.book.SearchResult
+import io.github.granuch.tomesmith.data.BookmarkEntity
 import io.github.granuch.tomesmith.settings.TextSettings
 import io.github.granuch.tomesmith.stats.Speed
 import io.github.granuch.tomesmith.ui.ActionButton
@@ -75,7 +80,7 @@ import java.util.Date
 import kotlinx.coroutines.delay
 
 /** What is shown over the page. */
-private enum class Overlay { NONE, MENU, TEXT, CONTENTS, NOTE, SEARCH, FOUND }
+private enum class Overlay { NONE, MENU, TEXT, CONTENTS, BOOKMARKS, NOTE, SEARCH, FOUND }
 
 /** How long the screen stays on without a page turn. After that the phone's own timeout applies. */
 private const val SCREEN_ON_MS = 5 * 60_000L
@@ -95,12 +100,15 @@ fun ReaderScreen(
     onText: ((TextSettings) -> TextSettings) -> Unit,
     onBrightness: (Float?) -> Unit,
     onChooseFont: () -> Unit,
+    bookmarks: List<BookmarkEntity>,
+    onBookmark: (Page, BookText?) -> Unit,
+    onRemoveBookmark: (Long) -> Unit,
     onBack: () -> Unit,
 ) = PageColors(look.text.theme) {
     when (state) {
         ReaderState.Loading -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         is ReaderState.Failed -> Failure(state, onBack)
-        is ReaderState.Ready -> OpenedBook(state, place, speed, look, fontError, fonts, onPage, onJump, onJumpBack, onFailure, onText, onBrightness, onChooseFont, onBack)
+        is ReaderState.Ready -> OpenedBook(state, place, speed, look, fontError, fonts, onPage, onJump, onJumpBack, onFailure, onText, onBrightness, onChooseFont, bookmarks, onBookmark, onRemoveBookmark, onBack)
     }
 }
 
@@ -137,6 +145,9 @@ private fun OpenedBook(
     onText: ((TextSettings) -> TextSettings) -> Unit,
     onBrightness: (Float?) -> Unit,
     onChooseFont: () -> Unit,
+    bookmarks: List<BookmarkEntity>,
+    onBookmark: (Page, BookText?) -> Unit,
+    onRemoveBookmark: (Long) -> Unit,
     onBack: () -> Unit,
 ) {
     val text = look.text
@@ -174,8 +185,9 @@ private fun OpenedBook(
     BackHandler(enabled = overlay != Overlay.NONE && overlay != Overlay.MENU) {
         overlay = if (overlay == Overlay.FOUND) Overlay.SEARCH else Overlay.NONE
     }
-    FullScreen(barsVisible = overlay == Overlay.MENU || overlay == Overlay.CONTENTS || overlay == Overlay.SEARCH, darkPage = isDark(text.theme, isSystemInDarkTheme()))
+    FullScreen(barsVisible = overlay == Overlay.MENU || overlay == Overlay.CONTENTS || overlay == Overlay.BOOKMARKS || overlay == Overlay.SEARCH, darkPage = isDark(text.theme, isSystemInDarkTheme()))
     KeepScreenOn(place.page)
+    val bookmarked = hasBookmark(bookmarks, place.page)
     val colors = MaterialTheme.colorScheme
     val style = PageStyle(css(colors.pageText), css(colors.background), css(colors.primary), text)
     val latestOnPage by rememberUpdatedState(onPage)
@@ -184,7 +196,7 @@ private fun OpenedBook(
         // Only the camera cutout moves the text. The system bars appear over it, so that opening the
         // menu does not lay out the pages again.
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
-            ClockAndBattery()
+            ClockAndBattery(bookmarked)
             val pdf = state.book.pdf
             if (pdf != null) {
                 val pdfLook = PdfLook(colors.background.toArgb(), colors.pageText.toArgb(), text.animation)
@@ -283,24 +295,34 @@ private fun OpenedBook(
                 onClose = { overlay = Overlay.NONE },
             )
             Overlay.MENU -> {
-                Menu(state.book.title, onSearch = if (state.book.pdf == null) ({ overlay = Overlay.SEARCH }) else null, onText = { overlay = Overlay.TEXT }, onBack)
+                Menu(
+                    title = state.book.title,
+                    bookmarked = bookmarked,
+                    onBookmark = { place.page?.let { onBookmark(it, if (state.book.pdf == null) state.text else null) } },
+                    onSearch = if (state.book.pdf == null) ({ overlay = Overlay.SEARCH }) else null,
+                    onText = { overlay = Overlay.TEXT },
+                    onBack = onBack,
+                )
                 MenuBottom(
                     state = state,
                     place = place,
                     onJump = jump,
                     onJumpBack = jumpBack,
                     onContents = { overlay = Overlay.CONTENTS },
+                    onBookmarks = { overlay = Overlay.BOOKMARKS },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
-            Overlay.CONTENTS -> ContentsPanel(
-                chapters = state.book.content.chapters,
+            Overlay.CONTENTS, Overlay.BOOKMARKS -> ContentsPanel(
+                first = if (overlay == Overlay.CONTENTS) ContentsTab.CHAPTERS else ContentsTab.BOOKMARKS,
+                book = state.book,
                 offset = place.offset,
-                length = state.book.content.length,
+                bookmarks = bookmarks,
                 onChoose = {
                     overlay = Overlay.NONE
                     jump(it)
                 },
+                onRemoveBookmark = onRemoveBookmark,
                 onClose = { overlay = Overlay.NONE },
             )
             Overlay.TEXT -> TextPanel(text, state.book.pdf == null, ownFont, fontError, onText, onChooseFont, brightness, Modifier.align(Alignment.BottomCenter))
@@ -308,9 +330,9 @@ private fun OpenedBook(
     }
 }
 
-/** A thin line at the top, on both sides of a camera that may be in the middle. */
+/** A thin line at the top, on both sides of a camera that may be in the middle. A small ribbon stands for a bookmark. */
 @Composable
-private fun ClockAndBattery() {
+private fun ClockAndBattery(bookmarked: Boolean) {
     val context = LocalContext.current
     var time by remember { mutableStateOf("") }
     var battery by remember { mutableStateOf<Int?>(null) }
@@ -345,8 +367,11 @@ private fun ClockAndBattery() {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(time, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-        battery?.let {
-            Text(stringResource(R.string.battery, it), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (bookmarked) Icon(painterResource(R.drawable.ic_bookmark_set), stringResource(R.string.bookmark_here), Modifier.size(18.dp), MaterialTheme.colorScheme.primary)
+            battery?.let {
+                Text(stringResource(R.string.battery, it), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+            }
         }
     }
 }

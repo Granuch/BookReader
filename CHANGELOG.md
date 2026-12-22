@@ -4,6 +4,9 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Reading
+- Bookmarks: the ribbon in the menu puts one on the page, also in a PDF. All of them are listed next to the contents, with the words of the page.
+
 ### Statistics
 - Look at a day, a week, a month or a year, also earlier ones: the time, when during the day you read, the longest sessions and the books. A tap on a day or a month leads into it.
 - A calendar with the minutes of every day in the colors of the books.

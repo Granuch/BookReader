@@ -53,6 +53,7 @@ class AppContainer(private val context: Context) {
     }
     val library = database.library()
     val reading = database.reading()
+    val notes = database.notes()
     val settings = SettingsStore.open(File(context.filesDir, "settings.preferences_pb"))
     val covers = CoverStore(File(context.filesDir, "covers"))
 

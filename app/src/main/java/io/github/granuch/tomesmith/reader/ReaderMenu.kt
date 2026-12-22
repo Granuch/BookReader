@@ -1,5 +1,7 @@
 package io.github.granuch.tomesmith.reader
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,7 +45,7 @@ import io.github.granuch.tomesmith.ui.MenuButton
 import kotlin.math.roundToInt
 
 @Composable
-internal fun Menu(title: String, onSearch: (() -> Unit)?, onText: () -> Unit, onBack: () -> Unit) {
+internal fun Menu(title: String, bookmarked: Boolean, onBookmark: () -> Unit, onSearch: (() -> Unit)?, onText: () -> Unit, onBack: () -> Unit) {
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
         Row(
             modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
@@ -52,6 +54,7 @@ internal fun Menu(title: String, onSearch: (() -> Unit)?, onText: () -> Unit, on
             MenuButton(R.drawable.ic_back, R.string.back_to_library, onBack)
             Text(title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
             if (onSearch != null) MenuButton(R.drawable.ic_search, R.string.search, onSearch)
+            MenuButton(if (bookmarked) R.drawable.ic_bookmark_set else R.drawable.ic_bookmark, if (bookmarked) R.string.bookmark_remove else R.string.bookmark_add, onBookmark)
             MenuButton(R.drawable.ic_text, R.string.text_settings, onText)
         }
         HorizontalDivider()
@@ -66,6 +69,7 @@ internal fun MenuBottom(
     onJump: (Int) -> Unit,
     onJumpBack: () -> Unit,
     onContents: () -> Unit,
+    onBookmarks: () -> Unit,
     modifier: Modifier,
 ) {
     val content = state.book.content
@@ -102,13 +106,9 @@ internal fun MenuBottom(
                 },
             )
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), Arrangement.SpaceBetween) {
-                Row(
-                    modifier = Modifier.height(48.dp).clickable(onClick = onContents, role = Role.Button).padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(painterResource(R.drawable.ic_contents), null, Modifier.size(22.dp))
-                    Text(stringResource(R.string.contents), style = MaterialTheme.typography.labelLarge)
+                Row {
+                    PanelButton(R.drawable.ic_contents, R.string.contents, onContents)
+                    PanelButton(R.drawable.ic_bookmark, R.string.bookmarks, onBookmarks)
                 }
                 if (place.returnTo != null) {
                     Box(
@@ -124,6 +124,18 @@ internal fun MenuBottom(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PanelButton(@DrawableRes icon: Int, @StringRes label: Int, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.height(48.dp).clickable(onClick = onClick, role = Role.Button).padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(icon), null, Modifier.size(22.dp))
+        Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
     }
 }
 

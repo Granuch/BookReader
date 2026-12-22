@@ -161,3 +161,20 @@ data class PageVisitEntity(
     val startOffset: Int,
     val endOffset: Int,
 )
+
+/**
+ * A page the user wants to find again. [charOffset] is the first character of that page, and [excerpt] the
+ * text that follows, so that the bookmark can be recognized without the book. A PDF has no excerpt.
+ */
+@Entity(
+    tableName = "bookmark",
+    foreignKeys = [ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["bookId"])],
+    indices = [Index("bookId", "charOffset", unique = true)],
+)
+data class BookmarkEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val bookId: Long,
+    val charOffset: Int,
+    val excerpt: String,
+    val createdAt: Long,
+)
