@@ -137,7 +137,10 @@ private fun OpenedBook(
             )
             Progress(state, page)
         }
-        if (menu) Menu(state.book.title, onBack)
+        if (menu) {
+            Menu(state.book.title, onBack)
+            MenuBottom(state, page, Modifier.align(Alignment.BottomCenter))
+        }
     }
 }
 
@@ -154,6 +157,17 @@ private fun Menu(title: String, onBack: () -> Unit) {
             Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
         }
         HorizontalDivider()
+    }
+}
+
+/** The system buttons would cover the progress, so the open menu shows it once more above them. */
+@Composable
+private fun MenuBottom(state: ReaderState.Ready, page: Page?, modifier: Modifier) {
+    Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
+        HorizontalDivider()
+        Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
+            Progress(state, page)
+        }
     }
 }
 
