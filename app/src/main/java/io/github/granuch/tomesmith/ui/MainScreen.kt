@@ -90,6 +90,8 @@ import io.github.granuch.tomesmith.settings.SettingsScreen
 import io.github.granuch.tomesmith.settings.TransferDialog
 import io.github.granuch.tomesmith.settings.TransferSection
 import io.github.granuch.tomesmith.settings.TransferViewModel
+import io.github.granuch.tomesmith.settings.VersionViewModel
+import io.github.granuch.tomesmith.settings.installedVersion
 import io.github.granuch.tomesmith.stats.StatisticsScreen
 import io.github.granuch.tomesmith.stats.StatisticsViewModel
 import io.github.granuch.tomesmith.upload.LOCAL_NETWORK_PERMISSION
@@ -370,6 +372,8 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     val hasFbReader = remember { FbReader.isInstalled(context.packageManager) }
                     val transfer = viewModel { TransferViewModel(FbReader.open(context.contentResolver), container.transfer) }
                     val transferState by transfer.state.collectAsStateWithLifecycle()
+                    val versionModel = viewModel { VersionViewModel(installedVersion(context.applicationContext)) }
+                    val newest by versionModel.state.collectAsStateWithLifecycle()
                     theme?.let {
                         SettingsScreen(
                             theme = it,
@@ -377,6 +381,8 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             onTheme = { chosen -> container.scope.launch { container.settings.setTheme(chosen) } },
                             onChooseFolder = chooseFolder,
                             onReceive = { backStack.add(UploadRoute) },
+                            newest = newest,
+                            onCheckVersion = versionModel::check,
                             contentPadding = padding,
                             backup = {
                                 BackupSection(

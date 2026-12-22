@@ -28,7 +28,7 @@ The project is young. What has changed in every version is in the [changelog](CH
 
 Download the APK from the [latest release](https://github.com/Granuch/Tomesmith/releases) and open it on the phone. Android asks once whether the browser or the file manager may install apps. Android 13 or later is needed.
 
-Updates install over the old version and keep everything. The app itself never goes online, so it does not look for updates; [Obtainium](https://github.com/ImranR98/Obtainium) can watch this page for you.
+Updates install over the old version and keep everything. “Check for a new version” in the settings asks GitHub, and only when you tap it; [Obtainium](https://github.com/ImranR98/Obtainium) can watch this page for you.
 
 To make sure that an APK was built from this code on GitHub:
 

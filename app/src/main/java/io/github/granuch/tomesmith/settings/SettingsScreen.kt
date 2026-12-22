@@ -1,8 +1,10 @@
 package io.github.granuch.tomesmith.settings
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.util.Log
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +45,8 @@ fun SettingsScreen(
     onTheme: (AppTheme) -> Unit,
     onChooseFolder: () -> Unit,
     onReceive: () -> Unit,
+    newest: VersionState,
+    onCheckVersion: () -> Unit,
     contentPadding: PaddingValues,
     backup: @Composable () -> Unit,
     /** Null when there is no other reader to take the progress from. */
@@ -91,30 +95,50 @@ fun SettingsScreen(
             HorizontalDivider()
         }
         SectionTitle(stringResource(R.string.settings_about))
-        About()
+        About(newest, onCheckVersion)
         Spacer(Modifier.height(20.dp))
     }
 }
 
 @Composable
-private fun About() {
+private fun About(newest: VersionState, onCheck: () -> Unit) {
     val context = LocalContext.current
-    val version = remember(context) { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
+    val version = remember(context) { installedVersion(context) }
     Text(stringResource(R.string.settings_version, version))
-    Spacer(Modifier.height(6.dp))
+    val answer = when (newest) {
+        VersionState.Unknown -> null
+        VersionState.Checking -> stringResource(R.string.please_wait)
+        VersionState.Newest -> stringResource(R.string.version_newest)
+        VersionState.Ahead -> stringResource(R.string.version_ahead)
+        VersionState.Failed -> stringResource(R.string.version_failed)
+        is VersionState.Newer -> stringResource(R.string.version_newer, newest.version.toString())
+    }
+    if (answer != null) Text(answer, Modifier.padding(top = 6.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.height(12.dp))
+    if (newest is VersionState.Newer) {
+        ActionButton(stringResource(R.string.version_get), { browse(context, LATEST_RELEASE) })
+    } else {
+        ActionButton(stringResource(R.string.version_check), onCheck, enabled = newest != VersionState.Checking)
+    }
+    Text(stringResource(R.string.version_about), Modifier.padding(top = 8.dp, bottom = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     Text(stringResource(R.string.settings_license), color = MaterialTheme.colorScheme.onSurfaceVariant)
     val page = stringResource(R.string.project_page)
     Box(
-        modifier = Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) {
-            try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, "https://$page".toUri()))
-            } catch (e: ActivityNotFoundException) {
-                // The address itself is on the screen, so nothing is lost.
-                Log.w("SettingsScreen", "There is no browser", e)
-            }
-        },
+        modifier = Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { browse(context, "https://$page") },
         contentAlignment = Alignment.CenterStart,
     ) { Text(page, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge) }
+}
+
+fun installedVersion(context: Context): String = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+
+private fun browse(context: Context, address: String) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, address.toUri()))
+    } catch (e: ActivityNotFoundException) {
+        Log.w("SettingsScreen", "There is no browser", e)
+        // The address can still be typed somewhere else.
+        Toast.makeText(context, address, Toast.LENGTH_LONG).show()
+    }
 }
 
 private val AppTheme.label: Int
