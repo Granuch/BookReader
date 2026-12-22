@@ -50,6 +50,8 @@ import com.bookreader.app.R
 import com.bookreader.app.data.folderName
 import com.bookreader.app.library.LibraryScreen
 import com.bookreader.app.library.LibraryViewModel
+import com.bookreader.app.reader.ReaderScreen
+import com.bookreader.app.reader.ReaderViewModel
 import com.bookreader.app.settings.SettingsScreen
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -60,6 +62,9 @@ private data object LibraryRoute : NavKey
 @Serializable
 private data object SettingsRoute : NavKey
 
+@Serializable
+private data class ReaderRoute(val bookId: Long) : NavKey
+
 private class Tab(val route: NavKey, @get:DrawableRes val icon: Int, @get:StringRes val label: Int)
 
 private val Tabs = listOf(
@@ -67,11 +72,11 @@ private val Tabs = listOf(
     Tab(SettingsRoute, R.drawable.ic_settings, R.string.tab_settings),
 )
 
-/** Connects the screens with the data and with each other. */
+/** Connects the screens with the data and with each other. A new start opens [firstBook] at once. */
 @Composable
-fun MainScreen(container: AppContainer) {
-    // The library is always at the bottom, so Back leads to it from every other tab.
-    val backStack = rememberNavBackStack(LibraryRoute)
+fun MainScreen(container: AppContainer, firstBook: Long?) {
+    // The library is always at the bottom, so Back leads to it from everywhere.
+    val backStack = rememberNavBackStack(*listOfNotNull(LibraryRoute, firstBook?.let(::ReaderRoute)).toTypedArray())
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folder: Uri? ->
         if (folder != null) container.updater.chooseFolder(folder.toString())
     }
@@ -79,7 +84,7 @@ fun MainScreen(container: AppContainer) {
 
     Scaffold(
         bottomBar = {
-            TabBar(selected = backStack.last()) { route ->
+            if (backStack.last() !is ReaderRoute) TabBar(selected = backStack.last()) { route ->
                 while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
                 if (route != LibraryRoute) backStack.add(route)
             }
@@ -101,7 +106,13 @@ fun MainScreen(container: AppContainer) {
                         onStopOrDispose { }
                     }
                     val state by model.state.collectAsStateWithLifecycle()
-                    state?.let { LibraryScreen(it, container.covers::file, chooseFolder, model::refresh, padding) }
+                    state?.let { LibraryScreen(it, container.covers::file, { id -> backStack.add(ReaderRoute(id)) }, chooseFolder, model::refresh, padding) }
+                }
+                entry<ReaderRoute> { route ->
+                    val model = viewModel { ReaderViewModel(route.bookId, container.opener, container.reading, container.recorder, container.updater::refresh) }
+                    val state by model.state.collectAsStateWithLifecycle()
+                    val page by model.page.collectAsStateWithLifecycle()
+                    ReaderScreen(state, page, model::offset, model::onPage, model::onFailure, onBack = { backStack.remove(route) })
                 }
                 entry<SettingsRoute> {
                     val theme by container.settings.theme.collectAsStateWithLifecycle(null)

@@ -1,0 +1,380 @@
+package com.bookreader.app.reader
+
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
+import android.annotation.SuppressLint
+import android.content.Context
+import android.util.Log
+import android.view.MotionEvent
+import android.view.VelocityTracker
+import android.view.ViewConfiguration
+import android.view.animation.DecelerateInterpolator
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import androidx.core.graphics.toColorInt
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * Shows a book page by page. Every part of the book is a web page of its own whose columns are the
+ * screens. The current part lies on top; its neighbors are prepared underneath, already drawn, so
+ * that crossing into them looks the same as any other page turn.
+ *
+ * The web pages never receive touches and run no scripts of their own.
+ */
+class BookPagerView(context: Context) : FrameLayout(context) {
+    /** Called when a page has come to rest. [turned] is false for the page shown after opening. */
+    var onPage: (page: Page, turned: Boolean) -> Unit = { _, _ -> }
+    var onCenterTap: () -> Unit = {}
+
+    /** Called when the text cannot be shown. No page is reported then, so the saved place stays. */
+    var onFailure: () -> Unit = {}
+
+    private var book: OpenBook? = null
+    private var style: PageStyle? = null
+
+    /** The character that has to stay on the screen when the pages are laid out again. */
+    private var anchor = 0
+
+    private val parts = HashMap<Int, PartView>()
+    private var index = 0
+    private var animator: ValueAnimator? = null
+
+    /** A turn that waits until the next part is ready. */
+    private var pendingTurn = 0
+    private var reports = 0
+
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private val flingSpeed = ViewConfiguration.get(context).scaledMinimumFlingVelocity * 4
+    private var tracker: VelocityTracker? = null
+    private var downX = 0f
+    private var downY = 0f
+    private var dragFrom = 0f
+    private var moved = false
+    private var dragging = false
+
+    fun open(book: OpenBook, style: PageStyle, offset: Int) {
+        this.book = book
+        this.style = style
+        anchor = offset
+        setBackgroundColor(style.background.toColorInt())
+        rebuild()
+    }
+
+    /** Goes one page forward (1) or back (-1). */
+    fun turn(step: Int) {
+        finishAnimation()
+        when {
+            canTurn(step) -> animate(-step * width.toFloat(), step)
+            (parts[index]?.pages ?: 0) > 0 && index + step in parts -> pendingTurn = step
+        }
+    }
+
+    fun release() {
+        animator?.removeAllListeners()
+        animator?.cancel()
+        clear()
+        book = null
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        // Views must not be added in the middle of a layout pass.
+        post { rebuild() }
+    }
+
+    private fun clear() {
+        parts.values.forEach { it.destroy() }
+        parts.clear()
+    }
+
+    private fun rebuild() {
+        val content = book?.content ?: return
+        if (width == 0 || height == 0) return
+        finishAnimation()
+        clear()
+        pendingTurn = 0
+        index = content.parts.indexOfLast { it.start <= anchor }.coerceAtLeast(0)
+        load(index)
+    }
+
+    private fun load(i: Int) {
+        val content = book?.content ?: return
+        if (i !in content.parts.indices || i in parts) return
+        parts[i] = PartView(i).also { it.load(pageHtml(content.parts[i], content.language, style!!)) }
+    }
+
+    private fun onReady(part: PartView) {
+        if (part.index == index) {
+            show(0f)
+            report(turned = false)
+            loadNeighbors()
+        } else {
+            val step = part.index - index
+            if (pendingTurn == step) {
+                pendingTurn = 0
+                turn(step)
+            }
+        }
+    }
+
+    private fun loadNeighbors() {
+        (parts.keys - setOf(index - 1, index, index + 1)).forEach { parts.remove(it)?.destroy() }
+        load(index + 1)
+        load(index - 1)
+    }
+
+    private fun isInside(part: PartView, step: Int) = part.page + step in 0 until part.pages
+
+    private fun canTurn(step: Int): Boolean {
+        val part = parts[index] ?: return false
+        return part.pages > 0 && (isInside(part, step) || (parts[index + step]?.pages ?: 0) > 0)
+    }
+
+    /** Draws the current page moved sideways by [dx], with the neighboring page next to it. */
+    private fun show(dx: Float) {
+        val part = parts[index] ?: return
+        val step = if (dx < 0) 1 else -1
+        val inside = dx == 0f || isInside(part, step)
+        part.web.translationX = if (inside) 0f else dx
+        val from = part.left(part.page)
+        part.web.scrollTo(if (inside && dx != 0f) from + ((part.left(part.page + step) - from) * abs(dx) / width).roundToInt() else from, 0)
+        for ((i, other) in parts) {
+            if (i != index) other.web.translationX = if (!inside && i == index + step) dx + step * width else 0f
+        }
+    }
+
+    private fun animate(target: Float, step: Int) {
+        val from = if (dragging) currentDrag else 0f
+        val animation = ValueAnimator.ofFloat(from, target)
+        animation.duration = (TURN_MS * abs(target - from) / width).toLong().coerceIn(60, TURN_MS)
+        animation.interpolator = DecelerateInterpolator()
+        animation.addUpdateListener { show(it.animatedValue as Float) }
+        animation.addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: Animator) {
+                animator = null
+                if (step != 0) commit(step) else show(0f)
+            }
+        })
+        animator = animation
+        animation.start()
+    }
+
+    /** Jumps to the end of a running animation, so that quick taps never get lost. */
+    private fun finishAnimation() {
+        animator?.end()
+    }
+
+    private fun commit(step: Int) {
+        val part = parts[index] ?: return
+        if (isInside(part, step)) {
+            part.page += step
+            show(0f)
+        } else {
+            index += step
+            parts[index]?.web?.bringToFront()
+            show(0f)
+            loadNeighbors()
+        }
+        report(turned = true)
+    }
+
+    private fun report(turned: Boolean) {
+        val part = parts[index] ?: return
+        val number = ++reports
+        val partEnd = book!!.content.parts[index].let { it.start + it.length }
+        val last = part.page == part.pages - 1
+        part.web.evaluateJavascript("firstOn(${part.page})+','+${if (last) "-1" else "firstOn(${part.page + 1})"}") { result ->
+            if (number != reports || book == null) return@evaluateJavascript
+            val numbers = numbers(result, 2) ?: return@evaluateJavascript fail("The page did not report its text: $result")
+            val page = Page(numbers[0].toInt(), if (last) partEnd else numbers[1].toInt())
+            if (turned) anchor = page.start
+            onPage(page, turned)
+        }
+    }
+
+    /** Every part has text, so a page without any is an error page, and the script answers with null. */
+    private fun numbers(result: String, count: Int): List<Double>? =
+        result.trim('"').split(',').mapNotNull { it.toDoubleOrNull() }.takeIf { it.size == count }
+
+    private fun fail(message: String) {
+        Log.e(TAG, message)
+        onFailure()
+    }
+
+    override fun onInterceptTouchEvent(event: MotionEvent) = true
+
+    private var currentDrag = 0f
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                finishAnimation()
+                pendingTurn = 0
+                downX = event.x
+                downY = event.y
+                moved = false
+                tracker = VelocityTracker.obtain()
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = event.x - downX
+                val dy = event.y - downY
+                if (!moved && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
+                    moved = true
+                    dragging = abs(dx) > abs(dy)
+                    dragFrom = event.x
+                }
+                if (dragging) {
+                    val drag = (event.x - dragFrom).coerceIn(-width.toFloat(), width.toFloat())
+                    // The first and the last page only give way a little.
+                    currentDrag = if (canTurn(if (drag < 0) 1 else -1)) drag else drag / 6
+                    show(currentDrag)
+                }
+            }
+            MotionEvent.ACTION_UP -> {
+                tracker?.addMovement(event)
+                if (dragging) {
+                    release(currentDrag, tracker?.run { computeCurrentVelocity(1000); xVelocity } ?: 0f)
+                } else if (!moved && event.eventTime - event.downTime < ViewConfiguration.getLongPressTimeout()) {
+                    downX = event.x
+                    performClick()
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> if (dragging) release(0f, 0f)
+        }
+        tracker?.addMovement(event)
+        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+            tracker?.recycle()
+            tracker = null
+        }
+        return true
+    }
+
+    /** Turns the page after a quick movement or when it was pulled far enough, else puts it back. */
+    private fun release(drag: Float, speed: Float) {
+        val step = when {
+            drag < 0 && (speed < -flingSpeed || drag < -width * 0.35f && speed < flingSpeed) -> 1
+            drag > 0 && (speed > flingSpeed || drag > width * 0.35f && speed > -flingSpeed) -> -1
+            else -> 0
+        }.takeIf { it != 0 && canTurn(it) } ?: 0
+        animate(-step * width.toFloat(), step)
+        dragging = false
+        currentDrag = 0f
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        when {
+            downX < width * 0.3f -> turn(-1)
+            downX > width * 0.7f -> turn(1)
+            else -> onCenterTap()
+        }
+        return true
+    }
+
+    private inner class PartView(val index: Int) {
+        val web = WebView(context)
+
+        /** 0 until the part is laid out. */
+        var pages = 0
+        var page = 0
+
+        /** In pixels of the screen, but not a whole number; see [PAGE_SCRIPT]. */
+        private var pageWidth = 0.0
+        private var destroyed = false
+        private var measuring = false
+
+        @SuppressLint("SetJavaScriptEnabled")
+        fun load(html: String) {
+            // Needed only for our own calls from outside: the page's policy forbids scripts inside it.
+            web.settings.javaScriptEnabled = true
+            web.settings.blockNetworkLoads = true
+            web.settings.allowFileAccess = false
+            web.settings.allowContentAccess = false
+            web.isHorizontalScrollBarEnabled = false
+            web.isVerticalScrollBarEnabled = false
+            web.setBackgroundColor(style!!.background.toColorInt())
+            web.webViewClient = Client()
+            addView(web, 0, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            web.loadDataWithBaseURL(PAGE_ADDRESS, html, "text/html", "utf-8", null)
+        }
+
+        /** Where [page] begins. Rounded once for every page, so the error never adds up. */
+        fun left(page: Int): Int = (page * pageWidth).roundToInt()
+
+        fun destroy() {
+            destroyed = true
+            removeView(web)
+            web.destroy()
+        }
+
+        private fun measure() {
+            web.evaluateJavascript("$PAGE_SCRIPT layoutPages()+','+pages+','+pageOf($anchor)+','+devicePixelRatio") { result ->
+                if (destroyed) return@evaluateJavascript
+                val numbers = numbers(result, 4) ?: return@evaluateJavascript fail("Part $index was not laid out: $result")
+                // The script has widened the page; scrolling is limited to the old width until it is drawn.
+                whenDrawn {
+                    pageWidth = numbers[0] * numbers[3]
+                    pages = numbers[1].toInt()
+                    page = when {
+                        index < this@BookPagerView.index -> pages - 1
+                        index > this@BookPagerView.index -> 0
+                        else -> numbers[2].toInt().coerceIn(0, pages - 1)
+                    }
+                    web.scrollTo(left(page), 0)
+                    onReady(this)
+                }
+            }
+        }
+
+        private fun whenDrawn(action: () -> Unit) {
+            web.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
+                override fun onComplete(requestId: Long) {
+                    if (!destroyed) action()
+                }
+            })
+        }
+
+        private inner class Client : WebViewClient() {
+            override fun onPageFinished(view: WebView, url: String?) {
+                whenDrawn {
+                    if (!measuring) {
+                        measuring = true
+                        measure()
+                    }
+                }
+            }
+
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
+
+            /** Pictures come from the book; anything else inside the page gets an empty answer. */
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                // The text itself, given to `loadDataWithBaseURL`, comes through here as well.
+                if (request.isForMainFrame) return null
+                val id = request.url.takeIf { it.path == "/image" }?.getQueryParameter("id")
+                val data = id?.let { book?.image(it) }
+                    ?: return WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), ByteArray(0).inputStream())
+                val type = if (id.endsWith(".svg", ignoreCase = true)) "image/svg+xml" else "image/jpeg"
+                return WebResourceResponse(type, null, data.inputStream())
+            }
+
+            /** Android may stop the engine to free memory. Without this it would close the whole app. */
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                Log.w(TAG, "The page engine was stopped, crash: ${detail.didCrash()}")
+                // All parts share one engine, so each of them gets here; the first one rebuilds everything.
+                post { if (!destroyed) rebuild() }
+                return true
+            }
+        }
+    }
+
+    private companion object {
+        const val TAG = "BookPagerView"
+        const val TURN_MS = 220L
+    }
+}

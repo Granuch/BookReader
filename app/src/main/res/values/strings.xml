@@ -18,6 +18,17 @@
     <string name="no_books_text">There are no FB2 or EPUB files in the folder “%1$s”. Add some, or choose another folder in the settings.</string>
     <string name="percent_read">%1$d%% read</string>
 
+    <string name="continue_reading">Continue</string>
+
+    <string name="open_failed">The book did not open</string>
+    <string name="open_failed_file">The file cannot be read. It may have been moved or deleted, or the book folder has to be chosen again.</string>
+    <string name="open_failed_changed">The file was replaced by another one. The library is being updated; open the book from there.</string>
+    <string name="open_failed_engine">The text could not be drawn. Your place in the book is safe; try to open it again.</string>
+    <string name="back_to_library">Back to the library</string>
+    <string name="battery">Battery %1$d%%</string>
+    <string name="percent">%1$d%%</string>
+    <string name="chapter_of">%1$d of %2$d</string>
+
     <string name="folder_lost">BookReader is no longer allowed to read the folder “%1$s”. Choose it again to open your books. Your progress is safe.</string>
     <string name="folder_failed">The folder “%1$s” cannot be read right now. The list below may be out of date.</string>
     <string name="try_again">Try again</string>

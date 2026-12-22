@@ -7,8 +7,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.lifecycle.lifecycleScope
 import com.bookreader.app.ui.BookReaderTheme
 import com.bookreader.app.ui.MainScreen
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -18,8 +20,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.isNavigationBarContrastEnforced = false
         val container = (application as BookReaderApp).container
-        setContent {
-            BookReaderTheme { MainScreen(container) }
+        lifecycleScope.launch {
+            // The window keeps its plain background for the few milliseconds of this request.
+            val lastBook = if (savedInstanceState == null) container.reading.lastBook() else null
+            setContent {
+                BookReaderTheme { MainScreen(container, lastBook) }
+            }
         }
     }
 }
