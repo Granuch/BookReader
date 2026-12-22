@@ -268,6 +268,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     }
                     val state by model.state.collectAsStateWithLifecycle()
                     val place by model.place.collectAsStateWithLifecycle()
+                    val speed by model.speed.collectAsStateWithLifecycle()
                     val lookModel = viewModel { TextViewModel(container.settings, container.fonts) }
                     val look by lookModel.look.collectAsStateWithLifecycle()
                     val fontError by lookModel.fontError.collectAsStateWithLifecycle()
@@ -278,6 +279,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                         ReaderScreen(
                             state = state,
                             place = place,
+                            speed = speed,
                             look = it,
                             fontError = fontError,
                             fonts = container.fonts,
@@ -296,7 +298,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                 entry<StatisticsRoute> {
                     val model = viewModel { StatisticsViewModel(container.reading, container.library, createSavedStateHandle()) }
                     val state by model.state.collectAsStateWithLifecycle()
-                    state?.let { StatisticsScreen(it, container.covers::file, model::choose, model::move, model::show, padding) }
+                    state?.let { StatisticsScreen(it, container.covers::file, model::choose, model::move, model::show, model::delete, padding) }
                 }
                 entry<SettingsRoute> {
                     val theme by container.settings.theme.collectAsStateWithLifecycle(null)

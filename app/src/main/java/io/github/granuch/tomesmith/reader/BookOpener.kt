@@ -39,6 +39,7 @@ class OpenBook(
     /** The pages of a PDF, which has no text to lay out. */
     val pdf: PdfBook? = null,
 ) : Closeable {
+
     /** Returns null for an unknown picture. May be called from any thread. */
     fun image(id: String): ByteArray? = images.read(id)
 

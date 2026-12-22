@@ -2,6 +2,7 @@ package io.github.granuch.tomesmith.data
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.granuch.tomesmith.book.BookFormat
 import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -24,6 +25,22 @@ class ReadingDaoTest {
     @After fun close() {
         database.close()
         directory.deleteRecursively()
+    }
+
+    @Test fun aDeletedSessionTakesItsPagesAndLeavesThePlace() = runBlocking {
+        reading.deleteSession(1)
+        assertEquals(listOf(2L), reading.sessionTimes().first().map { it.id })
+        assertEquals(30_000L, reading.summary().readMs)
+        assertEquals(120, reading.position(7)?.charOffset)
+    }
+
+    @Test fun thePaceKnowsTheWholeTimeOfAPage() = runBlocking {
+        fun visit(shown: Long, counted: Long, length: Int) = PageVisitEntity(sessionId = 2, openedAt = 5, shownMs = shown, countedMs = counted, startOffset = 0, endOffset = length)
+        reading.addVisit(visit(shown = 200_000, counted = 120_000, length = 100))
+        // The phone was forgotten, and a page was leafed through.
+        reading.addVisit(visit(shown = 900_000, counted = 120_000, length = 1000))
+        reading.addVisit(visit(shown = 800, counted = 0, length = 1000))
+        assertEquals(BookPace(8, BookFormat.EPUB, 160, 230_000), reading.paces().first().single { it.bookId == 8L })
     }
 
     @Test fun sessionsHaveTheirTimeAndEmptyOnesAreLeftOut() = runBlocking {

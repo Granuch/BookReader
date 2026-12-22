@@ -44,6 +44,19 @@ class PageTimerTest {
         assertEquals(0, timer.close()!!.countedMs)
     }
 
+    @Test fun theLimitFollowsTheUsualTimeOfAPage() {
+        assertEquals(listOf(120_000L, 30_000L, 150_000L, 300_000L), listOf(null, 5_000L, 50_000L, 200_000L).map(Visit::limitFor))
+        timer.resume()
+        timer.show(1, first, limitMs = 60_000)
+        wait(50)
+        // The screen was off for a long time: it is a new session, but still the same page.
+        timer.pause()
+        wait(3600)
+        timer.resume()
+        wait(500)
+        assertEquals(60_000, timer.show(1, second)!!.countedMs)
+    }
+
     @Test fun timeWithTheScreenOffIsNotMeasured() {
         timer.resume()
         timer.show(1, first)

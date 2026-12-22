@@ -1,6 +1,7 @@
 package io.github.granuch.tomesmith.stats
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,10 +16,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -54,9 +61,12 @@ fun StatisticsScreen(
     onSpan: (Span) -> Unit,
     onMove: (Int) -> Unit,
     onShow: (Span, LocalDate) -> Unit,
+    onDelete: (Session) -> Unit,
     contentPadding: PaddingValues,
 ) {
     val locale = Locale.forLanguageTag(stringResource(R.string.language))
+    var held by rememberSaveable { mutableStateOf<Long?>(null) }
+    state.shown?.sessions?.find { it.id == held }?.let { session -> DeleteDialog(session, onDelete = { onDelete(session) }, onClose = { held = null }) }
     Column(Modifier.padding(top = contentPadding.calculateTopPadding())) {
         ScreenHeader(stringResource(R.string.tab_statistics), Modifier.padding(horizontal = 20.dp))
         val shown = state.shown
@@ -77,10 +87,20 @@ fun StatisticsScreen(
                     if (isCalendar) Calendar(shown, colors, locale) { onShow(Span.DAY, it) } else Charts(shown, locale, onShow)
                 }
             }
+            // The future belongs to the period that is going on now.
+            if (shown.period.span == Span.WEEK && !shown.hasLater && state.current.isNotEmpty()) {
+                item(key = "current") {
+                    Heading(stringResource(R.string.reading_now))
+                    for (book in state.current) Forecast(book, state.shown.today, locale)
+                    HorizontalDivider()
+                }
+            }
             if (shown.sessions.isNotEmpty() && !isCalendar) {
                 item(key = "sessions") {
                     Heading(stringResource(if (shown.period.span == Span.DAY) R.string.sessions_of_day else R.string.sessions_longest))
-                    for (session in shown.sessions) SessionLine(session, shown.period.span, locale)
+                    val isDay = shown.period.span == Span.DAY
+                    for (session in shown.sessions) SessionLine(session, shown.period.span, locale) { if (isDay) held = session.id else onShow(Span.DAY, session.start.toLocalDate()) }
+                    if (isDay) Text(stringResource(R.string.session_hint), Modifier.padding(top = 6.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
             }
             if (shown.books.isNotEmpty()) {
@@ -183,14 +203,57 @@ private fun Charts(shown: PeriodStatistics, locale: Locale, onShow: (Span, Local
 
 private const val MORNING = 5
 
+/** How long the rest of a book takes, and when it is over at the usual pace. */
 @Composable
-private fun SessionLine(session: Session, span: Span, locale: Locale) {
+private fun Forecast(current: CurrentBook, today: LocalDate, locale: Locale) {
+    HorizontalDivider()
+    Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(current.book.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+            Text(
+                text = current.leftMs?.let { stringResource(R.string.time_left, duration(it)) } ?: stringResource(R.string.percent_read, current.book.percent),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        if (current.finish != null) {
+            Column(Modifier.padding(start = 12.dp), horizontalAlignment = Alignment.End) {
+                Text(finishName(current.finish, today, locale), fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.at_your_pace), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun finishName(day: LocalDate, today: LocalDate, locale: Locale): String {
+    val days = day.toEpochDay() - today.toEpochDay()
+    return when {
+        days == 0L -> stringResource(R.string.finished_today)
+        days < 7 -> stringResource(R.string.finished_by, day.dayOfWeek.getDisplayName(TextStyle.FULL, locale))
+        else -> stringResource(R.string.finished_by, DateTimeFormatter.ofPattern("d MMMM", locale).format(day))
+    }
+}
+
+@Composable
+private fun SessionLine(session: Session, span: Span, locale: Locale, onClick: () -> Unit) {
     val pattern = if (span == Span.DAY) "H:mm" else if (span == Span.YEAR) "d MMM" else "EEE d MMM"
-    Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(DateTimeFormatter.ofPattern(pattern, locale).format(session.start), Modifier.width(if (span == Span.DAY) 56.dp else 92.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(session.book.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(duration(session.readMs), Modifier.padding(start = 12.dp), fontWeight = FontWeight.SemiBold)
     }
+}
+
+@Composable
+private fun DeleteDialog(session: Session, onDelete: () -> Unit, onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = { TextButton({ onDelete(); onClose() }) { Text(stringResource(R.string.delete)) } },
+        dismissButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } },
+        title = { Text(stringResource(R.string.session_delete), style = MaterialTheme.typography.titleLarge) },
+        text = { Text(stringResource(R.string.session_delete_text, DateTimeFormatter.ofPattern("H:mm").format(session.start), session.book.title, duration(session.readMs))) },
+    )
 }
 
 @Composable

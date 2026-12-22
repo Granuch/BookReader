@@ -8,10 +8,15 @@ import io.github.granuch.tomesmith.book.BookError
 import io.github.granuch.tomesmith.book.BookException
 import io.github.granuch.tomesmith.book.BookText
 import io.github.granuch.tomesmith.data.ReadingDao
+import io.github.granuch.tomesmith.stats.Speed
+import io.github.granuch.tomesmith.stats.speedOf
 import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 sealed interface ReaderState {
@@ -39,6 +44,11 @@ class ReaderViewModel(
 
     private val _place = MutableStateFlow(Place())
     val place: StateFlow<Place> = _place.asStateFlow()
+
+    /** How fast this book is read; null while nobody knows. It follows the reading. */
+    val speed: StateFlow<Speed?> = combine(reading.paces(), _state) { paces, state ->
+        (state as? ReaderState.Ready)?.let { speedOf(bookId, isPdf = it.book.pdf != null, paces) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     // Survives when Android stops the app in the background.
     private val jumps = JumpHistory(saved.get<IntArray>(JUMPS)?.toList().orEmpty(), saved[TURNS] ?: 0)
@@ -69,7 +79,7 @@ class ReaderViewModel(
         if (turned) jumps.turned()
         val offset = if (turned) page.start else place.value.offset
         setPlace(offset, page)
-        recorder.pageShown(bookId, page, offset, book.content.length, turned)
+        recorder.pageShown(bookId, page, offset, book.content.length, turned, Visit.limitFor(speed.value?.timeFor(page.end - page.start)))
     }
 
     /** The user goes to [offset] without turning pages. The page itself is reported as usual. */
