@@ -124,6 +124,28 @@ class PdfPagerViewTest {
         nothing()
     }
 
+    @Test fun aSwipeRightAfterATapIsNoDoubleTap() {
+        open()
+        touch(0.85f to 0.5f)
+        assertEquals(1, next().first)
+        Thread.sleep(60)
+        touch(0.8f to 0.5f, 0.2f to 0.5f)
+        assertEquals(2, next().first)
+        nothing()
+        // Two quick taps are two turns.
+        touch(0.85f to 0.5f)
+        Thread.sleep(60)
+        touch(0.85f to 0.5f)
+        assertEquals(listOf(3, 4), List(2) { next().first })
+        nothing()
+        val whole = redWidth()
+        touch(0.5f to 0.5f)
+        Thread.sleep(60)
+        touch(0.5f to 0.5f, 0.1f to 0.5f)
+        assertEquals(5, next().first)
+        assertEquals("The page is not enlarged", whole, redWidth())
+    }
+
     @Test fun quickTurnsAreNotLost() {
         open()
         main { repeat(9) { pager.turn(1) } }
