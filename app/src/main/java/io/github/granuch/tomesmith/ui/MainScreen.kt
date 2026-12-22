@@ -276,8 +276,8 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file: Uri? ->
                         if (file != null) lookModel.addFont(file)
                     }
-                    val notesModel = viewModel { NotesViewModel(route.bookId, container.notes) }
-                    val bookmarks by notesModel.bookmarks.collectAsStateWithLifecycle()
+                    val notesModel = viewModel { NotesViewModel(route.bookId, container.notes, container.library, container.settings) }
+                    val notes by notesModel.state.collectAsStateWithLifecycle()
                     look?.let {
                         ReaderScreen(
                             state = state,
@@ -294,9 +294,8 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             onBrightness = lookModel::setBrightness,
                             // Many file managers do not know the type of a font, so every file is offered.
                             onChooseFont = { fontPicker.launch(arrayOf("*/*")) },
-                            bookmarks = bookmarks,
-                            onBookmark = notesModel::toggleBookmark,
-                            onRemoveBookmark = notesModel::removeBookmark,
+                            notes = notes,
+                            actions = notesModel,
                             onBack = { backStack.remove(route) },
                         )
                     }

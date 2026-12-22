@@ -69,7 +69,7 @@ internal fun MenuBottom(
     onJump: (Int) -> Unit,
     onJumpBack: () -> Unit,
     onContents: () -> Unit,
-    onBookmarks: () -> Unit,
+    onNotes: () -> Unit,
     modifier: Modifier,
 ) {
     val content = state.book.content
@@ -108,7 +108,7 @@ internal fun MenuBottom(
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), Arrangement.SpaceBetween) {
                 Row {
                     PanelButton(R.drawable.ic_contents, R.string.contents, onContents)
-                    PanelButton(R.drawable.ic_bookmark, R.string.bookmarks, onBookmarks)
+                    PanelButton(R.drawable.ic_quote, R.string.notes, onNotes)
                 }
                 if (place.returnTo != null) {
                     Box(

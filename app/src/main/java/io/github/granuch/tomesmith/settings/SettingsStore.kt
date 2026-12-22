@@ -40,6 +40,9 @@ class SettingsStore(private val store: DataStore<Preferences>) {
     /** From 0 to 1 while reading, or null for the brightness of the phone. It belongs to this screen, so it is not in a backup. */
     val brightness: Flow<Float?> = store.data.map { it[BRIGHTNESS] }.distinctUntilChanged()
 
+    /** The app that was used last to look up a word. */
+    val lookUpApp: Flow<String?> = store.data.map { it[LOOK_UP_APP] }.distinctUntilChanged()
+
     val library: Flow<LibraryView> = store.data.map(::readLibrary).distinctUntilChanged()
 
     val backupFolder: Flow<String?> = store.data.map { it[BACKUP_FOLDER] }.distinctUntilChanged()
@@ -56,6 +59,10 @@ class SettingsStore(private val store: DataStore<Preferences>) {
 
     suspend fun setBrightness(level: Float?) {
         store.edit { if (level == null) it.remove(BRIGHTNESS) else it[BRIGHTNESS] = level }
+    }
+
+    suspend fun setLookUpApp(app: String) {
+        store.edit { it[LOOK_UP_APP] = app }
     }
 
     suspend fun updateLibrary(change: (LibraryView) -> LibraryView) {
@@ -182,6 +189,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         private val LIBRARY_ORDER = stringPreferencesKey("libraryOrder")
         private val LIBRARY_LIST = booleanPreferencesKey("libraryList")
         private val BRIGHTNESS = floatPreferencesKey("brightness")
+        private val LOOK_UP_APP = stringPreferencesKey("lookUpApp")
         private val ANIMATION = booleanPreferencesKey("animation")
 
         /** An unknown name, for example from a newer version, counts as not set. */

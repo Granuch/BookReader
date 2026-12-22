@@ -5,8 +5,11 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.RectF
 import android.util.Log
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.ViewConfiguration
@@ -26,6 +29,12 @@ import kotlin.math.roundToInt
 import kotlin.math.sign
 import org.json.JSONArray
 
+/** A quote of the user in the text. */
+data class QuoteMark(val id: Long, val range: TextRange, val noted: Boolean)
+
+/** [settled] is false while a finger is still changing it. [below] says that it lies in the lower part of the page. */
+data class Selection(val range: TextRange, val settled: Boolean, val below: Boolean)
+
 /**
  * Shows a book page by page. Every part of the book is a web page of its own whose columns are the
  * screens. The current part lies on top; its neighbors are prepared underneath, already drawn, so
@@ -40,6 +49,12 @@ class BookPagerView(context: Context) : FrameLayout(context), Pager {
 
     /** Called with the target of a link that was tapped. */
     var onLink: (String) -> Unit = {}
+
+    /** Called with the quote that was tapped. */
+    var onQuote: (Long) -> Unit = {}
+
+    /** Called when text was selected, when a finger begins to change the selection, and with null when it is gone. */
+    var onSelection: (Selection?) -> Unit = {}
 
     /** Called when the text cannot be shown. No page is reported then, so the saved place stays. */
     var onFailure: () -> Unit = {}
@@ -87,7 +102,35 @@ class BookPagerView(context: Context) : FrameLayout(context), Pager {
     private var canGoBack = false
     private var canGoOn = false
     private var touching = false
+
+    private val selector = TextSelector()
+
+    /** The letters of the current page; null until somebody needs them. */
+    private var letters: PageLetters? = null
+
+    /** Whether the finger is changing the selection, and what lies between it and the end it holds. */
+    private var selecting = false
+    private var gripX = 0f
+    private var gripY = 0f
+    private var fingerX = 0f
+    private var fingerY = 0f
+    private val density = context.resources.displayMetrics.density
+    private val selectionPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val hold = Runnable { beginSelection() }
+
+    /** The finger waits at the end of the page, so the selection goes on over the next one. */
+    private val turnWhileSelecting = Runnable {
+        val step = selector.wantedTurn
+        if (selecting && step != 0) if (canTurn(step)) turn(step) else if (isComing(step)) waitForTurn()
+    }
+
+    private fun waitForTurn() {
+        postDelayed(turnWhileSelecting, TURN_AFTER_MS)
+    }
     private var moved = false
+
+    /** A tap beside the selection only takes it away. */
+    private var dismissing = false
     private var dragging = false
 
     fun open(book: OpenBook, style: PageStyle, offset: Int) {
@@ -140,6 +183,7 @@ class BookPagerView(context: Context) : FrameLayout(context), Pager {
     /** Shows the page with the character [offset]. The page that was there stays until the new one is ready. */
     override fun goTo(offset: Int) {
         finishAnimation()
+        clearSelection()
         pendingTurns = 0
         anchor = offset
         // What is still on its way belongs to the page that is being left.
@@ -159,6 +203,14 @@ class BookPagerView(context: Context) : FrameLayout(context), Pager {
 
     private var hits = emptyList<SearchHit>()
     private var currentHit = -1
+    private var quotes = emptyList<QuoteMark>()
+
+    /** Marks the quotes of the user in the text. */
+    fun markQuotes(quotes: List<QuoteMark>) {
+        if (quotes == this.quotes) return
+        this.quotes = quotes
+        parts.values.forEach { if (it.pages > 0) mark(it) }
+    }
 
     /** Marks the found words on the pages; [current] is the index of the one that stands out. */
     fun mark(hits: List<SearchHit>, current: Int) {
@@ -170,14 +222,27 @@ class BookPagerView(context: Context) : FrameLayout(context), Pager {
 
     private fun mark(part: PartView) {
         val (start, length) = book!!.content.parts[part.index].let { it.start to it.length }
-        fun list(hits: List<SearchHit>) = hits.filter { it.start >= start && it.start < start + length }.joinToString(",", "[", "]") { "[${it.start},${it.end}]" }
-        part.web.evaluateJavascript("mark(${list(hits)},${list(listOfNotNull(hits.getOrNull(currentHit)))})") {
-            // The words are still found, only without a color.
-            if (it != "true") Log.w(TAG, "The found words cannot be marked: $it")
+        // A quote may go on in the next part.
+        fun list(ranges: List<TextRange>) = ranges.filter { it.start < start + length && it.end > start && it.end > it.start }
+            .joinToString(",", "[", "]") { "[${maxOf(it.start, start)},${minOf(it.end, start + length)}]" }
+        fun SearchHit.range() = TextRange(this.start, end)
+        val (noted, plain) = quotes.partition { it.noted }
+        // The later ones lie on top.
+        val sets = listOf(
+            "quote" to plain.map { it.range },
+            "noted" to noted.map { it.range },
+            "found" to hits.map { it.range() },
+            "current" to listOfNotNull(hits.getOrNull(currentHit)?.range()),
+        )
+        part.web.evaluateJavascript("mark({${sets.joinToString(",") { (name, ranges) -> "$name:${list(ranges)}" }}})") {
+            // Everything still works, only without a color.
+            if (it != "true") Log.w(TAG, "The places cannot be marked: $it")
         }
     }
 
     fun release() {
+        removeCallbacks(hold)
+        removeCallbacks(turnWhileSelecting)
         animator?.removeAllListeners()
         animator?.cancel()
         clear()
@@ -199,6 +264,8 @@ class BookPagerView(context: Context) : FrameLayout(context), Pager {
 
     private fun rebuild(keepShown: Boolean = false) {
         if (book == null) return
+        clearSelection()
+        letters = null
         links = emptyList()
         if (width == 0 || height == 0) return
         finishAnimation()
@@ -298,6 +365,9 @@ class BookPagerView(context: Context) : FrameLayout(context), Pager {
         val part = parts[index] ?: return
         val number = ++reports
         links = emptyList()
+        letters = null
+        // The selection goes on where the finger is.
+        if (selecting) withLetters { drag() }
         val partEnd = book!!.content.parts[index].let { it.start + it.length }
         val last = part.page == part.pages - 1
         part.web.evaluateJavascript("firstOn(${part.page})+','+${if (last) "-1" else "firstOn(${part.page + 1})"}") { result ->
@@ -305,6 +375,8 @@ class BookPagerView(context: Context) : FrameLayout(context), Pager {
             val numbers = numbers(result, 2) ?: return@evaluateJavascript fail("The page did not report its text: $result")
             val page = Page(numbers[0].toInt(), if (last) partEnd else numbers[1].toInt())
             if (turned) anchor = page.start
+            // A tap on a quote should not have to wait.
+            if (quotes.any { it.range.start < page.end && it.range.end > page.start }) withLetters { }
             onPage(page, turned)
         }
         part.web.evaluateJavascript("linksOn(${part.page})") { result ->
@@ -316,6 +388,117 @@ class BookPagerView(context: Context) : FrameLayout(context), Pager {
                 fun side(n: Int) = link.getDouble(n).toFloat()
                 link.getString(0) to RectF(side(1), side(2), side(3), side(4))
             }
+        }
+    }
+
+    private fun withLetters(action: (PageLetters) -> Unit) {
+        letters?.let { return action(it) }
+        val part = parts[index]?.takeIf { it.pages > 0 } ?: return
+        val number = reports
+        part.web.evaluateJavascript("lettersOn(${part.page})") { result ->
+            if (number != reports || book == null || parts[index] != part || result == "null") return@evaluateJavascript
+            val found = letters ?: PageLetters.parse(result)
+            letters = found
+            // A page may consist of a picture.
+            if (!found.isEmpty) action(found)
+            invalidate()
+        }
+    }
+
+    private fun beginSelection() {
+        if (animator != null) return
+        val number = reports
+        withLetters {
+            // The finger may be gone or moving by now.
+            if (!touching || moved || number != reports) return@withLetters
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            selecting = true
+            gripX = 0f
+            gripY = 0f
+            selector.begin(it, downX, downY)
+            changed(settled = false)
+        }
+    }
+
+    /** Takes hold of an end of the selection that is close enough to the finger. */
+    private fun grab(x: Float, y: Float): Boolean {
+        val (end, spot) = handles().map { (end, area) -> end to handleCenter(end, area) }
+            .minByOrNull { (_, spot) -> hypot(spot.first - x, spot.second - y) } ?: return false
+        if (hypot(spot.first - x, spot.second - y) > GRIP * density) return false
+        val area = handles().first { it.first == end }.second
+        selector.grab(end)
+        selecting = true
+        gripX = (if (end) area.right else area.left) - x
+        gripY = (area.top + area.bottom) / 2 - y
+        fingerX = x
+        fingerY = y
+        changed(settled = false)
+        return true
+    }
+
+    private fun drag() {
+        val letters = letters ?: return
+        val before = selector.range
+        val turn = selector.wantedTurn
+        selector.drag(letters, fingerX + gripX, fingerY + gripY)
+        if (selector.range != before) performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
+        if (selector.wantedTurn != turn) {
+            removeCallbacks(turnWhileSelecting)
+            if (selector.wantedTurn != 0) waitForTurn()
+        }
+        invalidate()
+    }
+
+    private fun endSelecting() {
+        selecting = false
+        removeCallbacks(turnWhileSelecting)
+        changed(settled = true)
+    }
+
+    private fun changed(settled: Boolean) {
+        invalidate()
+        val range = selector.range ?: return onSelection(null)
+        val areas = letters?.areas(range).orEmpty()
+        onSelection(Selection(range, settled, below = areas.isNotEmpty() && areas.first().top > height - areas.last().bottom))
+    }
+
+    fun clearSelection() {
+        removeCallbacks(hold)
+        removeCallbacks(turnWhileSelecting)
+        selecting = false
+        if (selector.range == null) return
+        selector.clear()
+        invalidate()
+        onSelection(null)
+    }
+
+    /** The ends of the selection that lie on this page: whether it is the last one, and its line. */
+    private fun handles(): List<Pair<Boolean, Area>> {
+        val letters = letters?.takeIf { !it.isEmpty } ?: return emptyList()
+        val range = selector.range ?: return emptyList()
+        val areas = letters.areas(range)
+        if (areas.isEmpty()) return emptyList()
+        return listOfNotNull((false to areas.first()).takeIf { range.start >= letters.start }, (true to areas.last()).takeIf { range.end <= letters.end })
+    }
+
+    /** Below the line, or above it when there is no room. */
+    private fun handleCenter(end: Boolean, area: Area): Pair<Float, Float> {
+        val radius = HANDLE * density
+        return (if (end) area.right else area.left) to if (area.bottom + 2 * radius <= height) area.bottom + radius else area.top - radius
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+        val range = selector.range ?: return
+        val letters = letters?.takeIf { !it.isEmpty && animator == null } ?: return
+        selectionPaint.color = style!!.accent.toColorInt()
+        selectionPaint.alpha = 70
+        for (area in letters.areas(range)) canvas.drawRect(area.left, area.top, area.right, area.bottom, selectionPaint)
+        selectionPaint.alpha = 255
+        for ((end, area) in handles()) {
+            val (x, y) = handleCenter(end, area)
+            canvas.drawRect(x - density, minOf(area.top, y), x + density, maxOf(area.bottom, y), selectionPaint)
+            canvas.drawCircle(x, y, HANDLE * density, selectionPaint)
         }
     }
 
@@ -350,12 +533,22 @@ class BookPagerView(context: Context) : FrameLayout(context), Pager {
                 downY = event.y
                 moved = false
                 tracker = VelocityTracker.obtain()
+                dismissing = selector.range != null && !grab(event.x, event.y)
+                if (!selecting) postDelayed(hold, ViewConfiguration.getLongPressTimeout().toLong())
             }
-            MotionEvent.ACTION_MOVE -> {
+            MotionEvent.ACTION_MOVE -> if (selecting) {
+                fingerX = event.x
+                fingerY = event.y
+                // A trembling finger must not move the end of the word.
+                if (hypot(event.x - downX, event.y - downY) > touchSlop) moved = true
+                if (moved) drag()
+            } else {
                 val dx = event.x - downX
                 val dy = event.y - downY
                 if (!moved && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
                     moved = true
+                    removeCallbacks(hold)
+                    clearSelection()
                     dragging = abs(dx) > abs(dy)
                     dragFrom = event.x
                     sliding = !dragging && downX < width * EDGE
@@ -373,7 +566,8 @@ class BookPagerView(context: Context) : FrameLayout(context), Pager {
                 }
             }
             // The other finger takes over from where it is.
-            MotionEvent.ACTION_POINTER_UP -> if (event.actionIndex == 0) {
+            MotionEvent.ACTION_POINTER_DOWN -> removeCallbacks(hold)
+            MotionEvent.ACTION_POINTER_UP -> if (event.actionIndex == 0 && !selecting) {
                 val shift = event.getX(1) - event.x
                 downX += shift
                 dragFrom += shift
@@ -383,7 +577,12 @@ class BookPagerView(context: Context) : FrameLayout(context), Pager {
             MotionEvent.ACTION_UP -> {
                 touching = false
                 tracker?.addMovement(event)
-                if (dragging) {
+                removeCallbacks(hold)
+                if (selecting) {
+                    endSelecting()
+                } else if (dismissing && !moved) {
+                    clearSelection()
+                } else if (dragging) {
                     release(fingerDrag, tracker?.run { computeCurrentVelocity(1000); xVelocity } ?: 0f)
                 } else if (!moved && event.eventTime - event.downTime < ViewConfiguration.getLongPressTimeout()) {
                     downX = event.x
@@ -393,6 +592,8 @@ class BookPagerView(context: Context) : FrameLayout(context), Pager {
             }
             MotionEvent.ACTION_CANCEL -> {
                 touching = false
+                removeCallbacks(hold)
+                if (selecting) endSelecting()
                 if (dragging) release(0f, 0f)
             }
         }
@@ -431,9 +632,16 @@ class BookPagerView(context: Context) : FrameLayout(context), Pager {
             link != null -> onLink(link)
             downX < width * 0.3f -> turn(-1)
             downX > width * 0.7f -> turn(1)
-            else -> onCenterTap()
+            else -> tapInTheMiddle(downX, downY)
         }
         return true
+    }
+
+    private fun tapInTheMiddle(x: Float, y: Float) {
+        val letter = if (quotes.isEmpty()) null else letters?.letterUnder(x, y)
+        // Of several quotes that share a word, the shortest one could not be reached otherwise.
+        val quote = quotes.filter { letter != null && letter >= it.range.start && letter < it.range.end }.minByOrNull { it.range.end - it.range.start }
+        if (quote != null) onQuote(quote.id) else onCenterTap()
     }
 
     private inner class PartView(val index: Int) {
@@ -497,7 +705,7 @@ class BookPagerView(context: Context) : FrameLayout(context), Pager {
                     index > this@BookPagerView.index -> 0
                     else -> numbers[2].toInt().coerceIn(0, count - 1)
                 }
-                if (hits.isNotEmpty()) mark(this)
+                if (hits.isNotEmpty() || quotes.isNotEmpty()) mark(this)
                 place(count, attempts = 10)
             }
         }
@@ -566,5 +774,12 @@ class BookPagerView(context: Context) : FrameLayout(context), Pager {
 
         /** The part of the width on the left where sliding up and down has a meaning of its own. */
         const val EDGE = 0.15f
+
+        /** The size of the round ends of a selection, and how far from them a finger still takes hold, in dp. */
+        const val HANDLE = 9f
+        const val GRIP = 32f
+
+        /** How long a finger waits at the end of the page before the selection goes on over the next one. */
+        const val TURN_AFTER_MS = 700L
     }
 }
