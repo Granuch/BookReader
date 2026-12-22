@@ -4,11 +4,8 @@ import android.util.Log
 import io.github.granuch.tomesmith.book.BookError
 import io.github.granuch.tomesmith.book.BookException
 import io.github.granuch.tomesmith.book.BookFormat
-import io.github.granuch.tomesmith.book.EpubParser
-import io.github.granuch.tomesmith.book.Fb2Parser
 import java.io.File
 import java.io.IOException
-import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -21,9 +18,7 @@ data class ScanResult(val added: Int, val removed: Int, val failed: Int)
 /** Brings the library in line with the folder. It never changes the folder itself. */
 class LibraryScanner(
     private val library: LibraryDao,
-    private val covers: CoverStore,
-    private val fb2: Fb2Parser,
-    private val epub: EpubParser,
+    private val indexer: BookIndexer,
     private val temporary: File,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
@@ -35,10 +30,8 @@ class LibraryScanner(
             // A scan that was killed leaves its temporary copy behind.
             temporary.deleteRecursively()
             val found = folder.list().filter { formatOf(it.name) != null }
-            val known = library.files().associateBy { it.documentId }
-            // A backup has no covers, so after a restore they have to be extracted again.
-            val withoutCover = library.covers().filter { !covers.file(it.coverFile).exists() }.map { it.id }
-            val outdated = library.booksWithOldMetadata(METADATA_VERSION).toSet() + withoutCover
+            val known = library.files().filter { !it.isOwn }.associateBy { it.documentId }
+            val outdated = indexer.outdated()
 
             // New files go first: a moved book then never disappears from the library in between.
             // Books found together get the same time, so that they are ordered by title.
@@ -62,25 +55,8 @@ class LibraryScanner(
         temporary.mkdirs()
         val copy = File.createTempFile("scan", null, temporary)
         try {
-            val hash = folder.open(file.documentId).use { input -> copyWithHash(input, copy) }
-            val format = formatOf(file.name)!!
-            val metadata = when (format) {
-                BookFormat.FB2 -> fb2.metadata(copy)
-                BookFormat.EPUB -> epub.metadata(copy)
-            }
-            val book = BookEntity(
-                contentHash = hash,
-                format = format,
-                title = metadata.title ?: file.name.substringBeforeLast('.').removeSuffix(".fb2"),
-                language = metadata.language,
-                annotation = metadata.annotation,
-                seriesId = null,
-                seriesNumber = metadata.series?.number,
-                coverFile = metadata.cover?.let { covers.save(hash, it) },
-                addedAt = time,
-                metadataVersion = METADATA_VERSION,
-            )
-            library.saveBook(book, metadata, row)
+            val hash = folder.open(file.documentId).use { input -> BookIndexer.copyWithHash(input, copy) }
+            indexer.add(copy, hash, formatOf(file.name)!!, row, time)
             return true
         } catch (e: CancellationException) {
             throw e
@@ -101,9 +77,6 @@ class LibraryScanner(
     companion object {
         private const val TAG = "LibraryScanner"
 
-        /** Increase it when the parsers learn to extract more, and every book will be read again. */
-        const val METADATA_VERSION = 1
-
         fun formatOf(name: String): BookFormat? {
             val lower = name.lowercase()
             return when {
@@ -111,20 +84,6 @@ class LibraryScanner(
                 lower.endsWith(".epub") -> BookFormat.EPUB
                 else -> null
             }
-        }
-
-        fun copyWithHash(input: java.io.InputStream, target: File): String {
-            val digest = MessageDigest.getInstance("SHA-256")
-            target.outputStream().use { output ->
-                val buffer = ByteArray(64 * 1024)
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    digest.update(buffer, 0, count)
-                    output.write(buffer, 0, count)
-                }
-            }
-            return digest.digest().joinToString("") { "%02x".format(it) }
         }
     }
 }

@@ -24,20 +24,21 @@ data class LibraryBook(
     val charOffset: Int?,
     val length: Int?,
     val lastReadAt: Long?,
+    /** The app keeps a copy of its own, so the book can be removed from the library. */
+    val own: Boolean = false,
 )
 
 data class BrokenFile(val name: String, val path: String, val error: BookError)
 
 data class BookCoverFile(val id: Long, val coverFile: String)
 
-data class ReadableFile(val documentId: String, val name: String)
-
 private const val BOOK_COLUMNS = """
     SELECT b.id, b.title, b.coverFile, b.format, b.status, b.addedAt,
         (SELECT group_concat(name, ', ') FROM (
             SELECT a.name AS name FROM book_author ba JOIN author a ON a.id = ba.authorId
             WHERE ba.bookId = b.id ORDER BY ba.position)) AS authors,
-        p.charOffset AS charOffset, p.bookLength AS length, p.updatedAt AS lastReadAt
+        p.charOffset AS charOffset, p.bookLength AS length, p.updatedAt AS lastReadAt,
+        EXISTS (SELECT 1 FROM book_file o WHERE o.bookId = b.id AND o.documentId LIKE '$OWN_PREFIX%') AS own
     FROM book b LEFT JOIN reading_position p ON p.bookId = b.id
 """
 
@@ -56,8 +57,8 @@ interface LibraryDao {
     @Query("SELECT * FROM book WHERE id = :id")
     suspend fun book(id: Long): BookEntity?
 
-    @Query("SELECT documentId, name FROM book_file WHERE bookId = :bookId LIMIT 1")
-    suspend fun readableFile(bookId: Long): ReadableFile?
+    @Query("SELECT * FROM book_file WHERE bookId = :bookId")
+    suspend fun filesOf(bookId: Long): List<BookFileEntity>
 
     @Query("SELECT * FROM book_file")
     suspend fun files(): List<BookFileEntity>
