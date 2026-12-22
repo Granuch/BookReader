@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.Flow
 
 data class ReadTime(val bookId: Long, val zone: String, val startedAt: Long, val readMs: Long)
 
+data class SessionTime(val id: Long, val bookId: Long, val zone: String, val startedAt: Long, val readMs: Long)
+
 /** The whole reading history in a few numbers. */
 data class ReadingSummary(val books: Int, val reading: Int, val finished: Int, val readMs: Long, val lastReadAt: Long?)
 
@@ -65,6 +67,16 @@ interface ReadingDao {
 
     @Update
     suspend fun updateVisit(visit: PageVisitEntity)
+
+    /** Sessions in which something was really read. */
+    @Query(
+        """
+        SELECT s.id, s.bookId, s.zone, s.startedAt, SUM(v.countedMs) AS readMs
+        FROM reading_session s JOIN page_visit v ON v.sessionId = s.id
+        GROUP BY s.id HAVING SUM(v.countedMs) > 0
+        """,
+    )
+    fun sessionTimes(): Flow<List<SessionTime>>
 
     /**
      * Reading time in pieces of a quarter of an hour. Every time zone differs from UTC by whole

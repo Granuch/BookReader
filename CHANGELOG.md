@@ -2,6 +2,12 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Statistics
+- Look at a day, a week, a month or a year, also earlier ones: the time, when during the day you read, the longest sessions and the books. A tap on a day or a month leads into it.
+- A calendar with the minutes of every day in the colors of the books.
+
 ## [0.2.0] - 2026-12-22
 
 A library that is really in order, PDF and plain text, and an easy way to move from FBReader.

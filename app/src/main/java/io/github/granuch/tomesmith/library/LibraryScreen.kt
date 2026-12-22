@@ -58,6 +58,7 @@ import io.github.granuch.tomesmith.settings.LibraryView
 import io.github.granuch.tomesmith.ui.ActionButton
 import io.github.granuch.tomesmith.ui.BookCover
 import io.github.granuch.tomesmith.ui.ScreenHeader
+import io.github.granuch.tomesmith.ui.TextTabs
 import io.github.granuch.tomesmith.ui.message
 import java.io.File
 import kotlinx.coroutines.delay
@@ -110,7 +111,7 @@ fun LibraryScreen(
                 if (state.bookCount > 0) LibraryButtons(view, onSearch = { searching = true }, onNewShelf = { onShelf(null) }, onView)
             }
         }
-        if (state.bookCount > 0) Groups(view.group) { group -> onView { it.copy(group = group) } }
+        if (state.bookCount > 0) TextTabs(LibraryGroup.entries.map { stringResource(it.label) }, view.group.ordinal) { i -> onView { it.copy(group = LibraryGroup.entries[i]) } }
         Box(Modifier.weight(1f)) {
             // Another arrangement begins at its top.
             key(view) {

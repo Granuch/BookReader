@@ -13,7 +13,7 @@ A free e-book reader for Android: a library that keeps itself in order, comforta
 - **Moving from FBReader.** The settings can take over how far you are in your books.
 - **Reading.** Pages turn with a tap or a swipe. A page of a PDF can be enlarged with two fingers or a double tap. The font, its size, spacing, margins and colors can be changed, and sliding a finger along the left edge sets the brightness. A table of contents and a slider lead to any place in the book, and one tap leads back.
 - **Footnotes, links and search.** Footnotes open over the page. The search lists every place with the words around it and marks them on the page.
-- **Statistics.** Reading time for today, for the week and for every book, measured by the pages that were really read.
+- **Statistics.** Days, weeks, months and years with their books, the hours when you read, and a calendar, measured by the pages that were really read.
 - **Backup.** Once a day the progress, statistics and settings are saved to a folder of your choice; the last ten copies are kept and can be restored.
 
 The project is young. Next come more detailed statistics. What has changed in every version is in the [changelog](CHANGELOG.md).

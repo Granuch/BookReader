@@ -294,9 +294,9 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     }
                 }
                 entry<StatisticsRoute> {
-                    val model = viewModel { StatisticsViewModel(container.reading, container.library) }
+                    val model = viewModel { StatisticsViewModel(container.reading, container.library, createSavedStateHandle()) }
                     val state by model.state.collectAsStateWithLifecycle()
-                    state?.let { StatisticsScreen(it, container.covers::file, padding) }
+                    state?.let { StatisticsScreen(it, container.covers::file, model::choose, model::move, model::show, padding) }
                 }
                 entry<SettingsRoute> {
                     val theme by container.settings.theme.collectAsStateWithLifecycle(null)
