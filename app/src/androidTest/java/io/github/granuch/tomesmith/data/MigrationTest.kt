@@ -31,6 +31,19 @@ class MigrationTest {
         database.close()
     }
 
+    @Test fun theFourthVersionKeepsTheEncodingsAndLearnsVersions() = runBlocking {
+        val file = File(directory, "library.db")
+        OldDatabase.create(file, version = 4)
+        val database = AppDatabase.open(context, file.path)
+        assertEquals(TextEncoding.KOI8, database.library().encoding(7))
+        database.library().keepVersions(listOf(VersionKeptEntity(7)))
+        assertEquals(listOf(true), database.library().versionFacts().first().map { it.kept })
+        assertEquals("Every file is read once more to find its number", listOf(7L, 8L), database.library().booksWithOldMetadata(BookIndexer.METADATA_VERSION))
+        database.library().removeCorrection(7)
+        OldDatabase.check(database, shelves = "5")
+        database.close()
+    }
+
     @Test fun theThirdVersionKeepsTheShelvesAndLearnsEncodings() = runBlocking {
         val file = File(directory, "library.db")
         OldDatabase.create(file, version = 3)

@@ -30,7 +30,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -72,6 +75,8 @@ import io.github.granuch.tomesmith.library.LibraryViewModel
 import io.github.granuch.tomesmith.library.RemovalDialog
 import io.github.granuch.tomesmith.library.ShelfScreen
 import io.github.granuch.tomesmith.library.ShelfViewModel
+import io.github.granuch.tomesmith.library.VersionsScreen
+import io.github.granuch.tomesmith.library.VersionsViewModel
 import io.github.granuch.tomesmith.reader.ReaderScreen
 import io.github.granuch.tomesmith.reader.ReaderViewModel
 import io.github.granuch.tomesmith.reader.TextViewModel
@@ -86,6 +91,9 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 private data object LibraryRoute : NavKey
+
+@Serializable
+private data object VersionsRoute : NavKey
 
 @Serializable
 private data object StatisticsRoute : NavKey
@@ -171,6 +179,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             onOpen = { id -> backStack.add(ReaderRoute(id)) },
                             onAbout = { id -> backStack.add(BookRoute(id)) },
                             onShelf = { id -> backStack.add(ShelfRoute(id)) },
+                            onVersions = { backStack.add(VersionsRoute) },
                             onView = model::setView,
                             onChooseFolder = chooseFolder,
                             onRefresh = model::refresh,
@@ -207,6 +216,34 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             contentPadding = padding,
                         )
                     }
+                }
+                entry<VersionsRoute> { route ->
+                    val model = viewModel { VersionsViewModel(container.library, container.versionCleaner, container.remover) }
+                    val state by model.state.collectAsStateWithLifecycle()
+                    val problem by model.problem.collectAsStateWithLifecycle()
+                    val working by model.working.collectAsStateWithLifecycle()
+                    val currentFolder by container.settings.folder.collectAsStateWithLifecycle(null)
+                    val close: () -> Unit = { backStack.remove(route) }
+                    // Kept as what is NOT chosen, because everything is chosen at first.
+                    var spared by rememberSaveable { mutableStateOf(emptyList<Long>()) }
+                    val old = state?.groups.orEmpty().flatMap { group -> group.old.map { it.id } }.toSet()
+                    val chosen = old - spared.toSet()
+                    val permission = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folder: Uri? ->
+                        if (folder != null) model.allowAndClean(folder.toString(), chosen, close)
+                    }
+                    state?.let {
+                        VersionsScreen(
+                            state = it,
+                            chosen = chosen,
+                            working = working,
+                            coverFile = container.covers::file,
+                            onChoose = { now -> spared = (old - now).toList() },
+                            onDone = { model.clean(chosen, close) },
+                            onBack = close,
+                            contentPadding = padding,
+                        )
+                    }
+                    RemovalDialog(problem, onChooseFolder = { model.closeProblem(); permission.launch(currentFolder?.let(::folderStart)) }, onClose = model::closeProblem)
                 }
                 entry<CorrectionRoute> { route ->
                     val model = viewModel { CorrectionViewModel(route.bookId, container.library) }

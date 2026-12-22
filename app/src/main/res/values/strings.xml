@@ -83,6 +83,19 @@
     <string name="encoding_koi8">Cyrillic, KOI8</string>
     <string name="encoding_dos">Cyrillic, DOS (866)</string>
     <string name="encoding_1252">Western Europe (1252)</string>
+    <plurals name="versions_found">
+        <item quantity="one">%d older version of your books can be deleted.</item>
+        <item quantity="other">%d older versions of your books can be deleted.</item>
+    </plurals>
+    <string name="versions_look">Look at them</string>
+    <string name="versions_title">Older versions</string>
+    <string name="versions_about">What is ticked is deleted from the phone, also for other apps, and cannot be brought back. The newest version takes over the shelves, the corrections and the place where you are reading. Versions without a tick stay, and you are not asked about them again.</string>
+    <string name="versions_newest">Newest, stays: %1$s</string>
+    <plurals name="versions_delete">
+        <item quantity="one">Delete %d older version</item>
+        <item quantity="other">Delete %d older versions</item>
+    </plurals>
+    <string name="versions_keep">Keep all of them</string>
     <string name="delete">Delete</string>
     <string name="delete_book">Delete the book</string>
     <string name="delete_title">Delete “%1$s”?</string>

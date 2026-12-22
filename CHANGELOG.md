@@ -11,6 +11,7 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 - Make shelves of your own. A book may stand on several of them.
 - Correct a wrong title, author or series by hand. The file is not changed, and the corrections are a part of the backup.
 - Delete a book with its file on the page of the book. Tomesmith asks for the permission to change the folder only when you delete something for the first time.
+- Notice older versions of a book that was changed and copied to the phone again, and offer to delete them. The newest version takes over the shelves, the corrections and the place where you are reading.
 - Take over the progress from FBReader, in the settings. Books are recognized by the content of their files, and you see what would change first.
 - Plain text files (TXT) are books too. The encoding is found by itself, chapters are recognized by their headings, and a wrong encoding can be changed on the page of the book.
 - PDF books. A page fits the screen, two fingers or a double tap enlarge it, and the dark page themes turn the brightness around but keep the colors of pictures.

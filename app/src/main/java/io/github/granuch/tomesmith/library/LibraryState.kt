@@ -22,6 +22,8 @@ data class LibraryState(
     val scan: ScanState,
     val view: LibraryView,
     val shelves: List<ShelfEntity> = emptyList(),
+    /** How many older versions of books could be deleted. */
+    val oldVersions: Int = 0,
 )
 
 /** [books] come from the database with the book read last at the top. */

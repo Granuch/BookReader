@@ -103,6 +103,7 @@ private class MetadataReader(private val xml: XmlPullParser) {
     private var annotation: String? = null
     private var coverId: String? = null
     private var cover: ByteArray? = null
+    private var identifier: String? = null
     private var isBook = false
 
     fun read(): BookMetadata {
@@ -111,6 +112,7 @@ private class MetadataReader(private val xml: XmlPullParser) {
             when (xml.name.local()) {
                 "FictionBook" -> isBook = true
                 "title-info" -> titleInfo()
+                "document-info" -> documentInfo()
                 "binary" -> if (coverId != null && xml.attribute("id") == coverId) {
                     cover = decodeImage(xml.elementText()).takeIf { it.isNotEmpty() }
                     break
@@ -118,7 +120,16 @@ private class MetadataReader(private val xml: XmlPullParser) {
             }
         }
         if (!isBook) throw BookException(BookError.DAMAGED, "Not an FB2 file")
-        return BookMetadata(title, authors, series, genres, language, annotation, cover)
+        return BookMetadata(title, authors, series, genres, language, annotation, cover, identifierOf(identifier))
+    }
+
+    private fun documentInfo() {
+        val end = xml.depth
+        while (xml.next() != XmlPullParser.END_DOCUMENT) {
+            if (xml.eventType == XmlPullParser.END_TAG && xml.depth == end) return
+            if (xml.eventType != XmlPullParser.START_TAG) continue
+            if (xml.name.local() == "id") identifier = xml.elementText() else xml.elementText()
+        }
     }
 
     private fun titleInfo() {

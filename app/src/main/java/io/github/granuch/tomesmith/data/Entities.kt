@@ -29,6 +29,8 @@ data class BookEntity(
     val addedAt: Long,
     /** Version of the code that extracted the metadata; an older one means the file has to be read again. */
     val metadataVersion: Int,
+    /** The number that all versions of the same book share; see `versions`. */
+    val identifier: String? = null,
 )
 
 /** A file in the book folder. [error] is set instead of [bookId] when the file cannot be read. */
@@ -73,6 +75,13 @@ data class BookGenreEntity(val bookId: Long, val genre: String)
     foreignKeys = [ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["bookId"])],
 )
 data class BookEncodingEntity(@PrimaryKey val bookId: Long, val encoding: TextEncoding)
+
+/** An older version of a book that the user wants to keep. */
+@Entity(
+    tableName = "version_kept",
+    foreignKeys = [ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["bookId"])],
+)
+data class VersionKeptEntity(@PrimaryKey val bookId: Long)
 
 /** A shelf made by the user. */
 @Entity(tableName = "shelf", indices = [Index("name", unique = true)])

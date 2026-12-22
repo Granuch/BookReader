@@ -47,6 +47,12 @@ class Fb2ParserTest {
         assertArrayEquals(picture, data.cover)
     }
 
+    @Test fun findsTheNumberOfTheDocument() {
+        val info = "<document-info><author><nickname>me</nickname><id>author</id></author><id>ABC-1</id><version>2</version></document-info>"
+        val data = parser.metadata(file(book("<section><p>A</p></section>", description = "<book-title>T</book-title></title-info>$info<title-info>")))
+        assertEquals("T" to "abc-1", data.title to data.identifier)
+    }
+
     @Test fun readsOldRussianEncoding() {
         val data = parser.metadata(file(book("<body><section><p>Текст</p></section></body>", "windows-1251"), Charset.forName("windows-1251")))
         assertEquals("Степь", data.title)
