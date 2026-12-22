@@ -1,0 +1,40 @@
+# Gradle and build output
+.gradle/
+.kotlin/
+build/
+captures/
+.cxx/
+.externalNativeBuild/
+
+# Machine-specific SDK path
+local.properties
+
+# Packages
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Signing keys and secrets: never commit
+*.jks
+*.keystore
+keystore.properties
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Logs and crash dumps
+*.log
+*.hprof
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Local-only working files
+CLAUDE.md
+**/CLAUDE.md
+.claude/
+docs/plans/
