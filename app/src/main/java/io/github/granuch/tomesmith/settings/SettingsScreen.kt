@@ -42,6 +42,7 @@ fun SettingsScreen(
     folderName: String?,
     onTheme: (AppTheme) -> Unit,
     onChooseFolder: () -> Unit,
+    onReceive: () -> Unit,
     contentPadding: PaddingValues,
     backup: @Composable () -> Unit,
     /** Null when there is no other reader to take the progress from. */
@@ -71,6 +72,12 @@ fun SettingsScreen(
         Text(folderName ?: stringResource(R.string.settings_no_folder), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         ActionButton(stringResource(R.string.choose_folder), onChooseFolder)
+        Spacer(Modifier.height(24.dp))
+        HorizontalDivider()
+        SectionTitle(stringResource(R.string.upload_title))
+        Text(stringResource(R.string.upload_settings), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(12.dp))
+        ActionButton(stringResource(R.string.upload_begin), onReceive)
         Spacer(Modifier.height(24.dp))
         HorizontalDivider()
         SectionTitle(stringResource(R.string.settings_backup))
