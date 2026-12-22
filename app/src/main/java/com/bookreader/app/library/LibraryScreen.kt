@@ -57,10 +57,12 @@ private val Side = 20.dp
 @Composable
 fun LibraryScreen(
     state: LibraryState,
+    backupFailed: Boolean,
     coverFile: (String) -> File,
     onOpen: (Long) -> Unit,
     onChooseFolder: () -> Unit,
     onRefresh: () -> Unit,
+    onBackUp: () -> Unit,
     contentPadding: PaddingValues,
 ) {
     if (state.folder == null) {
@@ -83,7 +85,12 @@ fun LibraryScreen(
         ) {
             // Always one item: a list keeps its place by the first visible item, so a notice added as
             // an item of its own would appear above the edge of the screen.
-            item(key = "top", span = { GridItemSpan(maxLineSpan) }) { Top(state, coverFile, onOpen, onChooseFolder, onRefresh) }
+            item(key = "top", span = { GridItemSpan(maxLineSpan) }) {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (backupFailed) Notice(stringResource(R.string.backup_failed_notice), stringResource(R.string.try_again), onBackUp)
+                    Top(state, coverFile, onOpen, onChooseFolder, onRefresh)
+                }
+            }
             items(state.others, key = { it.id }, contentType = { "book" }) { BookCell(it, coverFile, onOpen) }
         }
     }

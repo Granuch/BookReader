@@ -36,6 +36,7 @@ fun SettingsScreen(
     onTheme: (AppTheme) -> Unit,
     onChooseFolder: () -> Unit,
     contentPadding: PaddingValues,
+    backup: @Composable () -> Unit,
 ) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(contentPadding).padding(horizontal = 20.dp)) {
         ScreenHeader(stringResource(R.string.tab_settings))
@@ -61,6 +62,10 @@ fun SettingsScreen(
         Text(folderName ?: stringResource(R.string.settings_no_folder), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         ActionButton(stringResource(R.string.choose_folder), onChooseFolder)
+        Spacer(Modifier.height(24.dp))
+        HorizontalDivider()
+        SectionTitle(stringResource(R.string.settings_backup))
+        backup()
         Spacer(Modifier.height(20.dp))
     }
 }

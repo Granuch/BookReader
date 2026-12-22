@@ -8,6 +8,7 @@ import com.bookreader.app.data.ReadingPositionEntity
 import com.bookreader.app.data.ReadingSessionEntity
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -50,18 +51,20 @@ class ReadingRecorder(
     fun resumed() = timer.resume()
 
     /** Saves the time at once, because Android may stop the app from now on without a warning. */
-    fun paused() = save(timer.pause())
+    fun paused(): Job? = save(timer.pause())
 
-    fun closed() = save(timer.close())
+    fun closed() {
+        save(timer.close())
+    }
 
     // Used only under the lock.
     private var savedSession: Pair<Long, Long>? = null
     private var savedVisit: Pair<Long, Long>? = null
 
-    private fun save(visit: Visit?) {
-        if (visit == null) return
+    private fun save(visit: Visit?): Job? {
+        if (visit == null) return null
         val zone = ZoneId.systemDefault().id
-        scope.launch {
+        return scope.launch {
             mutex.withLock {
                 val sessionId = savedSession?.takeIf { it.first == visit.session }?.second
                     ?: reading.startSession(ReadingSessionEntity(bookId = visit.bookId, startedAt = visit.sessionStartedAt, zone = zone))

@@ -48,6 +48,11 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.bookreader.app.AppContainer
 import com.bookreader.app.R
+import com.bookreader.app.backup.BackupSection
+import com.bookreader.app.backup.BackupSettings
+import com.bookreader.app.backup.BackupState
+import com.bookreader.app.backup.RestoreDialog
+import com.bookreader.app.backup.RestoreViewModel
 import com.bookreader.app.data.folderName
 import com.bookreader.app.library.LibraryScreen
 import com.bookreader.app.library.LibraryViewModel
@@ -88,6 +93,9 @@ fun MainScreen(container: AppContainer, firstBook: Long?) {
         if (folder != null) container.updater.chooseFolder(folder.toString())
     }
     val chooseFolder = { picker.launch(null) }
+    val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folder: Uri? ->
+        if (folder != null) container.backups.chooseFolder(folder.toString())
+    }
 
     Scaffold(
         bottomBar = {
@@ -113,13 +121,25 @@ fun MainScreen(container: AppContainer, firstBook: Long?) {
                         onStopOrDispose { }
                     }
                     val state by model.state.collectAsStateWithLifecycle()
-                    state?.let { LibraryScreen(it, container.covers::file, { id -> backStack.add(ReaderRoute(id)) }, chooseFolder, model::refresh, padding) }
+                    val backupState by container.backups.state.collectAsStateWithLifecycle()
+                    state?.let {
+                        LibraryScreen(
+                            state = it,
+                            backupFailed = backupState == BackupState.FAILED,
+                            coverFile = container.covers::file,
+                            onOpen = { id -> backStack.add(ReaderRoute(id)) },
+                            onChooseFolder = chooseFolder,
+                            onRefresh = model::refresh,
+                            onBackUp = container.backups::backUpNow,
+                            contentPadding = padding,
+                        )
+                    }
                 }
                 entry<ReaderRoute> { route ->
                     val model = viewModel { ReaderViewModel(route.bookId, container.opener, container.reading, container.recorder, container.updater::refresh) }
                     LifecycleResumeEffect(model) {
                         container.recorder.resumed()
-                        onPauseOrDispose { container.recorder.paused() }
+                        onPauseOrDispose { container.readingPaused() }
                     }
                     val state by model.state.collectAsStateWithLifecycle()
                     val page by model.page.collectAsStateWithLifecycle()
@@ -133,6 +153,11 @@ fun MainScreen(container: AppContainer, firstBook: Long?) {
                 entry<SettingsRoute> {
                     val theme by container.settings.theme.collectAsStateWithLifecycle(null)
                     val folder by container.settings.folder.collectAsStateWithLifecycle(null)
+                    val backupFolder by container.settings.backupFolder.collectAsStateWithLifecycle(null)
+                    val lastBackupAt by container.settings.lastBackupAt.collectAsStateWithLifecycle(null)
+                    val backupState by container.backups.state.collectAsStateWithLifecycle()
+                    val restore = viewModel { RestoreViewModel(container.backups, container::restart) }
+                    val step by restore.step.collectAsStateWithLifecycle()
                     theme?.let {
                         SettingsScreen(
                             theme = it,
@@ -140,7 +165,16 @@ fun MainScreen(container: AppContainer, firstBook: Long?) {
                             onTheme = { chosen -> container.scope.launch { container.settings.setTheme(chosen) } },
                             onChooseFolder = chooseFolder,
                             contentPadding = padding,
+                            backup = {
+                                BackupSection(
+                                    backup = BackupSettings(backupFolder?.let(::folderName), lastBackupAt, backupState),
+                                    onChooseFolder = { backupPicker.launch(null) },
+                                    onBackUp = container.backups::backUpNow,
+                                    onRestore = restore::begin,
+                                )
+                            },
                         )
+                        RestoreDialog(step, restore::choose, restore::confirm, restore::close)
                     }
                 }
             },

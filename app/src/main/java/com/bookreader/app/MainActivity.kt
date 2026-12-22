@@ -13,6 +13,11 @@ import com.bookreader.app.ui.MainScreen
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    override fun onStart() {
+        super.onStart()
+        (application as BookReaderApp).container.backups.backUpIfDue()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Changing the theme recreates the activity, so the system buttons always get a contrasting color.
         val clear = SystemBarStyle.auto(Color.Transparent.toArgb(), Color.Transparent.toArgb())

@@ -33,6 +33,7 @@ import com.bookreader.app.library.percent
 import com.bookreader.app.library.progress
 import com.bookreader.app.ui.BookCover
 import com.bookreader.app.ui.ScreenHeader
+import com.bookreader.app.ui.duration
 import java.io.File
 import java.time.format.TextStyle
 import java.util.Locale
@@ -119,17 +120,5 @@ private fun BookRow(item: BookTime, coverFile: (String) -> File) {
             )
         }
         Text(duration(item.readMs), Modifier.padding(start = 12.dp), fontWeight = FontWeight.SemiBold)
-    }
-}
-
-@Composable
-private fun duration(ms: Long): String {
-    val minutes = (ms / 60_000).toInt()
-    return when {
-        ms == 0L -> stringResource(R.string.minutes, 0)
-        minutes == 0 -> stringResource(R.string.less_than_minute)
-        minutes < 60 -> stringResource(R.string.minutes, minutes)
-        minutes % 60 == 0 -> stringResource(R.string.hours, minutes / 60)
-        else -> stringResource(R.string.hours_minutes, minutes / 60, minutes % 60)
     }
 }

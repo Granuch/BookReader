@@ -36,7 +36,9 @@ class LibraryScanner(
             temporary.deleteRecursively()
             val found = folder.list().filter { formatOf(it.name) != null }
             val known = library.files().associateBy { it.documentId }
-            val outdated = library.booksWithOldMetadata(METADATA_VERSION).toSet()
+            // A backup has no covers, so after a restore they have to be extracted again.
+            val withoutCover = library.covers().filter { !covers.file(it.coverFile).exists() }.map { it.id }
+            val outdated = library.booksWithOldMetadata(METADATA_VERSION).toSet() + withoutCover
 
             // New files go first: a moved book then never disappears from the library in between.
             // Books found together get the same time, so that they are ordered by title.

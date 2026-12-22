@@ -33,7 +33,7 @@ class LibraryUpdaterTest {
         val folders = HashMap<String, FakeFolder>()
         val kept = LinkedHashSet<String>()
 
-        override fun keep(folder: String) {
+        override fun keep(folder: String, write: Boolean) {
             kept += folder
         }
 
@@ -41,9 +41,11 @@ class LibraryUpdaterTest {
             kept -= folder
         }
 
-        override fun has(folder: String) = folder in kept
+        override fun has(folder: String, write: Boolean) = folder in kept
 
         override fun open(folder: String): BookFolder = folders.getValue(folder)
+
+        override fun openForBackup(folder: String) = error("Not used")
     }
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
