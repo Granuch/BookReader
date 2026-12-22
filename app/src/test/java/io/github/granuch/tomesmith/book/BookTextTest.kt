@@ -27,6 +27,8 @@ class BookTextTest {
             startBlock(Block.TITLE)
             text("Tom & <Jerry>")
             image("cover")
+            // A link without a target would lose its name before the search sees it.
+            anchor("a>b \"c\"")
             startBlock(Block.QUOTE)
             text("A ")
             startLink("a>b \"c\"", raised = true)
