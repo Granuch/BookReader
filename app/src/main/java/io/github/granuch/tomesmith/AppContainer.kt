@@ -11,6 +11,7 @@ import io.github.granuch.tomesmith.book.EpubParser
 import io.github.granuch.tomesmith.book.Fb2Parser
 import io.github.granuch.tomesmith.data.AppDatabase
 import io.github.granuch.tomesmith.data.BookIndexer
+import io.github.granuch.tomesmith.data.BookRemover
 import io.github.granuch.tomesmith.data.CoverStore
 import io.github.granuch.tomesmith.data.LibraryScanner
 import io.github.granuch.tomesmith.data.OwnBooks
@@ -60,6 +61,7 @@ class AppContainer(private val context: Context) {
 
     private val indexer = BookIndexer(library, covers, fb2, epub)
     val ownBooks = OwnBooks(library, indexer, File(context.filesDir, "books"), { settings.folder.first()?.let(access::has) == true })
+    val remover = BookRemover(library, settings, access, ownBooks)
     val updater = LibraryUpdater(scope, settings, LibraryScanner(library, indexer, File(context.cacheDir, "scan")), ownBooks, access)
     val opener = BookOpener(library, settings, access, ownBooks, fb2, epub, File(context.cacheDir, "reader"))
     val fonts = FontStore(context.assets, context.contentResolver, File(context.filesDir, "fonts"))

@@ -7,7 +7,7 @@
     <string name="tab_settings">Settings</string>
 
     <string name="choose_folder_title">Where are your books?</string>
-    <string name="choose_folder_text">Choose the folder with your FB2 and EPUB files. Tomesmith looks into its subfolders too, and never changes anything in it.</string>
+    <string name="choose_folder_text">Choose the folder with your FB2 and EPUB files. Tomesmith looks into its subfolders too, and changes nothing in it unless you delete a book yourself.</string>
     <string name="choose_folder">Choose folder</string>
 
     <plurals name="book_count">
@@ -71,7 +71,13 @@
     <!-- Format and size of a file, for example "EPUB, 1.4 MB". -->
     <string name="file_mb">%1$s, %2$.1f MB</string>
     <string name="file_kb">%1$s, %2$d KB</string>
-    <string name="remove_from_library">Remove from the library</string>
+    <string name="delete">Delete</string>
+    <string name="delete_book">Delete the book</string>
+    <string name="delete_title">Delete “%1$s”?</string>
+    <string name="delete_text">The file is deleted from the phone, also for other apps, and cannot be brought back. Your reading time stays in the statistics.</string>
+    <string name="delete_permission">So far Tomesmith may only read your book folder. To allow deleting, choose the same folder once more. The book is deleted right after that.</string>
+    <string name="delete_other_folder">This is not your book folder, so nothing was deleted. Choose the folder that Tomesmith already uses.</string>
+    <string name="delete_failed">The file could not be deleted. It may be on a card that cannot be written to.</string>
 
     <string name="correct_title">Correct the data</string>
     <string name="correct_about">The file itself stays as it is.</string>

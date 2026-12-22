@@ -59,6 +59,7 @@ import io.github.granuch.tomesmith.backup.RestoreDialog
 import io.github.granuch.tomesmith.backup.RestoreViewModel
 import io.github.granuch.tomesmith.data.FbReader
 import io.github.granuch.tomesmith.data.folderName
+import io.github.granuch.tomesmith.data.folderStart
 import io.github.granuch.tomesmith.library.BookScreen
 import io.github.granuch.tomesmith.library.BookViewModel
 import io.github.granuch.tomesmith.library.CorrectionScreen
@@ -68,6 +69,7 @@ import io.github.granuch.tomesmith.library.ImportState
 import io.github.granuch.tomesmith.library.ImportViewModel
 import io.github.granuch.tomesmith.library.LibraryScreen
 import io.github.granuch.tomesmith.library.LibraryViewModel
+import io.github.granuch.tomesmith.library.RemovalDialog
 import io.github.granuch.tomesmith.library.ShelfScreen
 import io.github.granuch.tomesmith.library.ShelfViewModel
 import io.github.granuch.tomesmith.reader.ReaderScreen
@@ -178,7 +180,15 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     }
                 }
                 entry<BookRoute> { route ->
-                    val model = viewModel { BookViewModel(route.bookId, container.library, container.ownBooks) }
+                    val model = viewModel { BookViewModel(route.bookId, container.library, container.remover) }
+                    val removed: () -> Unit = { backStack.remove(route) }
+                    val problem by model.problem.collectAsStateWithLifecycle()
+                    val currentFolder by container.settings.folder.collectAsStateWithLifecycle(null)
+                    // The folder can be read already. Choosing it again is the way to allow more.
+                    val permission = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folder: Uri? ->
+                        if (folder != null) model.allowAndRemove(folder.toString(), removed)
+                    }
+                    RemovalDialog(problem, onChooseFolder = { model.closeProblem(); permission.launch(currentFolder?.let(::folderStart)) }, onClose = model::closeProblem)
                     val details by model.state.collectAsStateWithLifecycle()
                     val scan by container.updater.state.collectAsStateWithLifecycle()
                     details?.let {
@@ -191,7 +201,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             onShelf = model::setShelf,
                             onNewShelf = { backStack.add(ShelfRoute(null, route.bookId)) },
                             onCorrect = { backStack.add(CorrectionRoute(route.bookId)) },
-                            onRemove = { model.remove { backStack.remove(route) } },
+                            onRemove = { model.remove(removed) },
                             onBack = { backStack.remove(route) },
                             contentPadding = padding,
                         )

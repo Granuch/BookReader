@@ -10,6 +10,7 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 - Hold a finger on a book to open the page about it: the annotation, the genres, the file, and its status: planned, reading, finished or dropped.
 - Make shelves of your own. A book may stand on several of them.
 - Correct a wrong title, author or series by hand. The file is not changed, and the corrections are a part of the backup.
+- Delete a book with its file on the page of the book. Tomesmith asks for the permission to change the folder only when you delete something for the first time.
 - Take over the progress from FBReader, in the settings. Books are recognized by the content of their files, and you see what would change first.
 
 ## [0.1.0] - 2026-12-22
