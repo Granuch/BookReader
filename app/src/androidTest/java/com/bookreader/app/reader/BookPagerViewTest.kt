@@ -2,6 +2,7 @@ package com.bookreader.app.reader
 
 import android.content.Intent
 import android.graphics.Bitmap
+import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -77,10 +78,25 @@ class BookPagerViewTest {
             main { pager.turn(step) }
             val (page, turned) = next()
             assertTrue(turned)
+            assertAligned(page)
             pages += page
             check(pages.size < 200) { "The end was never reached" }
         }
         return pages
+    }
+
+    /** The left edge of every paragraph on the screen has to be exactly at the margin. */
+    private fun assertAligned(page: Page) {
+        val answer = LinkedBlockingQueue<String>()
+        main {
+            val web = pager.getChildAt(pager.childCount - 1) as WebView
+            assertEquals(0f, web.translationX)
+            web.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
+                override fun onComplete(requestId: Long) = web.evaluateJavascript(EDGES) { answer += it }
+            })
+        }
+        val edges = requireNotNull(answer.poll(20, TimeUnit.SECONDS)).trim('"').split(',').map { it.toDouble() }
+        for (edge in edges) assertEquals("Shifted $page", SIDE_MARGIN.toDouble(), edge, 0.6)
     }
 
     @Test fun everyCharacterIsShownExactlyOnceInBothDirections() {
@@ -116,11 +132,30 @@ class BookPagerViewTest {
         val wide = next()
         assertEquals(false, wide.second)
         assertTrue(offset in wide.first.start until wide.first.end)
+        assertAligned(wide.first)
         main { pager.layoutParams = pager.layoutParams.apply { width = pager.width * 2 / 3 } }
         val (narrow, turned) = next()
         assertEquals(false, turned)
         assertTrue(offset in narrow.start until narrow.end)
         assertTrue(narrow.end - narrow.start < wide.first.end - wide.first.start)
+    }
+
+    @Test fun theLastPageOfAPartOpensAligned() {
+        val content = text(parts = 2, paragraphs = 25)
+        open(content, content.parts[1].start - 1)
+        val (page, _) = next()
+        assertEquals(content.parts[1].start, page.end)
+        assertAligned(page)
+    }
+
+    @Test fun theTextDoesNotDriftInALongPart() {
+        val content = text(parts = 1, paragraphs = 350)
+        open(content, content.length - 1)
+        val (page, _) = next()
+        assertEquals(content.length, page.end)
+        assertAligned(page)
+        main { pager.turn(-1) }
+        assertAligned(next().first)
     }
 
     @Test fun picturesComeFromTheBook() {
@@ -139,5 +174,11 @@ class BookPagerViewTest {
         open(BookContent(listOf(BookPart("<div class=\"gap\"></div>", 0, 100)), emptyList(), emptyMap(), null), 0)
         assertNotNull(failures.poll(20, TimeUnit.SECONDS))
         assertEquals(0, shown.size)
+    }
+
+    private companion object {
+        /** Left edges of the pieces of paragraphs that cross the middle of the screen. */
+        const val EDGES = "[].concat.apply([],[].map.call(document.querySelectorAll('[data-o]'),function(e){return [].slice.call(e.getClientRects())}))" +
+            ".filter(function(r){return r.left<innerWidth/2&&r.right>innerWidth/2}).map(function(r){return r.left}).join()"
     }
 }

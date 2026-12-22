@@ -142,7 +142,8 @@ class BookPagerView(context: Context) : FrameLayout(context) {
         val step = if (dx < 0) 1 else -1
         val inside = dx == 0f || isInside(part, step)
         part.web.translationX = if (inside) 0f else dx
-        part.web.scrollTo(part.page * width - if (inside) dx.roundToInt() else 0, 0)
+        val from = part.left(part.page)
+        part.web.scrollTo(if (inside && dx != 0f) from + ((part.left(part.page + step) - from) * abs(dx) / width).roundToInt() else from, 0)
         for ((i, other) in parts) {
             if (i != index) other.web.translationX = if (!inside && i == index + step) dx + step * width else 0f
         }
@@ -190,16 +191,16 @@ class BookPagerView(context: Context) : FrameLayout(context) {
         val last = part.page == part.pages - 1
         part.web.evaluateJavascript("firstOn(${part.page})+','+${if (last) "-1" else "firstOn(${part.page + 1})"}") { result ->
             if (number != reports || book == null) return@evaluateJavascript
-            val numbers = numbers(result) ?: return@evaluateJavascript fail("The page did not report its text: $result")
-            val page = Page(numbers[0], if (last) partEnd else numbers[1])
+            val numbers = numbers(result, 2) ?: return@evaluateJavascript fail("The page did not report its text: $result")
+            val page = Page(numbers[0].toInt(), if (last) partEnd else numbers[1].toInt())
             if (turned) anchor = page.start
             onPage(page, turned)
         }
     }
 
     /** Every part has text, so a page without any is an error page, and the script answers with null. */
-    private fun numbers(result: String): List<Int>? =
-        result.trim('"').split(',').mapNotNull { it.toDoubleOrNull()?.toInt() }.takeIf { it.size == 2 }
+    private fun numbers(result: String, count: Int): List<Double>? =
+        result.trim('"').split(',').mapNotNull { it.toDoubleOrNull() }.takeIf { it.size == count }
 
     private fun fail(message: String) {
         Log.e(TAG, message)
@@ -282,6 +283,9 @@ class BookPagerView(context: Context) : FrameLayout(context) {
         /** 0 until the part is laid out. */
         var pages = 0
         var page = 0
+
+        /** In pixels of the screen, but not a whole number; see [PAGE_SCRIPT]. */
+        private var pageWidth = 0.0
         private var destroyed = false
         private var measuring = false
 
@@ -300,6 +304,9 @@ class BookPagerView(context: Context) : FrameLayout(context) {
             web.loadDataWithBaseURL(PAGE_ADDRESS, html, "text/html", "utf-8", null)
         }
 
+        /** Where [page] begins. Rounded once for every page, so the error never adds up. */
+        fun left(page: Int): Int = (page * pageWidth).roundToInt()
+
         fun destroy() {
             destroyed = true
             removeView(web)
@@ -307,29 +314,40 @@ class BookPagerView(context: Context) : FrameLayout(context) {
         }
 
         private fun measure() {
-            web.evaluateJavascript("$PAGE_SCRIPT pageCount()+','+pageOf($anchor)") { result ->
+            web.evaluateJavascript("$PAGE_SCRIPT layoutPages()+','+pages+','+pageOf($anchor)+','+devicePixelRatio") { result ->
                 if (destroyed) return@evaluateJavascript
-                val numbers = numbers(result) ?: return@evaluateJavascript fail("Part $index was not laid out: $result")
-                pages = numbers[0]
-                page = when {
-                    index < this@BookPagerView.index -> pages - 1
-                    index > this@BookPagerView.index -> 0
-                    else -> numbers[1].coerceIn(0, pages - 1)
+                val numbers = numbers(result, 4) ?: return@evaluateJavascript fail("Part $index was not laid out: $result")
+                // The script has widened the page; scrolling is limited to the old width until it is drawn.
+                whenDrawn {
+                    pageWidth = numbers[0] * numbers[3]
+                    pages = numbers[1].toInt()
+                    page = when {
+                        index < this@BookPagerView.index -> pages - 1
+                        index > this@BookPagerView.index -> 0
+                        else -> numbers[2].toInt().coerceIn(0, pages - 1)
+                    }
+                    web.scrollTo(left(page), 0)
+                    onReady(this)
                 }
-                web.scrollTo(page * this@BookPagerView.width, 0)
-                onReady(this)
             }
+        }
+
+        private fun whenDrawn(action: () -> Unit) {
+            web.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
+                override fun onComplete(requestId: Long) {
+                    if (!destroyed) action()
+                }
+            })
         }
 
         private inner class Client : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String?) {
-                view.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
-                    override fun onComplete(requestId: Long) {
-                        if (destroyed || measuring) return
+                whenDrawn {
+                    if (!measuring) {
                         measuring = true
                         measure()
                     }
-                })
+                }
             }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
