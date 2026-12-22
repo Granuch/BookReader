@@ -29,4 +29,16 @@ class MigrationTest {
         assertEquals("Степь. История одной поездки", database.library().books().first().single().title)
         database.close()
     }
+
+    @Test fun theSecondVersionKeepsTheCorrectionsAndLearnsShelves() = runBlocking {
+        val file = File(directory, "library.db")
+        OldDatabase.create(file, version = 2)
+        val database = AppDatabase.open(context, file.path)
+        assertEquals(BookCorrectionEntity(7, title = "Исправлено"), database.library().correction(7))
+        val shelf = database.library().saveShelf(null, "Дача", listOf(7), setOf(7))
+        assertEquals(true, database.library().books().first().single().isOn(shelf))
+        database.library().removeCorrection(7)
+        OldDatabase.check(database, shelves = shelf.toString())
+        database.close()
+    }
 }

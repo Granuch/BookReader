@@ -48,6 +48,7 @@ import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.data.BookFileEntity
 import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.isOwn
+import io.github.granuch.tomesmith.ui.CheckRow
 import io.github.granuch.tomesmith.ui.MenuButton
 import io.github.granuch.tomesmith.ui.SectionTitle
 import io.github.granuch.tomesmith.ui.dateAndTime
@@ -62,6 +63,8 @@ fun BookScreen(
     scan: ScanState,
     onOpen: (Long) -> Unit,
     onStatus: (BookStatus) -> Unit,
+    onShelf: (Long, Boolean) -> Unit,
+    onNewShelf: () -> Unit,
     onCorrect: () -> Unit,
     onRemove: () -> Unit,
     onBack: () -> Unit,
@@ -83,6 +86,7 @@ fun BookScreen(
             }
             SectionTitle(stringResource(R.string.book_status))
             Statuses(book.status, onStatus)
+            Shelves(details, onShelf, onNewShelf)
             details.stored.annotation?.let { annotation ->
                 SectionTitle(stringResource(R.string.book_annotation))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -125,6 +129,16 @@ private fun Statuses(current: BookStatus, onChoose: (BookStatus) -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun Shelves(details: BookDetails, onShelf: (Long, Boolean) -> Unit, onNewShelf: () -> Unit) {
+    SectionTitle(stringResource(R.string.group_shelves))
+    for (shelf in details.shelves) {
+        val on = details.book.isOn(shelf.id)
+        CheckRow(on, { onShelf(shelf.id, it) }) { Text(shelf.name) }
+    }
+    TextButton(onNewShelf, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.shelf_new)) }
 }
 
 @Composable

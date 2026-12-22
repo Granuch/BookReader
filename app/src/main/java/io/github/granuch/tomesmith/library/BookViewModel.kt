@@ -2,6 +2,7 @@ package io.github.granuch.tomesmith.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.granuch.tomesmith.book.folded
 import io.github.granuch.tomesmith.book.sortNameOf
 import io.github.granuch.tomesmith.data.BookEntity
 import io.github.granuch.tomesmith.data.BookFileEntity
@@ -9,6 +10,8 @@ import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.LibraryBook
 import io.github.granuch.tomesmith.data.LibraryDao
 import io.github.granuch.tomesmith.data.OwnBooks
+import io.github.granuch.tomesmith.data.ShelfBookEntity
+import io.github.granuch.tomesmith.data.ShelfEntity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -18,16 +21,20 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** Everything the page of one book shows. [stored] is what the file says. */
-data class BookDetails(val book: LibraryBook, val stored: BookEntity, val files: List<BookFileEntity>)
+data class BookDetails(val book: LibraryBook, val stored: BookEntity, val files: List<BookFileEntity>, val shelves: List<ShelfEntity>)
 
 class BookViewModel(private val bookId: Long, private val library: LibraryDao, private val own: OwnBooks) : ViewModel() {
     /** Null until the data has arrived from the disk. */
-    val state: StateFlow<BookDetails?> = combine(library.shownBook(bookId), library.bookChanges(bookId), library.fileChanges(bookId)) { book, stored, files ->
-        if (book == null || stored == null) null else BookDetails(book, stored, files)
+    val state: StateFlow<BookDetails?> = combine(library.shownBook(bookId), library.bookChanges(bookId), library.fileChanges(bookId), library.shelves()) { book, stored, files, shelves ->
+        if (book == null || stored == null) null else BookDetails(book, stored, files, shelves.sortedBy { folded(it.name) })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun setStatus(status: BookStatus) {
         viewModelScope.launch { library.setStatus(bookId, status) }
+    }
+
+    fun setShelf(shelfId: Long, on: Boolean) {
+        viewModelScope.launch { if (on) library.putOnShelf(ShelfBookEntity(shelfId, bookId)) else library.takeFromShelf(shelfId, bookId) }
     }
 
     fun remove(onRemoved: () -> Unit) {

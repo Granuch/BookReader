@@ -210,6 +210,31 @@ class LibraryScannerTest {
         assertEquals(listOf(null, null, null, null), listOf(book.authors, book.authorSort, book.series, book.seriesNumber))
     }
 
+    @Test fun aShelfKeepsABookWhoseFileIsGone() = runBlocking {
+        val library = database.library()
+        folder.put("1", "a.fb2", fb2("А"))
+        folder.put("2", "b.fb2", fb2("Б"))
+        scan()
+        val (a, b) = books().sortedBy { it.title }.map { it.id }
+        val shelf = library.saveShelf(null, "Дача", listOf(a, b), setOf(a, b))
+        val second = library.saveShelf(null, "Второе", listOf(a, b), setOf(b))
+        fun onShelf(id: Long) = books().filter { it.isOn(id) }.map { it.title }.sorted()
+        assertEquals(listOf("А", "Б") to listOf("Б"), onShelf(shelf) to onShelf(second))
+
+        // The form shows only the other book, and the user takes it down.
+        val file = folder.files.remove("1")!!
+        scan()
+        assertEquals(shelf, library.saveShelf(shelf, "На даче", listOf(b), emptySet()))
+        folder.files["1"] = file
+        scan()
+        assertEquals(listOf("А") to listOf("Б"), onShelf(shelf) to onShelf(second))
+        assertEquals(setOf("На даче", "Второе"), library.shelves().first().map { it.name }.toSet())
+
+        library.removeShelf(second)
+        assertEquals(listOf("А", "Б"), books().map { it.title }.sorted())
+        assertEquals(listOf(listOf(shelf.toString()), null), books().sortedBy { it.title }.map { it.shelves?.lines() })
+    }
+
     @Test fun genresReachTheLibrary() {
         folder.put("1", "a.fb2", fb2("Степь").replace("<title-info>", "<title-info><genre>sf_history</genre><genre>prose_classic</genre>"))
         folder.put("2", "b.fb2", fb2("Дуэль"))

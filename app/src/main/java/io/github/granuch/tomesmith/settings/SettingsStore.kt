@@ -22,7 +22,7 @@ import org.json.JSONObject
 
 enum class AppTheme { SYSTEM, LIGHT, DARK }
 
-enum class LibraryGroup { ALL, AUTHORS, SERIES, GENRES, STATUS }
+enum class LibraryGroup { ALL, AUTHORS, SERIES, SHELVES, GENRES, STATUS }
 
 enum class BookOrder { RECENT, ADDED, TITLE, AUTHOR }
 

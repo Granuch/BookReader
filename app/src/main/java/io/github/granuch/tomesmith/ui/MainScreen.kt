@@ -65,6 +65,8 @@ import io.github.granuch.tomesmith.library.ImportState
 import io.github.granuch.tomesmith.library.ImportViewModel
 import io.github.granuch.tomesmith.library.LibraryScreen
 import io.github.granuch.tomesmith.library.LibraryViewModel
+import io.github.granuch.tomesmith.library.ShelfScreen
+import io.github.granuch.tomesmith.library.ShelfViewModel
 import io.github.granuch.tomesmith.reader.ReaderScreen
 import io.github.granuch.tomesmith.reader.ReaderViewModel
 import io.github.granuch.tomesmith.reader.TextViewModel
@@ -91,6 +93,10 @@ private data class BookRoute(val bookId: Long) : NavKey
 
 @Serializable
 private data class CorrectionRoute(val bookId: Long) : NavKey
+
+/** A new shelf when [shelfId] is null; it may begin with [bookId] on it. */
+@Serializable
+private data class ShelfRoute(val shelfId: Long?, val bookId: Long? = null) : NavKey
 
 private class Tab(val route: NavKey, @get:DrawableRes val icon: Int, @get:StringRes val label: Int)
 
@@ -156,6 +162,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             coverFile = container.covers::file,
                             onOpen = { id -> backStack.add(ReaderRoute(id)) },
                             onAbout = { id -> backStack.add(BookRoute(id)) },
+                            onShelf = { id -> backStack.add(ShelfRoute(id)) },
                             onView = model::setView,
                             onChooseFolder = chooseFolder,
                             onRefresh = model::refresh,
@@ -175,6 +182,8 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             scan = scan,
                             onOpen = { id -> backStack.add(ReaderRoute(id)) },
                             onStatus = model::setStatus,
+                            onShelf = model::setShelf,
+                            onNewShelf = { backStack.add(ShelfRoute(null, route.bookId)) },
                             onCorrect = { backStack.add(CorrectionRoute(route.bookId)) },
                             onRemove = { model.remove { backStack.remove(route) } },
                             onBack = { backStack.remove(route) },
@@ -187,6 +196,14 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     val form by model.form.collectAsStateWithLifecycle()
                     form?.let {
                         CorrectionScreen(it, onSave = { entered -> model.save(entered) { backStack.remove(route) } }, onBack = { backStack.remove(route) }, padding)
+                    }
+                }
+                entry<ShelfRoute> { route ->
+                    val model = viewModel { ShelfViewModel(route.shelfId, route.bookId, container.library) }
+                    val form by model.form.collectAsStateWithLifecycle()
+                    val close: () -> Unit = { backStack.remove(route) }
+                    form?.let {
+                        ShelfScreen(it, container.covers::file, onSave = { name, books -> model.save(name, books, close) }, onRemove = { model.remove(close) }, onBack = close, padding)
                     }
                 }
                 entry<ReaderRoute> { route ->

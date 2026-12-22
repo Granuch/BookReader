@@ -157,15 +157,19 @@ class BackupManagerTest {
         assertEquals(AppTheme.DARK, runBlocking { settings.theme.first() })
     }
 
-    @Test fun correctionsReturnToo() = runBlocking {
+    @Test fun correctionsAndShelvesReturnToo() = runBlocking {
         read("a", minutes = 30)
         val id = database.library().bookByHash("a")!!.id
         database.library().saveCorrection(BookCorrectionEntity(id, title = "Исправлено"))
+        val shelf = database.library().saveShelf(null, "Дача", listOf(id), setOf(id))
         work { chooseFolder("folder") }
         database.library().removeCorrection(id)
+        database.library().removeShelf(shelf)
         manager.restore(prepareNewest())
         val restored = AppDatabase.open(context, pending.path)
         assertEquals("Исправлено", restored.library().title(id))
+        assertEquals(true, restored.library().shownBook(id).first()?.isOn(shelf))
+        assertEquals("Дача", restored.library().shelves().first().single().name)
         restored.close()
     }
 

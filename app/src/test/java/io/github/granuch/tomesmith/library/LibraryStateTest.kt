@@ -3,10 +3,13 @@ package io.github.granuch.tomesmith.library
 import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.LibraryBook
+import io.github.granuch.tomesmith.data.ShelfEntity
 import io.github.granuch.tomesmith.settings.BookOrder
 import io.github.granuch.tomesmith.settings.LibraryGroup
 import io.github.granuch.tomesmith.settings.LibraryView
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -59,6 +62,23 @@ class LibraryStateTest {
         )
         // The list on the screen fails when two of its items have the same key.
         assertEquals(sections.size, sections.map(Section::key).toSet().size)
+    }
+
+    @Test fun shelvesWithTheEmptyOnesAndTheRestLast() {
+        val shelves = listOf(ShelfEntity(1, "Later"), ShelfEntity(11, "Cottage"), ShelfEntity(2, "Empty"))
+        val books = listOf(named(1, "B").copy(shelves = "11\n1"), named(2, "A").copy(shelves = "11"), named(3, "C"))
+        val state = libraryState("folder", books, emptyList(), ScanState.IDLE, LibraryView(LibraryGroup.SHELVES, BookOrder.TITLE), shelves)
+        fun shown(query: String) = state.sections(query).map { Triple(it.name, it.shelf, it.books.map(LibraryBook::id)) }
+        assertEquals(listOf(Triple("Cottage", 11L, listOf(2L, 1L)), Triple("Empty", 2L, emptyList()), Triple("Later", 1L, listOf(1L)), Triple(null, null, listOf(3L))), shown(""))
+        assertEquals(listOf(Triple("Cottage", 11L, listOf(1L)), Triple("Later", 1L, listOf(1L))), shown("b"))
+        // Nobody has made a shelf yet.
+        assertEquals(listOf(null), state.copy(shelves = emptyList(), books = listOf(named(3, "C"))).sections().map { it.name })
+    }
+
+    @Test fun aNameOfAShelfIsTakenInAnyCase() {
+        val form = ShelfForm(false, "Later", emptyList(), emptySet(), listOf("Ёлки"))
+        assertTrue(form.isTaken(" елки "))
+        assertFalse(form.isTaken("Later"))
     }
 
     @Test fun statusesAndOrders() {

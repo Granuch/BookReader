@@ -72,6 +72,8 @@ fun LibraryScreen(
     coverFile: (String) -> File,
     onOpen: (Long) -> Unit,
     onAbout: (Long) -> Unit,
+    /** Null makes a new shelf. */
+    onShelf: (Long?) -> Unit,
     onView: ((LibraryView) -> LibraryView) -> Unit,
     onChooseFolder: () -> Unit,
     onRefresh: () -> Unit,
@@ -104,7 +106,7 @@ fun LibraryScreen(
         } else {
             Row(Modifier.padding(start = start, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 ScreenHeader(stringResource(R.string.tab_library), Modifier.weight(1f), headerNote(state))
-                if (state.bookCount > 0) LibraryButtons(view, onSearch = { searching = true }, onView)
+                if (state.bookCount > 0) LibraryButtons(view, onSearch = { searching = true }, onNewShelf = { onShelf(null) }, onView)
             }
         }
         if (state.bookCount > 0) Groups(view.group) { group -> onView { it.copy(group = group) } }
@@ -130,8 +132,8 @@ fun LibraryScreen(
                         }
                     }
                     for (section in sections) {
-                        if (view.group != LibraryGroup.ALL) item(key = section.key, span = { GridItemSpan(maxLineSpan) }, contentType = "section") { SectionHeader(section, view.group) }
-                        // With several genres one book is on the screen several times.
+                        if (view.group != LibraryGroup.ALL) item(key = section.key, span = { GridItemSpan(maxLineSpan) }, contentType = "section") { SectionHeader(section, view.group, onShelf) }
+                        // With several genres or shelves one book is on the screen several times.
                         items(section.books, key = { "${it.id} ${section.key}" }, contentType = { "book" }) {
                             if (view.list) BookLine(it, view.group, coverFile, state.scan, onOpen, onAbout) else BookCell(it, coverFile, state.scan, onOpen, onAbout)
                         }
