@@ -1,7 +1,12 @@
+<!-- An open book on an anvil. Everything stays inside the circle that no launcher cuts off. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <group android:translateX="30" android:translateY="30" android:scaleX="2" android:scaleY="2">
-        <path android:pathData="M4,4H8V20H4ZM8,4H12V20H8ZM13.5,5L17.3,4L21,19L17.2,20Z"
-            android:strokeColor="#FFF" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" />
-    </group>
+    <path android:pathData="M23,60H80V67.5H67C62.5,68 61.5,72 64,75H69V81H39V75H44C46.5,72 45.5,68 40,67C32,66 26,64 23,60Z"
+        android:fillColor="#AEB9CF" />
+    <path android:pathData="M53.1,41.4C46.4,36.4 36.7,35 27,37V52.5C36.7,50.6 46.4,51.9 53.1,56.8Z"
+        android:fillColor="#FBF6E9" />
+    <path android:pathData="M54.9,41.4C61.6,36.4 71.3,35 81,37V52.5C71.3,50.6 61.6,51.9 54.9,56.8Z"
+        android:fillColor="#FBF6E9" />
+    <path android:pathData="M27,52.5C37,50.5 47,52 54,57.5C61,52 71,50.5 81,52.5V55.5C71,53.8 61,55 54,60.5C47,55 37,53.8 27,55.5Z"
+        android:fillColor="#E9B93A" />
 </vector>
