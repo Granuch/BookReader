@@ -212,3 +212,20 @@ data class QuoteEntity(
     val startLetter: Int? = null,
     val endLetter: Int? = null,
 )
+
+/** A book with a star. */
+@Entity(
+    tableName = "favorite",
+    foreignKeys = [ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["bookId"])],
+)
+data class FavoriteEntity(@PrimaryKey val bookId: Long)
+
+/**
+ * A cover that the user has chosen. The [picture] itself is stored, because it is in no book: without it a
+ * backup would lose it. [name] is the file from which the library shows it.
+ */
+@Entity(
+    tableName = "own_cover",
+    foreignKeys = [ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["bookId"])],
+)
+class OwnCoverEntity(@PrimaryKey val bookId: Long, val name: String, val picture: ByteArray)

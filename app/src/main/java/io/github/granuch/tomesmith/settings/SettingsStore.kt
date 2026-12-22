@@ -22,7 +22,7 @@ import org.json.JSONObject
 
 enum class AppTheme { SYSTEM, LIGHT, DARK }
 
-enum class LibraryGroup { ALL, AUTHORS, SERIES, SHELVES, GENRES, STATUS }
+enum class LibraryGroup { ALL, FAVORITES, AUTHORS, SERIES, SHELVES, GENRES, STATUS }
 
 enum class BookOrder { RECENT, ADDED, TITLE, AUTHOR }
 
@@ -39,6 +39,9 @@ class SettingsStore(private val store: DataStore<Preferences>) {
 
     /** From 0 to 1 while reading, or null for the brightness of the phone. It belongs to this screen, so it is not in a backup. */
     val brightness: Flow<Float?> = store.data.map { it[BRIGHTNESS] }.distinctUntilChanged()
+
+    /** The key of the user for Google Books. A secret: it is in no backup and in no log. */
+    val googleKey: Flow<String?> = store.data.map { it[GOOGLE_KEY] }.distinctUntilChanged()
 
     /** The app that was used last to look up a word. */
     val lookUpApp: Flow<String?> = store.data.map { it[LOOK_UP_APP] }.distinctUntilChanged()
@@ -59,6 +62,10 @@ class SettingsStore(private val store: DataStore<Preferences>) {
 
     suspend fun setBrightness(level: Float?) {
         store.edit { if (level == null) it.remove(BRIGHTNESS) else it[BRIGHTNESS] = level }
+    }
+
+    suspend fun setGoogleKey(key: String) {
+        store.edit { if (key.isBlank()) it.remove(GOOGLE_KEY) else it[GOOGLE_KEY] = key.trim() }
     }
 
     suspend fun setLookUpApp(app: String) {
@@ -193,6 +200,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         private val LIBRARY_ORDER = stringPreferencesKey("libraryOrder")
         private val LIBRARY_LIST = booleanPreferencesKey("libraryList")
         private val BRIGHTNESS = floatPreferencesKey("brightness")
+        private val GOOGLE_KEY = stringPreferencesKey("googleBooksKey")
         private val LOOK_UP_APP = stringPreferencesKey("lookUpApp")
         private val SCROLL = booleanPreferencesKey("scroll")
         private val ANIMATION = booleanPreferencesKey("animation")

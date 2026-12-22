@@ -49,6 +49,7 @@ fun SettingsScreen(
     onCheckVersion: () -> Unit,
     contentPadding: PaddingValues,
     backup: @Composable () -> Unit,
+    catalog: @Composable () -> Unit,
     /** Null when there is no other reader to take the progress from. */
     transfer: (@Composable () -> Unit)?,
 ) {
@@ -94,6 +95,10 @@ fun SettingsScreen(
             Spacer(Modifier.height(24.dp))
             HorizontalDivider()
         }
+        SectionTitle(stringResource(R.string.settings_catalog))
+        catalog()
+        Spacer(Modifier.height(24.dp))
+        HorizontalDivider()
         SectionTitle(stringResource(R.string.settings_about))
         About(newest, onCheckVersion)
         Spacer(Modifier.height(20.dp))

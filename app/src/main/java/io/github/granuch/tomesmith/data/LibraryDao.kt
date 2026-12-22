@@ -38,6 +38,7 @@ data class LibraryBook(
     val shelves: String? = null,
     /** As it is in the file, for example "en" or "ru-RU". */
     val language: String? = null,
+    val favorite: Boolean = false,
 ) {
     fun isOn(shelfId: Long): Boolean = shelves != null && shelfId.toString() in shelves.lines()
 }
@@ -64,7 +65,8 @@ data class FileMetadata(val title: String, val authors: String?, val series: Str
 
 /** The corrections made by hand go before what the file says. */
 private const val BOOK_COLUMNS = """
-    SELECT b.id, COALESCE(c.title, b.title) AS title, b.coverFile, b.format, b.status, b.addedAt, b.language,
+    SELECT b.id, COALESCE(c.title, b.title) AS title, COALESCE((SELECT o.name FROM own_cover o WHERE o.bookId = b.id), b.coverFile) AS coverFile,
+        EXISTS (SELECT 1 FROM favorite f WHERE f.bookId = b.id) AS favorite, b.format, b.status, b.addedAt, b.language,
         CASE WHEN c.authors IS NOT NULL THEN NULLIF(replace(c.authors, char(10), ', '), '') ELSE (SELECT group_concat(name, ', ') FROM (
             SELECT a.name AS name FROM book_author ba JOIN author a ON a.id = ba.authorId
             WHERE ba.bookId = b.id ORDER BY ba.position)) END AS authors,
@@ -152,11 +154,40 @@ interface LibraryDao {
     suspend fun inherit(from: Long, to: Long) {
         inheritShelves(from, to)
         inheritDirection(from, to)
+        inheritFavorite(from, to)
+        inheritCover(from, to)
         if (correction(to) == null) correction(from)?.let { saveCorrection(it.copy(bookId = to)) }
     }
 
     @Query("INSERT OR IGNORE INTO shelf_book (shelfId, bookId) SELECT shelfId, :to FROM shelf_book WHERE bookId = :from")
     suspend fun inheritShelves(from: Long, to: Long)
+
+    @Query("INSERT OR IGNORE INTO favorite (bookId) SELECT :to FROM favorite WHERE bookId = :from")
+    suspend fun inheritFavorite(from: Long, to: Long)
+
+    @Query("INSERT OR IGNORE INTO own_cover (bookId, name, picture) SELECT :to, name, picture FROM own_cover WHERE bookId = :from")
+    suspend fun inheritCover(from: Long, to: Long)
+
+    @Query("INSERT OR IGNORE INTO favorite (bookId) VALUES (:bookId)")
+    suspend fun addFavorite(bookId: Long)
+
+    @Query("DELETE FROM favorite WHERE bookId = :bookId")
+    suspend fun removeFavorite(bookId: Long)
+
+    @Upsert
+    suspend fun saveOwnCover(cover: OwnCoverEntity)
+
+    @Query("DELETE FROM own_cover WHERE bookId = :bookId")
+    suspend fun removeOwnCover(bookId: Long)
+
+    @Query("SELECT EXISTS (SELECT 1 FROM own_cover WHERE bookId = :bookId)")
+    suspend fun hasOwnCover(bookId: Long): Boolean
+
+    @Query("SELECT bookId AS id, name AS coverFile FROM own_cover")
+    suspend fun ownCovers(): List<BookCoverFile>
+
+    @Query("SELECT picture FROM own_cover WHERE bookId = :bookId")
+    suspend fun ownPicture(bookId: Long): ByteArray?
 
     /** Null while the encoding is found out by the app. */
     @Query("SELECT encoding FROM book_encoding WHERE bookId = :bookId")

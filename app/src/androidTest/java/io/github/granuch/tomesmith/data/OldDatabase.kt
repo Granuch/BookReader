@@ -34,6 +34,7 @@ object OldDatabase {
             if (version >= 6) connection.execSQL("INSERT INTO bookmark (id, bookId, charOffset, excerpt, createdAt) VALUES (3, 7, 120, 'Бричка', 13)")
             if (version >= 7) connection.execSQL("INSERT INTO quote (id, bookId, startOffset, endOffset, text, note, createdAt) VALUES (4, 7, 120, 126, 'Бричка', 'Чья она?', 14)")
             if (version >= 8) connection.execSQL("INSERT INTO book_direction (bookId, direction) VALUES (7, 'RIGHT_TO_LEFT')")
+            if (version >= 9) connection.execSQL("INSERT INTO quote (id, bookId, startOffset, endOffset, text, note, createdAt, startLetter, endLetter) VALUES (6, 7, 130, 131, 'Степь', NULL, 16, 2, 7)")
             if (version >= 3) {
                 connection.execSQL("INSERT INTO shelf (id, name) VALUES (5, 'Дача')")
                 connection.execSQL("INSERT INTO shelf_book (shelfId, bookId) VALUES (5, 7)")

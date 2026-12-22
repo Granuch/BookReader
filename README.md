@@ -24,7 +24,7 @@ Android 13 or later
 
 <table>
 <tr><td><b>Reads</b></td><td>FB2, FB2.ZIP, EPUB, PDF, TXT, and comics in CBZ, a manga from right to left</td></tr>
-<tr><td><b>Keeps order</b></td><td>Authors, series, genres, status and shelves of your own. Wrong titles and authors can be corrected without changing the file</td></tr>
+<tr><td><b>Keeps order</b></td><td>Authors, series, genres, status and shelves of your own. Favorites with a star. Wrong titles, authors and covers can be corrected without changing the file, also with the help of an open catalogue</td></tr>
 <tr><td><b>Feels like a book</b></td><td>Fonts, spacing, margins and four page colors. Footnotes open over the page, and one tap leads back after a jump</td></tr>
 <tr><td><b>Remembers</b></td><td>Bookmarks, quotes and your own notes. Words can be looked up in the dictionary on your phone</td></tr>
 <tr><td><b>Counts honestly</b></td><td>Time by day, week, month and year, your speed, a calendar, and when you will probably finish. No goals and no streaks</td></tr>
@@ -34,7 +34,7 @@ Android 13 or later
 
 ## Your data stays yours
 
-Everything is stored on the phone. Tomesmith never goes online by itself: it listens in your Wi-Fi only while you receive books, and asks GitHub for a new version only when you tap the button. Books are never changed, and nothing is deleted unless you do it.
+Everything is stored on the phone. Tomesmith never goes online by itself: it listens in your Wi-Fi only while you receive books, asks GitHub for a new version only when you tap the button, and sends the title of a book to a catalogue only when you look it up. Books are never changed, and nothing is deleted unless you do it.
 
 ## Install
 

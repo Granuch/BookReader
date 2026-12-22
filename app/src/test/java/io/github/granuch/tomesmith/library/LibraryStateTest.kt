@@ -14,6 +14,14 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class LibraryStateTest {
+    @Test fun favoritesAreAGroupOfTheirOwn() {
+        fun book(id: Long, star: Boolean) = LibraryBook(id, "B$id", null, null, BookFormat.FB2, BookStatus.READING, 0, null, null, id, favorite = star)
+        fun ids(vararg books: LibraryBook, query: String = "") = libraryState("f", books.toList(), emptyList(), ScanState.IDLE, LibraryView(LibraryGroup.FAVORITES)).sections(query).flatMap { it.books }.map { it.id }
+        assertEquals("Also the book that is being read", listOf(3L, 1L), ids(book(3, true), book(2, false), book(1, true)))
+        assertEquals(emptyList<Long>(), ids(book(2, false)))
+        assertEquals(listOf(1L), ids(book(3, true), book(1, true), book(2, false), query = "b1"))
+    }
+
     private fun book(id: Long, status: BookStatus = BookStatus.PLANNED, offset: Int? = null, length: Int? = null, lastReadAt: Long? = null) =
         LibraryBook(id, "Book $id", null, null, BookFormat.FB2, status, 0, offset, length, lastReadAt)
 
