@@ -17,6 +17,7 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 - Look at a day, a week, a month or a year, also earlier ones: the time, when during the day you read, the longest sessions and the books. A tap on a day or a month leads into it.
 - A calendar with the minutes of every day in the colors of the books.
 - See how long the rest of the chapter and of the book takes at your own speed, below the page and in the statistics, and on which day you will probably finish.
+- Your reading speed in words per minute for every day, week, month and year. It is an estimate from the length of the text, and PDF books are left out.
 - Delete a session that was recorded by mistake.
 - The time after which a page counts as forgotten follows your own speed: three times as long as you usually need, between half a minute and five minutes.
 

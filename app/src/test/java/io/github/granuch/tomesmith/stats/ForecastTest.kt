@@ -53,6 +53,18 @@ class ForecastTest {
         assertEquals(listOf(null, null), current.map { it.finish })
     }
 
+    @Test fun wordsPerMinuteDependOnTheLanguageAndNotOnPdfPages() {
+        fun book(id: Long, language: String?, format: BookFormat = BookFormat.EPUB) = LibraryBook(id, "B", null, null, format, BookStatus.READING, 0, null, null, null, language = language)
+        val books = listOf(book(1, "en-GB"), book(2, "ru"), book(3, null), book(4, "en", BookFormat.PDF)).associateBy { it.id }
+        fun read(book: Long, minutes: Int, length: Long) = Moment(book, today, 0, 0, length, minutes * 60_000L)
+        assertEquals(200, wordsPerMinute(listOf(read(1, 20, 23_000)), books))
+        assertEquals(200, wordsPerMinute(listOf(read(2, 20, 26_400)), books))
+        assertEquals("Both languages together", 200, wordsPerMinute(listOf(read(1, 10, 11_400), read(2, 10, 13_200)), books))
+        assertEquals("Pages of a PDF are not words", 200, wordsPerMinute(listOf(read(3, 20, 24_000), read(4, 60, 30)), books))
+        assertNull("Too little", wordsPerMinute(listOf(read(1, 9, 9_000), read(4, 60, 30)), books))
+        assertNull("A book that nobody knows", wordsPerMinute(listOf(read(9, 60, 90_000)), books))
+    }
+
     @Test fun theEndOfTheChapter() {
         val segments = listOf(0, 100, 250)
         assertEquals(listOf(100, 250, 400), listOf(0, 100, 399).map { segmentEnd(segments, it, 400) })

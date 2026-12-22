@@ -2,8 +2,10 @@ package io.github.granuch.tomesmith.stats
 
 import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.data.BookPace
+import io.github.granuch.tomesmith.data.LibraryBook
 import java.time.LocalDate
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 /** With less reading than this a speed is an accident. */
 private const val ENOUGH_MS = 10 * 60_000L
@@ -30,6 +32,26 @@ fun speedOf(bookId: Long, isPdf: Boolean, paces: List<BookPace>): Speed? {
         return if (ms < ENOUGH_MS || length <= 0) null else Speed(length / (ms / 60_000.0))
     }
     return speed(same.filter { it.bookId == bookId }) ?: speed(same)
+}
+
+/**
+ * How many characters a word takes together with the space and the signs after it, on average. Only characters
+ * are recorded, so a number of words is always an estimate.
+ */
+private fun charactersPerWord(language: String?): Double = when (language?.lowercase()?.take(2)) {
+    "en" -> 5.7
+    "ru", "uk", "be", "pl", "de" -> 6.6
+    else -> 6.0
+}
+
+/** Words per minute, or null while there is little to say. A PDF does not tell how many words it has. */
+fun wordsPerMinute(moments: List<Moment>, books: Map<Long, LibraryBook>): Int? {
+    val known = moments.filter { moment -> books[moment.bookId]?.let { it.format != BookFormat.PDF } == true }
+    val ms = known.sumOf { it.paceMs }
+    if (ms < ENOUGH_MS) return null
+    val words = known.sumOf { it.length / charactersPerWord(books.getValue(it.bookId).language) } / (ms / 60_000.0)
+    // An estimate should not look exact.
+    return ((words / 5).roundToInt() * 5).takeIf { it > 0 }
 }
 
 /**

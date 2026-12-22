@@ -147,6 +147,12 @@ private fun Totals(shown: PeriodStatistics) {
             Total(stringResource(R.string.days_of, shown.readingDays, shown.pastDays), pluralStringResource(R.plurals.days_with_book, shown.pastDays), Modifier.weight(1f))
         }
     }
+    shown.wordsPerMinute?.let { words ->
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp), Arrangement.SpaceBetween) {
+            Text(stringResource(R.string.reading_speed), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.words_per_minute, words), fontWeight = FontWeight.SemiBold)
+        }
+    }
 }
 
 @Composable

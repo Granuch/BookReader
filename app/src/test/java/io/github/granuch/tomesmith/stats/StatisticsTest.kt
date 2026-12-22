@@ -40,6 +40,13 @@ class StatisticsTest {
         assertEquals("21:00 is the 84th quarter", listOf(84, 95), result.days[1].quarters.indices.filter { result.days[1].quarters[it] > 0 })
     }
 
+    @Test fun everyPeriodHasItsOwnSpeed() {
+        fun read(day: Int, length: Long) = time(day, 12, 10).copy(length = length, paceMs = 20 * 60_000L)
+        val times = arrayOf(read(22, 24_000), read(21, 36_000), time(14, 12, 60))
+        assertEquals(listOf(200, 250), listOf(Span.DAY, Span.WEEK).map { of(it, *times).wordsPerMinute })
+        assertNull(of(Span.DAY, *times, date = LocalDate.of(2026, 12, 14)).wordsPerMinute)
+    }
+
     @Test fun theWeekCanBeginOnSunday() {
         val result = of(Span.WEEK, time(20, 12, 40), time(19, 12, 40), firstDay = DayOfWeek.SUNDAY)
         assertEquals(40, minutes(result.readMs))

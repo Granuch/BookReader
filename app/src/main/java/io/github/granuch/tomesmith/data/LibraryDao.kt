@@ -35,6 +35,8 @@ data class LibraryBook(
     val genres: String? = null,
     /** Ids of the shelves, one in every line. */
     val shelves: String? = null,
+    /** As it is in the file, for example "en" or "ru-RU". */
+    val language: String? = null,
 ) {
     fun isOn(shelfId: Long): Boolean = shelves != null && shelfId.toString() in shelves.lines()
 }
@@ -61,7 +63,7 @@ data class FileMetadata(val title: String, val authors: String?, val series: Str
 
 /** The corrections made by hand go before what the file says. */
 private const val BOOK_COLUMNS = """
-    SELECT b.id, COALESCE(c.title, b.title) AS title, b.coverFile, b.format, b.status, b.addedAt,
+    SELECT b.id, COALESCE(c.title, b.title) AS title, b.coverFile, b.format, b.status, b.addedAt, b.language,
         CASE WHEN c.authors IS NOT NULL THEN NULLIF(replace(c.authors, char(10), ', '), '') ELSE (SELECT group_concat(name, ', ') FROM (
             SELECT a.name AS name FROM book_author ba JOIN author a ON a.id = ba.authorId
             WHERE ba.bookId = b.id ORDER BY ba.position)) END AS authors,
