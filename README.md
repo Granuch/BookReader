@@ -1,84 +1,55 @@
+<div align="center">
+
+<img src="docs/images/icon.svg" width="112" alt="">
+
 # Tomesmith
 
-A free e-book reader for Android: a library that keeps itself in order, comfortable reading, and honest statistics about it. Without ads and accounts, and it never goes online by itself.
+**A quiet e-book reader for Android.**<br>
+Your books in order, comfortable pages, and honest reading statistics.<br>
+No ads, no account, nothing to pay for.
 
-| Library | Reading | Quotes | Statistics |
-|---|---|---|---|
-| ![The library as a grid of covers](docs/images/library.png) | ![A page in the dark theme with a marked quote](docs/images/reading.png) | ![Quotes and a note under the names of their books](docs/images/quotes.png) | ![A month of reading day by day](docs/images/statistics.png) |
+[![Release](https://img.shields.io/github/v/release/Granuch/Tomesmith?label=release&color=1e48b4)](https://github.com/Granuch/Tomesmith/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/Granuch/Tomesmith/ci.yml?branch=master&label=checks)](https://github.com/Granuch/Tomesmith/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/Granuch/Tomesmith?color=5a6373)](LICENSE)
 
-| Contents | Footnotes | Search |
-|---|---|---|
-| ![The table of contents in the black theme](docs/images/contents.png) | ![A footnote over the page](docs/images/footnote.png) | ![Every found place with the words around it](docs/images/search.png) |
+### [Download the APK](https://github.com/Granuch/Tomesmith/releases/latest)
+
+Android 13 or later
+
+<img src="docs/images/screens.png" width="100%" alt="The library, a page in the dark theme with a marked quote, the list of quotes, and a month of reading">
+
+</div>
 
 ## What it does
 
-- **Library.** Choose the folder with your FB2, EPUB, PDF and TXT books once. New, changed and deleted files are noticed by themselves, and nothing in the folder is changed unless you delete a book yourself. A book can also be opened from a file manager or shared from another app; Tomesmith then keeps its own copy, which can be deleted on the page of the book.
-- **Order.** Group the books by author, series, genre, status or shelves of your own, as covers or as a list, and search in them. A long press opens the page of a book with its annotation and details, where a wrong title, author or series can be corrected without changing the file. When you copy a new version of a book to the phone, Tomesmith offers to delete the old ones.
-- **Books over Wi-Fi.** Open the address on the screen of the phone in any browser in the same Wi-Fi, enter the code and drop your books there. Tomesmith receives only while that screen is open, takes nothing but books and gives nothing away. The connection is encrypted; the browser warns the first time, because the phone makes its certificate itself, and the phone shows how to check it.
-- **Moving from FBReader.** The settings can take over how far you are in your books.
-- **Reading.** Pages turn with a tap or a swipe, or the book scrolls as one long text (an experiment). A page of a PDF can be enlarged with two fingers or a double tap. The font, its size, spacing, margins and colors can be changed, and sliding a finger along the left edge sets the brightness. A table of contents, bookmarks and a slider lead to any place in the book, and one tap leads back.
-- **Quotes and notes.** Hold a finger on a word to select text: keep it as a quote, write a note about it, copy or share it, or look it up in a dictionary or translator that is installed on the phone.
-- **Footnotes, links and search.** Footnotes open over the page. The search lists every place with the words around it and marks them on the page.
-- **Statistics.** Days, weeks, months and years with their books, the hours when you read, your speed, and a calendar, measured by the pages that were really read.
-- **Backup.** Once a day the progress, quotes, statistics and settings are saved to a folder of your choice; the last ten copies are kept and can be restored.
+<table>
+<tr><td><b>Reads</b></td><td>FB2, FB2.ZIP, EPUB, PDF and TXT</td></tr>
+<tr><td><b>Keeps order</b></td><td>Authors, series, genres, status and shelves of your own. Wrong titles and authors can be corrected without changing the file</td></tr>
+<tr><td><b>Feels like a book</b></td><td>Fonts, spacing, margins and four page colors. Footnotes open over the page, and one tap leads back after a jump</td></tr>
+<tr><td><b>Remembers</b></td><td>Bookmarks, quotes and your own notes. Words can be looked up in the dictionary on your phone</td></tr>
+<tr><td><b>Counts honestly</b></td><td>Time by day, week, month and year, your speed, a calendar, and when you will probably finish. No goals and no streaks</td></tr>
+<tr><td><b>Gets books easily</b></td><td>From a folder, from other apps, or from any browser in the same Wi-Fi</td></tr>
+<tr><td><b>Loses nothing</b></td><td>A backup every day into a folder of your choice. Progress can be taken over from FBReader</td></tr>
+</table>
 
-The project is young. What has changed in every version is in the [changelog](CHANGELOG.md).
+## Your data stays yours
+
+Everything is stored on the phone. Tomesmith never goes online by itself: it listens in your Wi-Fi only while you receive books, and asks GitHub for a new version only when you tap the button. Books are never changed, and nothing is deleted unless you do it.
 
 ## Install
 
-Download the APK from the [latest release](https://github.com/Granuch/Tomesmith/releases) and open it on the phone. Android asks once whether the browser or the file manager may install apps. Android 13 or later is needed.
+1. Open the [latest release](https://github.com/Granuch/Tomesmith/releases/latest) on the phone and download the `.apk` file.
+2. Open it. Android asks once whether the browser may install apps.
+3. Choose the folder with your books.
 
-Updates install over the old version and keep everything. “Check for a new version” in the settings asks GitHub, and only when you tap it; [Obtainium](https://github.com/ImranR98/Obtainium) can watch this page for you.
+Updates install over the old version and keep everything. [Obtainium](https://github.com/ImranR98/Obtainium) can install them for you.
 
-To make sure that an APK was built from this code on GitHub:
+## More
 
-```sh
-gh attestation verify tomesmith-<version>.apk --repo Granuch/Tomesmith
-```
-
-## Build it yourself
-
-JDK 17 and the Android SDK (platform 37.1, build-tools 36.0.0)
-
-```sh
-./gradlew assembleDebug
-```
-
-The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Install it on a connected phone with:
-
-```sh
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
-
-### Signed release
-
-`./gradlew assembleRelease` signs the APK when the project root has a `keystore.properties` file with one line, `signing=<path>`. The path leads to a properties file outside the project with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`. Without it the release APK is left unsigned. Neither file belongs in Git.
-
-## Checks
-
-CI runs the same command on every push and pull request:
-
-```sh
-./gradlew assembleDebug lintDebug testDebugUnitTest
-```
-
-The tests in `app/src/androidTest` need a device or an emulator and do not run in CI:
-
-```sh
-./gradlew connectedDebugAndroidTest
-```
-
-## Making a release
-
-1. In a pull request, set the version in `version.properties` and turn "Unreleased" in `CHANGELOG.md` into that version with the date.
-2. After the merge, put a tag with the same version on `master`, for example `v0.1.0`. A version like `0.2.0-beta.1` becomes a pre-release and takes its text from "Unreleased".
-3. The workflow `release.yml` builds the APK, waits for an approval before it signs, and leaves a draft release.
-4. Install the APK from the draft. If it is good, publish the draft. A bad release is never replaced: fix it and release the next version.
-
-## Third-party assets
-
-The interface font is Fira Sans Condensed; Literata, PT Serif and PT Sans are included for the text of books. All of them are under the SIL Open Font License. The license texts are in `app/src/main/assets/licenses/`.
+- [What is new](CHANGELOG.md) in every version
+- [Building, tests and releases](docs/DEVELOPMENT.md), and how to check that an APK is genuine
+- Found a mistake or miss something? [Open an issue](https://github.com/Granuch/Tomesmith/issues)
 
 ## License
 
-Tomesmith is free software under the [GNU General Public License, version 3](LICENSE): you may use, study, share and change it, and changed versions that you pass on have to stay under the same license, with their source code.
+Tomesmith is free software under the [GNU General Public License, version 3](LICENSE). The fonts Fira Sans Condensed, Literata, PT Serif and PT Sans are under the [SIL Open Font License](app/src/main/assets/licenses).
