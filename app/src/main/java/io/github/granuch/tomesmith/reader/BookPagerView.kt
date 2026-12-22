@@ -335,7 +335,11 @@ class BookPagerView(context: Context) : FrameLayout(context) {
 
     override fun onInterceptTouchEvent(event: MotionEvent) = true
 
+    /** How far the page is moved. */
     private var currentDrag = 0f
+
+    /** How far the finger went. The page follows it only a little when there is nothing to turn to yet. */
+    private var fingerDrag = 0f
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
@@ -363,6 +367,7 @@ class BookPagerView(context: Context) : FrameLayout(context) {
                 if (dragging) {
                     val drag = (event.x - dragFrom).coerceIn(-width.toFloat(), width.toFloat())
                     // The first and the last page only give way a little.
+                    fingerDrag = drag
                     currentDrag = if (if (drag < 0) canGoOn else canGoBack) drag else drag / 6
                     show(currentDrag)
                 }
@@ -379,7 +384,7 @@ class BookPagerView(context: Context) : FrameLayout(context) {
                 touching = false
                 tracker?.addMovement(event)
                 if (dragging) {
-                    release(currentDrag, tracker?.run { computeCurrentVelocity(1000); xVelocity } ?: 0f)
+                    release(fingerDrag, tracker?.run { computeCurrentVelocity(1000); xVelocity } ?: 0f)
                 } else if (!moved && event.eventTime - event.downTime < ViewConfiguration.getLongPressTimeout()) {
                     downX = event.x
                     downY = event.y
@@ -416,6 +421,7 @@ class BookPagerView(context: Context) : FrameLayout(context) {
         animate(if (turns) -step * width.toFloat() else 0f, if (turns) step else 0)
         dragging = false
         currentDrag = 0f
+        fingerDrag = 0f
     }
 
     override fun performClick(): Boolean {

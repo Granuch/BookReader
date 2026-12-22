@@ -140,8 +140,8 @@ class BookPagerViewTest {
         while (last != pages[4]) last = next().first
     }
 
-    /** A quick swipe with a finger, 60 ms long. */
-    private fun swipe(step: Int) {
+    /** A quick swipe with a finger, 60 ms long. With [hold] the finger rests a moment before it is lifted. */
+    private fun swipe(step: Int, hold: Long = 0) {
         val start = SystemClock.uptimeMillis()
         fun send(action: Int, moved: Float) = main {
             val x = pager.width * (0.5f - step * (moved - 0.5f) * 0.6f)
@@ -154,7 +154,19 @@ class BookPagerViewTest {
             Thread.sleep(10)
             send(MotionEvent.ACTION_MOVE, i / 6f)
         }
+        Thread.sleep(hold)
         send(MotionEvent.ACTION_UP, 1f)
+    }
+
+    /** Without speed only the distance counts, also when the page itself could hardly move. */
+    @Test fun aSwipeThatStopsBeforeTheFingerIsLiftedIsNotLost() {
+        val content = text(parts = 9, paragraphs = 1)
+        open(content, 0)
+        next()
+        repeat(4) { swipe(1, hold = 60) }
+        var last = next().first
+        while (last.start != content.parts[4].start) last = next().first
+        assertEquals("Turned too far", null, shown.poll(700, TimeUnit.MILLISECONDS))
     }
 
     /** A cover, a title page and a list of contents are parts of a single page each. */
