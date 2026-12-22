@@ -4,14 +4,12 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -19,14 +17,11 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,7 +58,7 @@ internal fun LibraryButtons(view: LibraryView, onSearch: () -> Unit, onView: ((L
     var choosing by remember { mutableStateOf(false) }
     Row {
         MenuButton(R.drawable.ic_search, R.string.library_search, onSearch)
-        // Authors and series have an order of their own.
+        // Authors, series and genres have an order of their own.
         if (view.group == LibraryGroup.ALL || view.group == LibraryGroup.STATUS) {
             Box {
                 MenuButton(R.drawable.ic_sort, R.string.library_order, { choosing = true })
@@ -142,6 +137,7 @@ internal fun SectionHeader(section: Section, group: LibraryGroup) {
         when {
             section.status != null -> section.status.label
             group == LibraryGroup.SERIES -> R.string.series_none
+            group == LibraryGroup.GENRES -> R.string.genre_none
             else -> R.string.author_unknown
         },
     )
@@ -155,8 +151,8 @@ internal fun SectionHeader(section: Section, group: LibraryGroup) {
 
 /** One book as a line. What the heading above already says is left out. */
 @Composable
-internal fun BookLine(book: LibraryBook, group: LibraryGroup, coverFile: (String) -> File, scan: ScanState, onOpen: (Long) -> Unit, onHold: (LibraryBook) -> Unit) {
-    Column(Modifier.combinedClickable(onLongClick = { onHold(book) }, onClick = { onOpen(book.id) })) {
+internal fun BookLine(book: LibraryBook, group: LibraryGroup, coverFile: (String) -> File, scan: ScanState, onOpen: (Long) -> Unit, onHold: (Long) -> Unit) {
+    Column(Modifier.bookClicks(book.id, onOpen, onHold)) {
         Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Cover(book, coverFile, scan, Modifier.width(54.dp))
             Spacer(Modifier.width(8.dp))
@@ -165,7 +161,7 @@ internal fun BookLine(book: LibraryBook, group: LibraryGroup, coverFile: (String
                 if (group != LibraryGroup.AUTHORS) Authors(book)
                 if (group != LibraryGroup.SERIES && book.series != null) {
                     Text(
-                        text = book.seriesNumber?.let { stringResource(R.string.series_number, book.series, seriesNumber(it)) } ?: book.series,
+                        text = seriesLine(book.series, book.seriesNumber),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -183,6 +179,14 @@ internal fun BookLine(book: LibraryBook, group: LibraryGroup, coverFile: (String
         HorizontalDivider()
     }
 }
+
+/** A tap opens the book, and a long press the page about it. */
+@Composable
+internal fun Modifier.bookClicks(id: Long, onOpen: (Long) -> Unit, onHold: (Long) -> Unit): Modifier =
+    combinedClickable(onLongClickLabel = stringResource(R.string.book_about), onLongClick = { onHold(id) }, onClick = { onOpen(id) })
+
+@Composable
+internal fun seriesLine(name: String, number: Double?): String = number?.let { stringResource(R.string.series_number, name, seriesNumber(it)) } ?: name
 
 internal fun seriesNumber(number: Double): String = if (number % 1.0 == 0.0) number.toLong().toString() else number.toString()
 
@@ -218,48 +222,12 @@ internal fun LetterIndex(letters: List<String>, modifier: Modifier, onChoose: (I
     }
 }
 
-/** What can be done with a book after a long press. */
-@Composable
-internal fun BookActions(book: LibraryBook, onStatus: (BookStatus) -> Unit, onRemove: () -> Unit, onClose: () -> Unit) {
-    var removing by remember { mutableStateOf(false) }
-    if (removing) {
-        AlertDialog(
-            onDismissRequest = onClose,
-            confirmButton = { TextButton({ onRemove(); onClose() }) { Text(stringResource(R.string.remove)) } },
-            dismissButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } },
-            title = { Text(book.title, style = MaterialTheme.typography.titleLarge) },
-            text = { Text(stringResource(R.string.remove_text)) },
-        )
-        return
-    }
-    AlertDialog(
-        onDismissRequest = onClose,
-        confirmButton = { TextButton(onClose) { Text(stringResource(R.string.close)) } },
-        // Only a copy of our own can be removed: files in the folder belong to the user.
-        dismissButton = if (book.own) ({ TextButton({ removing = true }) { Text(stringResource(R.string.remove)) } }) else null,
-        title = { Text(book.title, style = MaterialTheme.typography.titleLarge) },
-        text = {
-            Column(Modifier.selectableGroup()) {
-                for (status in listOf(BookStatus.PLANNED, BookStatus.READING, BookStatus.FINISHED, BookStatus.DROPPED)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(status == book.status, role = Role.RadioButton, onClick = { onStatus(status); onClose() }),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(status == book.status, onClick = null)
-                        Text(stringResource(status.label), color = MaterialTheme.colorScheme.onSurface)
-                    }
-                }
-            }
-        },
-    )
-}
-
 private val LibraryGroup.label: Int
     get() = when (this) {
         LibraryGroup.ALL -> R.string.group_all
         LibraryGroup.AUTHORS -> R.string.group_authors
         LibraryGroup.SERIES -> R.string.group_series
+        LibraryGroup.GENRES -> R.string.group_genres
         LibraryGroup.STATUS -> R.string.group_status
     }
 
@@ -271,7 +239,7 @@ private val BookOrder.label: Int
         BookOrder.AUTHOR -> R.string.order_author
     }
 
-private val BookStatus.label: Int
+internal val BookStatus.label: Int
     get() = when (this) {
         BookStatus.PLANNED -> R.string.status_planned
         BookStatus.READING -> R.string.status_reading

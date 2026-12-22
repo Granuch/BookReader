@@ -7,6 +7,7 @@ import io.github.granuch.tomesmith.book.BookException
 import io.github.granuch.tomesmith.book.EpubParser
 import io.github.granuch.tomesmith.book.Fb2Parser
 import io.github.granuch.tomesmith.data.AppDatabase
+import io.github.granuch.tomesmith.data.BookCorrectionEntity
 import io.github.granuch.tomesmith.data.BookFolder
 import io.github.granuch.tomesmith.data.BookIndexer
 import io.github.granuch.tomesmith.data.BookStatus
@@ -80,6 +81,12 @@ class BookOpenerTest {
         assertNull(book.image("other"))
         book.close()
         assertNull(book.image("p"))
+    }
+
+    @Test fun theCorrectedTitleIsShown() = runBlocking {
+        val id = addBook()
+        database.library().saveCorrection(BookCorrectionEntity(id, title = "Better"))
+        opener.open(id).use { assertEquals("Better", it.title) }
     }
 
     @Test fun anOpenedBookOpensAgainWithoutTheFolder() = runBlocking {

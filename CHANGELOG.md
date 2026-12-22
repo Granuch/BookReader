@@ -5,9 +5,10 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 ## [Unreleased]
 
 ### Library
-- Group the books by author, series or status, as covers or as a list. A long list of authors has an alphabet at the side.
+- Group the books by author, series, genre or status, as covers or as a list. A long list of authors has an alphabet at the side.
 - Search by title, author and series, and choose the order of the books.
-- Hold a finger on a book to mark it as planned, reading, finished or dropped.
+- Hold a finger on a book to open the page about it: the annotation, the genres, the file, and its status: planned, reading, finished or dropped.
+- Correct a wrong title, author or series by hand. The file is not changed, and the corrections are a part of the backup.
 
 ## [0.1.0] - 2026-12-22
 

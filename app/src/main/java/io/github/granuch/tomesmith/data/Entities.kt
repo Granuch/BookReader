@@ -66,6 +66,26 @@ data class SeriesEntity(@PrimaryKey(autoGenerate = true) val id: Long = 0, val n
 @Entity(tableName = "book_genre", primaryKeys = ["bookId", "genre"])
 data class BookGenreEntity(val bookId: Long, val genre: String)
 
+/**
+ * What the user has corrected by hand. It is kept apart from what the file says, so a new scan cannot
+ * erase it and every field can go back. Null means "as in the file", and an empty text "none".
+ */
+@Entity(
+    tableName = "book_correction",
+    foreignKeys = [ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["bookId"])],
+)
+data class BookCorrectionEntity(
+    @PrimaryKey val bookId: Long,
+    val title: String? = null,
+    /** One name in every line. */
+    val authors: String? = null,
+    /** The first of [authors] in the form for alphabetical lists. */
+    val authorSort: String? = null,
+    val series: String? = null,
+    /** Belongs to [series]: without a corrected series it means nothing. */
+    val seriesNumber: Double? = null,
+)
+
 /** [charOffset] is counted in characters of the text. */
 @Entity(
     tableName = "reading_position",

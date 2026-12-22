@@ -3,8 +3,8 @@ package io.github.granuch.tomesmith.settings
 import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -22,7 +22,7 @@ import org.json.JSONObject
 
 enum class AppTheme { SYSTEM, LIGHT, DARK }
 
-enum class LibraryGroup { ALL, AUTHORS, SERIES, STATUS }
+enum class LibraryGroup { ALL, AUTHORS, SERIES, GENRES, STATUS }
 
 enum class BookOrder { RECENT, ADDED, TITLE, AUTHOR }
 

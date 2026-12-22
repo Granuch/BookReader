@@ -1,6 +1,7 @@
 package io.github.granuch.tomesmith.data
 
 import android.content.Context
+import androidx.room3.AutoMigration
 import androidx.room3.Database
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
@@ -10,10 +11,15 @@ import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 
 @Database(
-    version = 1,
+    version = 2,
     entities = [
         BookEntity::class, BookFileEntity::class, AuthorEntity::class, BookAuthorEntity::class, SeriesEntity::class,
         BookGenreEntity::class, ReadingPositionEntity::class, ReadingSessionEntity::class, PageVisitEntity::class,
+        BookCorrectionEntity::class,
+    ],
+    // Room writes these from the schemas in Git. A schema that was released must never change.
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
     ],
 )
 abstract class AppDatabase : RoomDatabase() {

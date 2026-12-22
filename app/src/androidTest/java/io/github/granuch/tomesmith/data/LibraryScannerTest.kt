@@ -171,6 +171,52 @@ class LibraryScannerTest {
         assertEquals(setOf("Чехов, Антон"), shown.map { it.authorSort }.toSet())
     }
 
+    @Test fun correctionsGoBeforeTheFileAndSurviveANewScan() = runBlocking {
+        val library = database.library()
+        folder.put("1", "a.fb2", fb2("Стeпь", series = "<sequence name=\"Повести\" number=\"1\"/>"))
+        scan()
+        val id = books().single().id
+        library.saveCorrection(BookCorrectionEntity(id, title = "Степь", authors = "Антон Павлович Чехов\nКто-то Ещё", authorSort = "Чехов, Антон Павлович"))
+        fun check(book: LibraryBook) {
+            assertEquals("Степь", book.title)
+            assertEquals("Антон Павлович Чехов, Кто-то Ещё", book.authors)
+            assertEquals("Чехов, Антон Павлович", book.authorSort)
+            assertEquals("Not corrected, so it follows the file", "Повести" to 1.0, book.series to book.seriesNumber)
+        }
+        check(books().single())
+        // The file is read again, and then it is moved.
+        folder.put("1", "a.fb2", fb2("Стeпь", series = "<sequence name=\"Повести\" number=\"1\"/>"), modifiedAt = 2)
+        scan()
+        folder.files.clear()
+        folder.put("2", "b.fb2", fb2("Стeпь", series = "<sequence name=\"Повести\" number=\"1\"/>"))
+        scan()
+        assertEquals(3, folder.opened)
+        check(books().single())
+        check(library.shownBook(id).first()!!)
+        assertEquals("Степь", library.title(id))
+        // What the file says is still known, so everything can go back.
+        assertEquals(FileMetadata("Стeпь", "Антон Чехов\nВторой", "Повести", 1.0), library.fileMetadata(id))
+        library.removeCorrection(id)
+        assertEquals("Стeпь", books().single().title)
+        assertEquals("Стeпь", library.title(id))
+    }
+
+    @Test fun aCorrectionCanSayThatThereIsNoAuthorAndNoSeries() = runBlocking {
+        folder.put("1", "a.fb2", fb2("Степь", series = "<sequence name=\"Повести\" number=\"1\"/>"))
+        scan()
+        database.library().saveCorrection(BookCorrectionEntity(books().single().id, authors = "", series = ""))
+        val book = books().single()
+        assertEquals("Степь", book.title)
+        assertEquals(listOf(null, null, null, null), listOf(book.authors, book.authorSort, book.series, book.seriesNumber))
+    }
+
+    @Test fun genresReachTheLibrary() {
+        folder.put("1", "a.fb2", fb2("Степь").replace("<title-info>", "<title-info><genre>sf_history</genre><genre>prose_classic</genre>"))
+        folder.put("2", "b.fb2", fb2("Дуэль"))
+        scan()
+        assertEquals(setOf(setOf("sf_history", "prose_classic"), null), books().map { it.genres?.lines()?.toSet() }.toSet())
+    }
+
     private companion object {
         const val NAME = "scanner-test.db"
     }

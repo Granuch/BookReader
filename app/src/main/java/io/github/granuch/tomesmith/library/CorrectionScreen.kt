@@ -1,0 +1,125 @@
+package io.github.granuch.tomesmith.library
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import io.github.granuch.tomesmith.R
+import io.github.granuch.tomesmith.ui.MenuButton
+
+/** A form for what the file says wrong about the book. */
+@Composable
+fun CorrectionScreen(form: BookForm, onSave: (BookFields) -> Unit, onBack: () -> Unit, contentPadding: PaddingValues) {
+    val title = rememberTextFieldState(form.current.title)
+    val authors = rememberTextFieldState(form.current.authors)
+    val series = rememberTextFieldState(form.current.series)
+    val number = rememberTextFieldState(form.current.number)
+    val entered = BookFields(title.text.toString(), authors.text.toString(), series.text.toString(), number.text.toString())
+    val numberFits = series.text.isBlank() || isSeriesNumber(entered.number)
+    var leaving by rememberSaveable { mutableStateOf(false) }
+    val leave = { if (entered == form.current) onBack() else leaving = true }
+    BackHandler(enabled = entered != form.current, leave)
+    if (leaving) {
+        AlertDialog(
+            onDismissRequest = { leaving = false },
+            confirmButton = { TextButton(onBack) { Text(stringResource(R.string.discard)) } },
+            dismissButton = { TextButton({ leaving = false }) { Text(stringResource(R.string.cancel)) } },
+            text = { Text(stringResource(R.string.discard_title), color = MaterialTheme.colorScheme.onSurface) },
+        )
+    }
+    Column(Modifier.fillMaxSize().padding(contentPadding)) {
+        Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            MenuButton(R.drawable.ic_back, R.string.cancel, leave)
+            Text(stringResource(R.string.correct_title), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            TextButton({ onSave(entered) }, enabled = numberFits) { Text(stringResource(R.string.save)) }
+        }
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(stringResource(R.string.correct_about), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Field(title, R.string.field_title, form.file.title)
+            Field(authors, R.string.field_authors, form.file.authors, lines = TextFieldLineLimits.MultiLine(1, 5))
+            Field(series, R.string.field_series, form.file.series)
+            Field(
+                number, R.string.field_number, form.file.number,
+                enabled = series.text.isNotBlank(),
+                error = if (numberFits) null else stringResource(R.string.field_number_wrong),
+                keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+            )
+            if (entered != form.file) {
+                TextButton(
+                    onClick = {
+                        title.setTextAndPlaceCursorAtEnd(form.file.title)
+                        authors.setTextAndPlaceCursorAtEnd(form.file.authors)
+                        series.setTextAndPlaceCursorAtEnd(form.file.series)
+                        number.setTextAndPlaceCursorAtEnd(form.file.number)
+                    },
+                    contentPadding = PaddingValues(0.dp),
+                ) { Text(stringResource(R.string.correct_reset)) }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+    }
+}
+
+/** Shows the value from the file as soon as the field differs from it. */
+@Composable
+private fun Field(
+    state: TextFieldState,
+    label: Int,
+    inFile: String,
+    lines: TextFieldLineLimits = TextFieldLineLimits.SingleLine,
+    enabled: Boolean = true,
+    error: String? = null,
+    keyboard: KeyboardOptions = KeyboardOptions(
+        capitalization = KeyboardCapitalization.Sentences,
+        imeAction = if (lines == TextFieldLineLimits.SingleLine) ImeAction.Next else ImeAction.Default,
+    ),
+) {
+    val note = when {
+        error != null -> error
+        state.text.toString() == inFile -> null
+        inFile.isEmpty() -> stringResource(R.string.field_in_file_none)
+        else -> stringResource(R.string.field_in_file, inFile.replace("\n", ", "))
+    }
+    OutlinedTextField(
+        state = state,
+        modifier = Modifier.fillMaxWidth(),
+        enabled = enabled,
+        label = { Text(stringResource(label)) },
+        supportingText = note?.let { { Text(it, style = MaterialTheme.typography.bodySmall) } },
+        isError = error != null,
+        lineLimits = lines,
+        keyboardOptions = keyboard,
+    )
+}

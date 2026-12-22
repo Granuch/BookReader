@@ -30,22 +30,31 @@ data class LibraryBook(
     val authorSort: String? = null,
     val series: String? = null,
     val seriesNumber: Double? = null,
+    /** Codes or names as they are in the file, one in every line. */
+    val genres: String? = null,
 )
 
 data class BrokenFile(val name: String, val path: String, val error: BookError)
 
 data class BookCoverFile(val id: Long, val coverFile: String)
 
+/** What the file itself says, without the corrections. [authors] has one name in every line. */
+data class FileMetadata(val title: String, val authors: String?, val series: String?, val seriesNumber: Double?)
+
+/** The corrections made by hand go before what the file says. */
 private const val BOOK_COLUMNS = """
-    SELECT b.id, b.title, b.coverFile, b.format, b.status, b.addedAt,
-        (SELECT group_concat(name, ', ') FROM (
+    SELECT b.id, COALESCE(c.title, b.title) AS title, b.coverFile, b.format, b.status, b.addedAt,
+        CASE WHEN c.authors IS NOT NULL THEN NULLIF(replace(c.authors, char(10), ', '), '') ELSE (SELECT group_concat(name, ', ') FROM (
             SELECT a.name AS name FROM book_author ba JOIN author a ON a.id = ba.authorId
-            WHERE ba.bookId = b.id ORDER BY ba.position)) AS authors,
+            WHERE ba.bookId = b.id ORDER BY ba.position)) END AS authors,
         p.charOffset AS charOffset, p.bookLength AS length, p.updatedAt AS lastReadAt,
         EXISTS (SELECT 1 FROM book_file o WHERE o.bookId = b.id AND o.documentId LIKE '$OWN_PREFIX%') AS own,
-        (SELECT a.sortName FROM book_author ba JOIN author a ON a.id = ba.authorId WHERE ba.bookId = b.id ORDER BY ba.position LIMIT 1) AS authorSort,
-        (SELECT s.name FROM series s WHERE s.id = b.seriesId) AS series, b.seriesNumber
-    FROM book b LEFT JOIN reading_position p ON p.bookId = b.id
+        CASE WHEN c.authors IS NOT NULL THEN c.authorSort
+            ELSE (SELECT a.sortName FROM book_author ba JOIN author a ON a.id = ba.authorId WHERE ba.bookId = b.id ORDER BY ba.position LIMIT 1) END AS authorSort,
+        CASE WHEN c.series IS NOT NULL THEN NULLIF(c.series, '') ELSE (SELECT s.name FROM series s WHERE s.id = b.seriesId) END AS series,
+        CASE WHEN c.series IS NOT NULL THEN c.seriesNumber ELSE b.seriesNumber END AS seriesNumber,
+        (SELECT group_concat(g.genre, char(10)) FROM book_genre g WHERE g.bookId = b.id) AS genres
+    FROM book b LEFT JOIN reading_position p ON p.bookId = b.id LEFT JOIN book_correction c ON c.bookId = b.id
 """
 
 @Dao
@@ -62,6 +71,42 @@ interface LibraryDao {
 
     @Query("SELECT * FROM book WHERE id = :id")
     suspend fun book(id: Long): BookEntity?
+
+    /** The book as the library shows it, with the corrections. */
+    @Query("$BOOK_COLUMNS WHERE b.id = :id")
+    fun shownBook(id: Long): Flow<LibraryBook?>
+
+    @Query("SELECT * FROM book WHERE id = :id")
+    fun bookChanges(id: Long): Flow<BookEntity?>
+
+    @Query("SELECT * FROM book_file WHERE bookId = :bookId ORDER BY path, name")
+    fun fileChanges(bookId: Long): Flow<List<BookFileEntity>>
+
+    @Query("SELECT COALESCE((SELECT c.title FROM book_correction c WHERE c.bookId = b.id), b.title) FROM book b WHERE b.id = :id")
+    suspend fun title(id: Long): String?
+
+    @Query(
+        """
+        SELECT b.title, b.seriesNumber, (SELECT s.name FROM series s WHERE s.id = b.seriesId) AS series,
+            (SELECT group_concat(name, char(10)) FROM (
+                SELECT a.name AS name FROM book_author ba JOIN author a ON a.id = ba.authorId
+                WHERE ba.bookId = b.id ORDER BY ba.position)) AS authors
+        FROM book b WHERE b.id = :id
+        """,
+    )
+    suspend fun fileMetadata(id: Long): FileMetadata?
+
+    @Query("SELECT * FROM book_correction WHERE bookId = :bookId")
+    suspend fun correction(bookId: Long): BookCorrectionEntity?
+
+    @Upsert
+    suspend fun saveCorrection(correction: BookCorrectionEntity)
+
+    @Query("DELETE FROM book_correction WHERE bookId = :bookId")
+    suspend fun removeCorrection(bookId: Long)
+
+    @Query("SELECT sortName FROM author WHERE name = :name")
+    suspend fun sortName(name: String): String?
 
     @Query("SELECT * FROM book_file WHERE bookId = :bookId")
     suspend fun filesOf(bookId: Long): List<BookFileEntity>

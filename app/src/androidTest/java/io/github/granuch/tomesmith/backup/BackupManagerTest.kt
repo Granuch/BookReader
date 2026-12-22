@@ -6,9 +6,11 @@ import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.data.AppDatabase
 import io.github.granuch.tomesmith.data.BackupFile
 import io.github.granuch.tomesmith.data.BackupFolder
+import io.github.granuch.tomesmith.data.BookCorrectionEntity
 import io.github.granuch.tomesmith.data.BookEntity
 import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.FolderAccess
+import io.github.granuch.tomesmith.data.OldDatabase
 import io.github.granuch.tomesmith.data.PageVisitEntity
 import io.github.granuch.tomesmith.data.ReadingPositionEntity
 import io.github.granuch.tomesmith.data.ReadingSessionEntity
@@ -153,6 +155,40 @@ class BackupManagerTest {
         }.toByteArray()
         runBlocking { manager.restore(prepareNewest()) }
         assertEquals(AppTheme.DARK, runBlocking { settings.theme.first() })
+    }
+
+    @Test fun correctionsReturnToo() = runBlocking {
+        read("a", minutes = 30)
+        val id = database.library().bookByHash("a")!!.id
+        database.library().saveCorrection(BookCorrectionEntity(id, title = "Исправлено"))
+        work { chooseFolder("folder") }
+        database.library().removeCorrection(id)
+        manager.restore(prepareNewest())
+        val restored = AppDatabase.open(context, pending.path)
+        assertEquals("Исправлено", restored.library().title(id))
+        restored.close()
+    }
+
+    /** Version 0.1.0 had the first version of the database. */
+    @Test fun aBackupOfAnOlderVersionIsBroughtUpToDate() = runBlocking {
+        val old = File(directory, "old.db")
+        OldDatabase.create(old, version = 1)
+        work { chooseFolder("folder") }
+        val name = folder.files.keys.single()
+        folder.files[name] = ByteArrayOutputStream().also { out ->
+            java.util.zip.ZipOutputStream(out).use { zip ->
+                zip.putNextEntry(java.util.zip.ZipEntry("backup.json"))
+                zip.write("{\"format\":1,\"createdAt\":5,\"settings\":{\"theme\":\"DARK\"}}".toByteArray())
+                zip.putNextEntry(java.util.zip.ZipEntry("library.db"))
+                zip.write(old.readBytes())
+            }
+        }.toByteArray()
+        val prepared = prepareNewest()
+        assertEquals(OldDatabase.READ_MS, prepared.info.summary.readMs)
+        manager.restore(prepared)
+        val restored = AppDatabase.open(context, pending.path)
+        OldDatabase.check(restored)
+        restored.close()
     }
 
     @Test fun onlyTheLastTenAreKept() {

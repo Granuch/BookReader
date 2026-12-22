@@ -29,13 +29,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.ui.ActionButton
 import io.github.granuch.tomesmith.ui.ScreenHeader
+import io.github.granuch.tomesmith.ui.SectionTitle
 
 @Composable
 fun SettingsScreen(
@@ -101,11 +100,6 @@ private fun About() {
         },
         contentAlignment = Alignment.CenterStart,
     ) { Text(page, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge) }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(text, Modifier.padding(top = 20.dp, bottom = 6.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
 }
 
 private val AppTheme.label: Int

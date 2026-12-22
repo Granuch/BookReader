@@ -1,0 +1,32 @@
+package io.github.granuch.tomesmith.data
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** An update of the app must not lose anything. Room itself compares the result with the current schema. */
+@RunWith(AndroidJUnit4::class)
+class MigrationTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val directory = File(context.cacheDir, "migration-test-${System.nanoTime()}").apply { mkdirs() }
+
+    @After fun clean() {
+        directory.deleteRecursively()
+    }
+
+    @Test fun theFirstVersionKeepsEverythingAndLearnsCorrections() = runBlocking {
+        val file = File(directory, "library.db")
+        OldDatabase.create(file, version = 1)
+        val database = AppDatabase.open(context, file.path)
+        OldDatabase.check(database)
+        database.library().saveCorrection(BookCorrectionEntity(7, title = "Степь. История одной поездки"))
+        assertEquals("Степь. История одной поездки", database.library().books().first().single().title)
+        database.close()
+    }
+}

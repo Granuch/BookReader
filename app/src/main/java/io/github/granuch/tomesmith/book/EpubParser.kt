@@ -71,7 +71,7 @@ private class EpubPackage(private val zip: ZipFile) {
             val id = creator.attr("id")
             val fileAs = refinements.firstOrNull { id.isNotEmpty() && it.attr("refines") == "#$id" && it.attr("property") == "file-as" }?.text()
                 ?: creator.attributes().firstOrNull { it.key.substringAfter(':') == "file-as" }?.value
-            Author(name, fileAs?.let(::collapse)?.takeIf { it.isNotEmpty() } ?: sortName(name))
+            Author(name, fileAs?.let(::collapse)?.takeIf { it.isNotEmpty() } ?: sortNameOf(name))
         }
         return BookMetadata(
             title = first("title"),
@@ -184,12 +184,6 @@ private class EpubPackage(private val zip: ZipFile) {
 
     private companion object {
         val FONT_SCRAMBLING = setOf("http://www.idpf.org/2008/embedding", "http://ns.adobe.com/pdf/enc#RC")
-
-        fun sortName(name: String): String {
-            if (',' in name) return name
-            val words = name.split(' ')
-            return if (words.size < 2) name else words.last() + ", " + words.dropLast(1).joinToString(" ")
-        }
     }
 }
 

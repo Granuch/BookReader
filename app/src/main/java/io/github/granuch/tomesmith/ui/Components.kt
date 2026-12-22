@@ -55,6 +55,12 @@ fun ScreenHeader(title: String, modifier: Modifier = Modifier, note: String? = n
     }
 }
 
+/** The name of a part of a screen. */
+@Composable
+fun SectionTitle(text: String) {
+    Text(text, Modifier.padding(top = 20.dp, bottom = 6.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+}
+
 @Composable
 fun ActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Button(onClick, modifier.heightIn(min = 48.dp), enabled, shape = MaterialTheme.shapes.small) { Text(text) }

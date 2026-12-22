@@ -1,0 +1,65 @@
+package io.github.granuch.tomesmith.library
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.granuch.tomesmith.book.sortNameOf
+import io.github.granuch.tomesmith.data.BookEntity
+import io.github.granuch.tomesmith.data.BookFileEntity
+import io.github.granuch.tomesmith.data.BookStatus
+import io.github.granuch.tomesmith.data.LibraryBook
+import io.github.granuch.tomesmith.data.LibraryDao
+import io.github.granuch.tomesmith.data.OwnBooks
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** Everything the page of one book shows. [stored] is what the file says. */
+data class BookDetails(val book: LibraryBook, val stored: BookEntity, val files: List<BookFileEntity>)
+
+class BookViewModel(private val bookId: Long, private val library: LibraryDao, private val own: OwnBooks) : ViewModel() {
+    /** Null until the data has arrived from the disk. */
+    val state: StateFlow<BookDetails?> = combine(library.shownBook(bookId), library.bookChanges(bookId), library.fileChanges(bookId)) { book, stored, files ->
+        if (book == null || stored == null) null else BookDetails(book, stored, files)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setStatus(status: BookStatus) {
+        viewModelScope.launch { library.setStatus(bookId, status) }
+    }
+
+    fun remove(onRemoved: () -> Unit) {
+        viewModelScope.launch {
+            own.remove(bookId)
+            onRemoved()
+        }
+    }
+}
+
+/** What the form begins with, and what the file says. */
+data class BookForm(val current: BookFields, val file: BookFields)
+
+class CorrectionViewModel(private val bookId: Long, private val library: LibraryDao) : ViewModel() {
+    private val _form = MutableStateFlow<BookForm?>(null)
+    val form: StateFlow<BookForm?> = _form.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            library.fileMetadata(bookId)?.let { _form.value = BookForm(it.fields(library.correction(bookId)), it.fields()) }
+        }
+    }
+
+    fun save(entered: BookFields, onSaved: () -> Unit) {
+        viewModelScope.launch {
+            // A scan may have changed the book since the form was opened.
+            val file = library.fileMetadata(bookId) ?: return@launch
+            // Files know better which part of a name is the family name.
+            val known = entered.authors.lines().firstOrNull { it.isNotBlank() }?.trim()?.let { library.sortName(it) }
+            val correction = file.correction(bookId, entered) { known ?: sortNameOf(it) }
+            if (correction == null) library.removeCorrection(bookId) else library.saveCorrection(correction)
+            onSaved()
+        }
+    }
+}
