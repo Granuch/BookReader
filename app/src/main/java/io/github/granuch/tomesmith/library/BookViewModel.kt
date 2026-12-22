@@ -12,6 +12,7 @@ import io.github.granuch.tomesmith.data.BookRemover
 import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.LibraryBook
 import io.github.granuch.tomesmith.data.LibraryDao
+import io.github.granuch.tomesmith.data.NotesDao
 import io.github.granuch.tomesmith.data.Removal
 import io.github.granuch.tomesmith.data.ShelfBookEntity
 import io.github.granuch.tomesmith.data.ShelfEntity
@@ -26,9 +27,9 @@ import kotlinx.coroutines.launch
 enum class RemovalProblem { PERMISSION, OTHER_FOLDER, FAILED }
 
 /** Everything the page of one book shows. [stored] is what the file says. */
-data class BookDetails(val book: LibraryBook, val stored: BookEntity, val files: List<BookFileEntity>, val shelves: List<ShelfEntity>, val encoding: TextEncoding?)
+data class BookDetails(val book: LibraryBook, val stored: BookEntity, val files: List<BookFileEntity>, val shelves: List<ShelfEntity>, val encoding: TextEncoding?, val quotes: Int = 0)
 
-class BookViewModel(private val bookId: Long, private val library: LibraryDao, private val remover: BookRemover) : ViewModel() {
+class BookViewModel(private val bookId: Long, private val library: LibraryDao, notes: NotesDao, private val remover: BookRemover) : ViewModel() {
     /** Why the book is still there after the user wanted to delete it. */
     private val _problem = MutableStateFlow<RemovalProblem?>(null)
     val problem: StateFlow<RemovalProblem?> = _problem.asStateFlow()
@@ -38,7 +39,7 @@ class BookViewModel(private val bookId: Long, private val library: LibraryDao, p
         library.shownBook(bookId), library.bookChanges(bookId), library.fileChanges(bookId), library.shelves(), library.encodingChanges(bookId),
     ) { book, stored, files, shelves, encoding ->
         if (book == null || stored == null) null else BookDetails(book, stored, files, shelves.sortedBy { folded(it.name) }, encoding)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    }.combine(notes.quotes(bookId)) { details, quotes -> details?.copy(quotes = quotes.size) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun setStatus(status: BookStatus) {
         viewModelScope.launch { library.setStatus(bookId, status) }

@@ -72,6 +72,8 @@ import io.github.granuch.tomesmith.library.ImportState
 import io.github.granuch.tomesmith.library.ImportViewModel
 import io.github.granuch.tomesmith.library.LibraryScreen
 import io.github.granuch.tomesmith.library.LibraryViewModel
+import io.github.granuch.tomesmith.library.QuotesScreen
+import io.github.granuch.tomesmith.library.QuotesViewModel
 import io.github.granuch.tomesmith.library.RemovalDialog
 import io.github.granuch.tomesmith.library.ShelfScreen
 import io.github.granuch.tomesmith.library.ShelfViewModel
@@ -103,7 +105,11 @@ private data object StatisticsRoute : NavKey
 private data object SettingsRoute : NavKey
 
 @Serializable
-private data class ReaderRoute(val bookId: Long) : NavKey
+private data class ReaderRoute(val bookId: Long, val visited: Int? = null) : NavKey
+
+/** The quotes of all books when [bookId] is null. */
+@Serializable
+private data class QuotesRoute(val bookId: Long? = null) : NavKey
 
 @Serializable
 private data class BookRoute(val bookId: Long) : NavKey
@@ -119,6 +125,7 @@ private class Tab(val route: NavKey, @get:DrawableRes val icon: Int, @get:String
 
 private val Tabs = listOf(
     Tab(LibraryRoute, R.drawable.ic_library, R.string.tab_library),
+    Tab(QuotesRoute(), R.drawable.ic_quote, R.string.quotes),
     Tab(StatisticsRoute, R.drawable.ic_statistics, R.string.tab_statistics),
     Tab(SettingsRoute, R.drawable.ic_settings, R.string.tab_settings),
 )
@@ -190,7 +197,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     }
                 }
                 entry<BookRoute> { route ->
-                    val model = viewModel { BookViewModel(route.bookId, container.library, container.remover) }
+                    val model = viewModel { BookViewModel(route.bookId, container.library, container.notes, container.remover) }
                     val removed: () -> Unit = { backStack.remove(route) }
                     val problem by model.problem.collectAsStateWithLifecycle()
                     val currentFolder by container.settings.folder.collectAsStateWithLifecycle(null)
@@ -211,6 +218,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             onShelf = model::setShelf,
                             onEncoding = model::setEncoding,
                             onNewShelf = { backStack.add(ShelfRoute(null, route.bookId)) },
+                            onQuotes = { backStack.add(QuotesRoute(route.bookId)) },
                             onCorrect = { backStack.add(CorrectionRoute(route.bookId)) },
                             onRemove = { model.remove(removed) },
                             onBack = { backStack.remove(route) },
@@ -262,7 +270,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     }
                 }
                 entry<ReaderRoute> { route ->
-                    val model = viewModel { ReaderViewModel(route.bookId, container.opener, container.reading, container.recorder, container.updater::refresh, createSavedStateHandle()) }
+                    val model = viewModel { ReaderViewModel(route.bookId, container.opener, container.reading, container.recorder, container.updater::refresh, createSavedStateHandle(), route.visited) }
                     LifecycleResumeEffect(model) {
                         container.recorder.resumed()
                         onPauseOrDispose { container.readingPaused() }
@@ -297,6 +305,19 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             notes = notes,
                             actions = notesModel,
                             onBack = { backStack.remove(route) },
+                        )
+                    }
+                }
+                entry<QuotesRoute> { route ->
+                    val model = viewModel { QuotesViewModel(route.bookId, container.library, container.notes) }
+                    val groups by model.state.collectAsStateWithLifecycle()
+                    groups?.let {
+                        QuotesScreen(
+                            groups = it,
+                            onOpen = { id, offset -> backStack.add(ReaderRoute(id, offset)) },
+                            onRemove = model::remove,
+                            onBack = if (route.bookId == null) null else ({ backStack.remove(route) }),
+                            contentPadding = padding,
                         )
                     }
                 }

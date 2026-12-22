@@ -1,5 +1,6 @@
 package io.github.granuch.tomesmith.book
 
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -40,6 +41,36 @@ class BookText(private val content: BookContent) {
         blocks.filter { it.text.isNotEmpty() && it.start < end && it.start + it.text.length > start }
             .joinToString("\n") { it.text.substring((start - it.start).coerceAtLeast(0), (end - it.start).coerceAtMost(it.text.length)) }
             .replace(SOFT_HYPHEN.toString(), "")
+    }
+
+    /** The whole text as one line, without invisible hyphens, and where every sign of it comes from. */
+    private val line by lazy {
+        val out = StringBuilder(content.length)
+        val places = IntArray(content.length + blocks.size)
+        for (block in blocks) {
+            block.text.forEachIndexed { i, c ->
+                if (c != SOFT_HYPHEN) {
+                    places[out.length] = block.start + i
+                    out.append(c)
+                }
+            }
+            // The end of a paragraph separates words like a space does.
+            places[out.length] = block.start + block.text.length
+            out.append(' ')
+        }
+        out.toString() to places
+    }
+
+    /**
+     * Finds [words], as [text] or [excerpt] gave them, in this book, which may be another version of the one
+     * they come from. Of several places the one nearest to [near] counts. Null when the words have changed.
+     */
+    suspend fun locate(words: String, near: Int): Pair<Int, Int>? = withContext(Dispatchers.Default) {
+        val wanted = words.replace('\n', ' ').trim()
+        if (wanted.isEmpty()) return@withContext null
+        val (text, places) = line
+        generateSequence(text.indexOf(wanted)) { text.indexOf(wanted, it + 1) }.takeWhile { it >= 0 }
+            .map { places[it] to places[it + wanted.length - 1] + 1 }.minByOrNull { abs(it.first - near) }
     }
 
     /** The words that follow [start], as one line that ends with a whole word. */

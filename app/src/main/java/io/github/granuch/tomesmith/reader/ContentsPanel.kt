@@ -150,23 +150,11 @@ private fun Bookmarks(book: OpenBook, bookmarks: List<BookmarkEntity>, onChoose:
 @Composable
 private fun Quotes(book: OpenBook, quotes: List<QuoteEntity>, onChoose: (Int) -> Unit, onRemove: (Long) -> Unit) {
     if (quotes.isEmpty()) return Nothing(if (book.pdf == null) R.string.no_quotes else R.string.no_quotes_pdf)
-    var asking by rememberSaveable { mutableStateOf<Long?>(null) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues()) {
         items(quotes, key = { it.id }) { quote ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(
-                    modifier = Modifier.weight(1f).clickable { onChoose(quote.startOffset) }.padding(start = 20.dp, top = 12.dp, bottom = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Quoted(quote.text, maxLines = 6)
-                    quote.note?.let { Text(it, maxLines = 6, overflow = TextOverflow.Ellipsis) }
-                    PlaceLine(book.content, quote.startOffset)
-                }
-                MenuButton(R.drawable.ic_close, R.string.quote_delete, { if (quote.note == null) onRemove(quote.id) else asking = quote.id })
-            }
+            QuoteRow(quote, onChoose = { onChoose(quote.startOffset) }, onRemove = { onRemove(quote.id) }) { PlaceLine(book.content, quote.startOffset) }
         }
     }
-    asking?.let { id -> DeleteQuoteDialog(onDelete = { onRemove(id) }, onClose = { asking = null }) }
 }
 
 /** The chapter and the percentage of a place, in quiet letters. */

@@ -89,7 +89,7 @@
     </plurals>
     <string name="versions_look">Look at them</string>
     <string name="versions_title">Older versions</string>
-    <string name="versions_about">What is ticked is deleted from the phone, also for other apps, and cannot be brought back. The newest version takes over the shelves, the corrections and the place where you are reading. Versions without a tick stay, and you are not asked about them again.</string>
+    <string name="versions_about">What is ticked is deleted from the phone, also for other apps, and cannot be brought back. The newest version takes over the shelves, the corrections, the bookmarks, the quotes and the place where you are reading. Versions without a tick stay, and you are not asked about them again.</string>
     <string name="versions_newest">Newest, stays: %1$s</string>
     <plurals name="versions_delete">
         <item quantity="one">Delete %d older version</item>
@@ -99,7 +99,7 @@
     <string name="delete">Delete</string>
     <string name="delete_book">Delete the book</string>
     <string name="delete_title">Delete “%1$s”?</string>
-    <string name="delete_text">The file is deleted from the phone, also for other apps, and cannot be brought back. Your reading time stays in the statistics.</string>
+    <string name="delete_text">The file is deleted from the phone, also for other apps, and cannot be brought back. Your reading time and your quotes stay.</string>
     <string name="delete_permission">So far Tomesmith may only read your book folder. To allow deleting, choose the same folder once more. The book is deleted right after that.</string>
     <string name="delete_other_folder">This is not your book folder, so nothing was deleted. Choose the folder that Tomesmith already uses.</string>
     <string name="delete_failed">The file could not be deleted. It may be on a card that cannot be written to.</string>
@@ -139,6 +139,13 @@
     <string name="quotes">Quotes</string>
     <string name="no_quotes">No quotes yet. Hold a finger on a word, pull the round ends as far as you like, and choose “Quote”.</string>
     <string name="no_quotes_pdf">The pages of a PDF are pictures, so there are no words to select. Bookmarks work.</string>
+    <string name="quotes_share">Share all quotes of this book</string>
+    <string name="quotes_book_gone">This book is not on the phone any more.</string>
+    <plurals name="quotes_count">
+        <item quantity="one">%d quote</item>
+        <item quantity="other">%d quotes</item>
+    </plurals>
+    <string name="share_too_long">This is too much text to share at once.</string>
     <!-- What can be done with selected text. The words stand below icons, so they have to be short. -->
     <string name="quote">Quote</string>
     <string name="note">Note</string>
@@ -177,7 +184,7 @@
 
     <string name="import_failed">The other app did not hand over the file. Try to open it again.</string>
     <string name="remove">Remove</string>
-    <string name="remove_text">The copy of this book that Tomesmith keeps is deleted. The original file and your reading time stay.</string>
+    <string name="remove_text">The copy of this book that Tomesmith keeps is deleted. The original file, your reading time and your quotes stay.</string>
     <string name="folder_missing">Choose the folder with your books, and all of them will appear here.</string>
 
     <string name="folder_lost">Tomesmith is no longer allowed to read the folder “%1$s”. Choose it again to open your books. Your progress is safe.</string>
@@ -307,6 +314,7 @@
     <string name="please_wait">One moment…</string>
     <string name="cancel">Cancel</string>
     <string name="close">Close</string>
+    <string name="back">Back</string>
     <string name="settings_transfer">Progress from FBReader</string>
     <string name="transfer_about">Tomesmith can look up how far you are in each of your books in FBReader. It only reads there, and it shows what would change first.</string>
     <string name="transfer_search">Look up progress</string>

@@ -68,7 +68,7 @@ class AppContainer(private val context: Context) {
     val opener = BookOpener(library, settings, access, ownBooks, fb2, epub, File(context.cacheDir, "reader"))
     val fonts = FontStore(context.assets, context.contentResolver, File(context.filesDir, "fonts"))
     val transfer = ProgressTransfer(library, reading, opener)
-    val versionCleaner = VersionCleaner(library, reading, opener, remover)
+    val versionCleaner = VersionCleaner(library, reading, notes, opener, remover)
     val recorder = ReadingRecorder(scope, library, reading)
     val backups = BackupManager(
         scope, database, settings, access, BackupArchive(context), File(context.cacheDir, "backup"), AppDatabase.pendingRestore(context),

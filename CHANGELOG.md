@@ -8,6 +8,7 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 - Bookmarks: the ribbon in the menu puts one on the page, also in a PDF. All of them are listed next to the contents, with the words of the page.
 - Quotes: hold a finger on a word and pull the round ends of the selection, also over the end of the page. The words stay marked in the book and are listed next to the contents.
 - Write a note of your own about a quote. A tap on the quote shows it again.
+- A tab with the quotes of all books. A tap opens the book there without moving the place where you are reading, and the quotes of a book can be shared as text. They stay when the book is deleted.
 - Look up or translate selected words in an app that is installed on the phone, copy them, or share them with the author and the title.
 
 ### Statistics
