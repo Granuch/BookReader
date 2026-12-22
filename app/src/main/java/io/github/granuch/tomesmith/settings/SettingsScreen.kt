@@ -57,21 +57,13 @@ fun SettingsScreen(
         ScreenHeader(stringResource(R.string.tab_settings))
         SectionTitle(stringResource(R.string.settings_theme))
         Column(Modifier.selectableGroup()) {
-            for (option in AppTheme.entries) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .selectable(selected = option == theme, role = Role.RadioButton, onClick = { onTheme(option) }),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(selected = option == theme, onClick = null)
-                    Spacer(Modifier.width(14.dp))
-                    Text(stringResource(option.label))
-                }
-            }
+            for (option in AppTheme.entries) Choice(stringResource(option.label), option == theme) { onTheme(option) }
         }
         Spacer(Modifier.height(16.dp))
+        HorizontalDivider()
+        SectionTitle(stringResource(R.string.settings_language))
+        Languages()
+        Spacer(Modifier.height(24.dp))
         HorizontalDivider()
         SectionTitle(stringResource(R.string.settings_folder))
         Text(folderName ?: stringResource(R.string.settings_no_folder), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -102,6 +94,28 @@ fun SettingsScreen(
         SectionTitle(stringResource(R.string.settings_about))
         About(newest, onCheckVersion)
         Spacer(Modifier.height(20.dp))
+    }
+}
+
+/**
+ * Holds the place for more languages. All words of the app are in `strings.xml`: the next language is a translated
+ * copy of that file and a line here, and only then a tap has something to change.
+ */
+@Composable
+private fun Languages() {
+    Column(Modifier.selectableGroup()) { Choice(stringResource(R.string.language_name), selected = true) { } }
+    Text(stringResource(R.string.language_more), color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun Choice(name: String, selected: Boolean, onChoose: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected = selected, role = Role.RadioButton, onClick = onChoose),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Spacer(Modifier.width(14.dp))
+        Text(name)
     }
 }
 

@@ -15,6 +15,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -81,11 +82,14 @@ import io.github.granuch.tomesmith.library.LibraryViewModel
 import io.github.granuch.tomesmith.library.QuotesScreen
 import io.github.granuch.tomesmith.library.QuotesViewModel
 import io.github.granuch.tomesmith.library.RemovalDialog
+import io.github.granuch.tomesmith.library.ReviewScreen
+import io.github.granuch.tomesmith.library.ReviewViewModel
 import io.github.granuch.tomesmith.library.ShelfScreen
 import io.github.granuch.tomesmith.library.ShelfViewModel
 import io.github.granuch.tomesmith.library.VersionsScreen
 import io.github.granuch.tomesmith.library.VersionsViewModel
 import io.github.granuch.tomesmith.library.readPicture
+import io.github.granuch.tomesmith.library.withoutData
 import io.github.granuch.tomesmith.reader.NotesViewModel
 import io.github.granuch.tomesmith.reader.ReaderScreen
 import io.github.granuch.tomesmith.reader.ReaderViewModel
@@ -105,6 +109,7 @@ import io.github.granuch.tomesmith.upload.UploadViewModel
 import io.github.granuch.tomesmith.upload.needsLocalNetworkPermission
 import io.github.granuch.tomesmith.upload.uploadPage
 import io.github.granuch.tomesmith.upload.wifiAddress
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -135,6 +140,10 @@ private data class BookRoute(val bookId: Long) : NavKey
 
 @Serializable
 private data class CorrectionRoute(val bookId: Long) : NavKey
+
+/** One book without data after another. */
+@Serializable
+private data object ReviewRoute : NavKey
 
 /** A new shelf when [shelfId] is null; it may begin with [bookId] on it. */
 @Serializable
@@ -275,40 +284,17 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     RemovalDialog(problem, onChooseFolder = { model.closeProblem(); permission.launch(currentFolder?.let(::folderStart)) }, onClose = model::closeProblem)
                 }
                 entry<CorrectionRoute> { route ->
-                    val model = viewModel { CorrectionViewModel(route.bookId, container.library, container.ownCovers) }
-                    val form by model.form.collectAsStateWithLifecycle()
-                    val catalog = viewModel { CatalogViewModel(container.settings.googleKey, { container.opener.clues(route.bookId) }) }
-                    val clues by catalog.clues.collectAsStateWithLifecycle()
-                    val catalogState by catalog.state.collectAsStateWithLifecycle()
-                    val googleKey by container.settings.googleKey.collectAsStateWithLifecycle(null)
-                    val cover by model.cover.collectAsStateWithLifecycle()
-                    val coverFailed by model.coverFailed.collectAsStateWithLifecycle()
-                    val resolver = LocalContext.current.contentResolver
-                    val pictureScope = rememberCoroutineScope()
-                    val picturePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picture: Uri? ->
-                        if (picture != null) pictureScope.launch { model.chooseCover(readPicture(resolver, picture)) }
-                    }
-                    form?.let {
-                        CorrectionScreen(
-                            form = it,
-                            cover = cover,
-                            coverFailed = coverFailed,
-                            coverFile = container.covers::file,
-                            onPickCover = { picturePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                            onCoverFromFile = model::coverFromFile,
-                            catalog = catalogState,
-                            hasKey = googleKey != null,
-                            clues = clues,
-                            onLookInside = catalog::lookInside,
-                            onSearch = catalog::search,
-                            onSearchText = catalog::searchText,
-                            // The words are in the form at once, and the picture comes when it has arrived.
-                            onChoose = { book -> if (book.picture == null) catalog.close() else catalog.choose(book, model::chooseCover) },
-                            onCloseCatalog = catalog::close,
-                            onSave = { entered -> model.save(entered) { backStack.remove(route) } },
-                            onBack = { backStack.remove(route) },
-                            contentPadding = padding,
-                        )
+                    val close: () -> Unit = { backStack.remove(route) }
+                    CorrectionEntry(container, route.bookId, onSaved = close, onBack = close, contentPadding = padding)
+                }
+                entry<ReviewRoute> { route ->
+                    val model = viewModel { ReviewViewModel(container.library, createSavedStateHandle()) }
+                    val review by model.state.collectAsStateWithLifecycle()
+                    val close: () -> Unit = { backStack.remove(route) }
+                    review?.let {
+                        ReviewScreen(it, onSkip = model::next, onLeave = model::leaveAsIs, onDone = close, contentPadding = padding) { book ->
+                            CorrectionEntry(container, book, onSaved = { model.next(book) }, onBack = close, contentPadding = PaddingValues(0.dp), searchFirst = true)
+                        }
                     }
                 }
                 entry<ShelfRoute> { route ->
@@ -400,6 +386,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     UploadScreen(state, events, allowed, { permission.launch(LOCAL_NETWORK_PERMISSION) }, model::again, { backStack.remove(UploadRoute) }, padding)
                 }
                 entry<SettingsRoute> {
+                    val bare by remember { combine(container.library.books(), container.library.leftAsIs(), ::withoutData) }.collectAsStateWithLifecycle(emptyList())
                     val theme by container.settings.theme.collectAsStateWithLifecycle(null)
                     val folder by container.settings.folder.collectAsStateWithLifecycle(null)
                     val backupFolder by container.settings.backupFolder.collectAsStateWithLifecycle(null)
@@ -432,7 +419,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                                     onRestore = restore::begin,
                                 )
                             },
-                            catalog = { CatalogSection(googleKey != null) { key -> container.scope.launch { container.settings.setGoogleKey(key) } } },
+                            catalog = { CatalogSection(googleKey != null, bare.size, { backStack.add(ReviewRoute) }) { key -> container.scope.launch { container.settings.setGoogleKey(key) } } },
                             transfer = if (hasFbReader) ({ TransferSection(transfer::search) }) else null,
                         )
                         TransferDialog(transferState, transfer::confirm, transfer::close)
@@ -440,6 +427,47 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     }
                 }
             },
+        )
+    }
+}
+
+/** The form for one book. It is a screen of its own, and a part of the one that goes through several books. */
+@Composable
+private fun CorrectionEntry(container: AppContainer, bookId: Long, onSaved: () -> Unit, onBack: () -> Unit, contentPadding: PaddingValues, searchFirst: Boolean = false) {
+    val model = viewModel(key = "form $bookId") { CorrectionViewModel(bookId, container.library, container.ownCovers) }
+    val form by model.form.collectAsStateWithLifecycle()
+    val catalog = viewModel(key = "catalogue $bookId") { CatalogViewModel(container.settings.googleKey, { container.opener.clues(bookId) }) }
+    val clues by catalog.clues.collectAsStateWithLifecycle()
+    val catalogState by catalog.state.collectAsStateWithLifecycle()
+    val googleKey by container.settings.googleKey.collectAsStateWithLifecycle(null)
+    val cover by model.cover.collectAsStateWithLifecycle()
+    val coverFailed by model.coverFailed.collectAsStateWithLifecycle()
+    val resolver = LocalContext.current.contentResolver
+    val pictureScope = rememberCoroutineScope()
+    val picturePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picture: Uri? ->
+        if (picture != null) pictureScope.launch { model.chooseCover(readPicture(resolver, picture)) }
+    }
+    form?.let {
+        CorrectionScreen(
+            form = it,
+            cover = cover,
+            coverFailed = coverFailed,
+            coverFile = container.covers::file,
+            onPickCover = { picturePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            onCoverFromFile = model::coverFromFile,
+            catalog = catalogState,
+            hasKey = googleKey != null,
+            clues = clues,
+            onLookInside = catalog::lookInside,
+            onSearch = catalog::search,
+            onSearchText = catalog::searchText,
+            // The words are in the form at once, and the picture comes when it has arrived.
+            onChoose = { book -> if (book.picture == null) catalog.close() else catalog.choose(book, model::chooseCover) },
+            onCloseCatalog = catalog::close,
+            onSave = { entered -> model.save(entered, onSaved) },
+            onBack = onBack,
+            contentPadding = contentPadding,
+            searchFirst = searchFirst,
         )
     }
 }

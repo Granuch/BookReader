@@ -32,6 +32,23 @@ class MigrationTest {
         database.close()
     }
 
+    @Test fun theEleventhVersionKeepsAnnotationsAndLearnsWhatStaysAsItIs() = runBlocking {
+        val file = File(directory, "library.db")
+        OldDatabase.create(file, version = 11)
+        val database = AppDatabase.open(context, file.path)
+        val library = database.library()
+        assertEquals(BookCorrectionEntity(7, title = "Исправлено", annotation = "Другое"), library.correction(7))
+        assertEquals(emptyList<Long>(), library.leftAsIs().first())
+        library.leaveAsIs(7)
+        library.inherit(from = 7, to = 8)
+        assertEquals("A new version of the book takes it over", listOf(7L, 8L), library.leftAsIs().first().sorted())
+        library.removeFavorite(7)
+        library.removeOwnCover(7)
+        library.removeCorrection(7)
+        OldDatabase.check(database, shelves = "5")
+        database.close()
+    }
+
     @Test fun theTenthVersionKeepsFavoritesAndCoversAndLearnsAnnotations() = runBlocking {
         val file = File(directory, "library.db")
         OldDatabase.create(file, version = 10)

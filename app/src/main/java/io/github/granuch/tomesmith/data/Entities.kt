@@ -91,6 +91,13 @@ data class BookDirectionEntity(@PrimaryKey val bookId: Long, val direction: Read
 )
 data class VersionKeptEntity(@PrimaryKey val bookId: Long)
 
+/** A book without a title or an author that the user wants to leave like that. */
+@Entity(
+    tableName = "left_as_is",
+    foreignKeys = [ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["bookId"])],
+)
+data class LeftAsIsEntity(@PrimaryKey val bookId: Long)
+
 /** A shelf made by the user. */
 @Entity(tableName = "shelf", indices = [Index("name", unique = true)])
 data class ShelfEntity(@PrimaryKey(autoGenerate = true) val id: Long = 0, val name: String)

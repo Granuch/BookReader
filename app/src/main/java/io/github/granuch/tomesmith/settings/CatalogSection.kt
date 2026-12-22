@@ -15,15 +15,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.ui.ActionButton
 
-/** A second catalogue for books without data. The key itself is never shown again. */
+/** The way to the [bare] books without data, and a second catalogue for them. The key itself is never shown again. */
 @Composable
-fun CatalogSection(hasKey: Boolean, onKey: (String) -> Unit) {
+fun CatalogSection(hasKey: Boolean, bare: Int, onReview: () -> Unit, onKey: (String) -> Unit) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    if (bare > 0) {
+        Text(pluralStringResource(R.plurals.review_found, bare, bare), color = quiet)
+        Spacer(Modifier.height(12.dp))
+        ActionButton(stringResource(R.string.review_begin), onReview)
+        Spacer(Modifier.height(20.dp))
+    }
     Text(stringResource(if (hasKey) R.string.catalog_key_there else R.string.catalog_key_about), color = quiet)
     Spacer(Modifier.height(12.dp))
     if (hasKey) {

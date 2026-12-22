@@ -72,8 +72,10 @@ fun CorrectionScreen(
     onSave: (BookFields) -> Unit,
     onBack: () -> Unit,
     contentPadding: PaddingValues,
+    /** Begins with the search instead of the form. */
+    searchFirst: Boolean = false,
 ) {
-    var searching by rememberSaveable { mutableStateOf(false) }
+    var searching by rememberSaveable { mutableStateOf(searchFirst) }
     val title = rememberTextFieldState(form.current.title)
     val authors = rememberTextFieldState(form.current.authors)
     val series = rememberTextFieldState(form.current.series)
