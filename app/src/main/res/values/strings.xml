@@ -7,7 +7,7 @@
     <string name="tab_settings">Settings</string>
 
     <string name="choose_folder_title">Where are your books?</string>
-    <string name="choose_folder_text">Choose the folder with your FB2 and EPUB files. Tomesmith looks into its subfolders too, and changes nothing in it unless you delete a book yourself.</string>
+    <string name="choose_folder_text">Choose the folder with your FB2, EPUB and TXT files. Tomesmith looks into its subfolders too, and changes nothing in it unless you delete a book yourself.</string>
     <string name="choose_folder">Choose folder</string>
 
     <plurals name="book_count">
@@ -16,7 +16,7 @@
     </plurals>
     <string name="reading_folder">Looking for books…</string>
     <string name="no_books_title">No books here yet</string>
-    <string name="no_books_text">There are no FB2 or EPUB files in the folder “%1$s”. Add some, or choose another folder in the settings.</string>
+    <string name="no_books_text">There are no FB2, EPUB or TXT files in the folder “%1$s”. Add some, or choose another folder in the settings.</string>
     <string name="percent_read">%1$d%% read</string>
 
     <string name="library_search">Title, author or series</string>
@@ -71,6 +71,18 @@
     <!-- Format and size of a file, for example "EPUB, 1.4 MB". -->
     <string name="file_mb">%1$s, %2$.1f MB</string>
     <string name="file_kb">%1$s, %2$d KB</string>
+    <!-- How a plain text is stored, for example "Encoding: Automatic". -->
+    <string name="encoding">Encoding: %1$s</string>
+    <string name="encoding_title">Encoding</string>
+    <string name="encoding_about">Choose another one when the text shows strange letters.</string>
+    <string name="encoding_auto">Automatic</string>
+    <string name="encoding_utf8">Unicode (UTF-8)</string>
+    <string name="encoding_utf16le">Unicode (UTF-16)</string>
+    <string name="encoding_utf16be">Unicode (UTF-16, reversed)</string>
+    <string name="encoding_1251">Cyrillic, Windows (1251)</string>
+    <string name="encoding_koi8">Cyrillic, KOI8</string>
+    <string name="encoding_dos">Cyrillic, DOS (866)</string>
+    <string name="encoding_1252">Western Europe (1252)</string>
     <string name="delete">Delete</string>
     <string name="delete_book">Delete the book</string>
     <string name="delete_title">Delete “%1$s”?</string>

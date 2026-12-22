@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
@@ -45,6 +46,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.granuch.tomesmith.R
+import io.github.granuch.tomesmith.book.BookFormat
+import io.github.granuch.tomesmith.book.TextEncoding
 import io.github.granuch.tomesmith.data.BookFileEntity
 import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.isOwn
@@ -65,6 +68,7 @@ fun BookScreen(
     onStatus: (BookStatus) -> Unit,
     onShelf: (Long, Boolean) -> Unit,
     onNewShelf: () -> Unit,
+    onEncoding: (TextEncoding?) -> Unit,
     onCorrect: () -> Unit,
     onRemove: () -> Unit,
     onBack: () -> Unit,
@@ -94,6 +98,7 @@ fun BookScreen(
                 }
             }
             Facts(details)
+            if (book.format == BookFormat.TXT) Encoding(details.encoding, onEncoding)
             RemoveButton(details, onRemove)
             Spacer(Modifier.height(24.dp))
         }
@@ -176,6 +181,47 @@ private fun Fact(name: String, value: String, note: String? = null) {
         }
     }
 }
+
+/** For a text that shows strange letters. */
+@Composable
+private fun Encoding(current: TextEncoding?, onChoose: (TextEncoding?) -> Unit) {
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    Spacer(Modifier.height(12.dp))
+    TextButton({ choosing = true }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.encoding, stringResource(current.label))) }
+    if (!choosing) return
+    AlertDialog(
+        onDismissRequest = { choosing = false },
+        confirmButton = { TextButton({ choosing = false }) { Text(stringResource(R.string.close)) } },
+        title = { Text(stringResource(R.string.encoding_title), style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
+                Text(stringResource(R.string.encoding_about), Modifier.padding(bottom = 8.dp))
+                for (encoding in listOf(null) + TextEncoding.entries) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(encoding == current, role = Role.RadioButton, onClick = { onChoose(encoding); choosing = false }),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(encoding == current, onClick = null)
+                        Text(stringResource(encoding.label), color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+        },
+    )
+}
+
+private val TextEncoding?.label: Int
+    get() = when (this) {
+        null -> R.string.encoding_auto
+        TextEncoding.UTF_8 -> R.string.encoding_utf8
+        TextEncoding.UTF_16LE -> R.string.encoding_utf16le
+        TextEncoding.UTF_16BE -> R.string.encoding_utf16be
+        TextEncoding.WINDOWS_1251 -> R.string.encoding_1251
+        TextEncoding.KOI8 -> R.string.encoding_koi8
+        TextEncoding.DOS -> R.string.encoding_dos
+        TextEncoding.WINDOWS_1252 -> R.string.encoding_1252
+    }
 
 /** Names every file that goes, because the user cannot get them back here. */
 @Composable

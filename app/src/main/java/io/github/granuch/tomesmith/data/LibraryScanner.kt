@@ -4,6 +4,7 @@ import android.util.Log
 import io.github.granuch.tomesmith.book.BookError
 import io.github.granuch.tomesmith.book.BookException
 import io.github.granuch.tomesmith.book.BookFormat
+import io.github.granuch.tomesmith.book.MIN_TEXT_BYTES
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -29,7 +30,7 @@ class LibraryScanner(
         withContext(Dispatchers.IO) {
             // A scan that was killed leaves its temporary copy behind.
             temporary.deleteRecursively()
-            val found = folder.list().filter { formatOf(it.name) != null }
+            val found = folder.list().filter { isBook(it) }
             val known = library.files().filter { !it.isOwn }.associateBy { it.documentId }
             val outdated = indexer.outdated()
 
@@ -77,11 +78,19 @@ class LibraryScanner(
     companion object {
         private const val TAG = "LibraryScanner"
 
+        /** Folders often contain small text files that no one wants to see among books. */
+        private fun isBook(file: FolderFile): Boolean = when (formatOf(file.name)) {
+            null -> false
+            BookFormat.TXT -> file.size >= MIN_TEXT_BYTES
+            else -> true
+        }
+
         fun formatOf(name: String): BookFormat? {
             val lower = name.lowercase()
             return when {
                 lower.endsWith(".fb2") || lower.endsWith(".fb2.zip") -> BookFormat.FB2
                 lower.endsWith(".epub") -> BookFormat.EPUB
+                lower.endsWith(".txt") -> BookFormat.TXT
                 else -> null
             }
         }

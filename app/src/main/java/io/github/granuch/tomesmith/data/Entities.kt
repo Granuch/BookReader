@@ -6,6 +6,7 @@ import androidx.room3.Index
 import androidx.room3.PrimaryKey
 import io.github.granuch.tomesmith.book.BookError
 import io.github.granuch.tomesmith.book.BookFormat
+import io.github.granuch.tomesmith.book.TextEncoding
 
 enum class BookStatus { PLANNED, READING, FINISHED, DROPPED }
 
@@ -65,6 +66,13 @@ data class SeriesEntity(@PrimaryKey(autoGenerate = true) val id: Long = 0, val n
 
 @Entity(tableName = "book_genre", primaryKeys = ["bookId", "genre"])
 data class BookGenreEntity(val bookId: Long, val genre: String)
+
+/** The encoding of a plain text, chosen by the user because it was not recognized. */
+@Entity(
+    tableName = "book_encoding",
+    foreignKeys = [ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["bookId"])],
+)
+data class BookEncodingEntity(@PrimaryKey val bookId: Long, val encoding: TextEncoding)
 
 /** A shelf made by the user. */
 @Entity(tableName = "shelf", indices = [Index("name", unique = true)])

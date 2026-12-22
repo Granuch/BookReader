@@ -9,6 +9,7 @@ import java.util.zip.ZipFile
  * that only means "some file". Returns null when it is not a book that the app can read.
  */
 fun detectFormat(file: File): BookFormat? {
+    if (file.length() < 2) return null
     val start = file.inputStream().use { input ->
         val buffer = ByteArray(8 * 1024)
         buffer.copyOf(input.read(buffer).coerceAtLeast(0))
@@ -29,5 +30,20 @@ fun detectFormat(file: File): BookFormat? {
     }
     // The name of the root element is plain Latin in every encoding; UTF-16 only adds zeros.
     val text = String(start.filter { it != 0.toByte() }.toByteArray(), Charsets.ISO_8859_1)
-    return if ("<FictionBook" in text || ":FictionBook" in text) BookFormat.FB2 else null
+    return when {
+        "<FictionBook" in text || ":FictionBook" in text -> BookFormat.FB2
+        // Web pages and other marked files would show their marks.
+        text.trimStart().removePrefix("\u00EF\u00BB\u00BF").startsWith('<') -> null
+        file.length() >= MIN_TEXT_BYTES && isPlainText(start) -> BookFormat.TXT
+        else -> null
+    }
+}
+
+/** A few words are a note or a log and not a book. */
+internal const val MIN_TEXT_BYTES = 4 * 1024L
+
+/** Pictures, programs and archives are full of control characters. */
+private fun isPlainText(start: ByteArray): Boolean {
+    val text = decode(start, detectEncoding(start))
+    return text.count { it < ' ' && it !in "\n\r\t\u000C" || it == '\uFFFD' } <= text.length / 200
 }

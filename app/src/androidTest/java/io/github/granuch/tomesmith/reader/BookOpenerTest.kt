@@ -6,8 +6,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.granuch.tomesmith.book.BookException
 import io.github.granuch.tomesmith.book.EpubParser
 import io.github.granuch.tomesmith.book.Fb2Parser
+import io.github.granuch.tomesmith.book.TextEncoding
 import io.github.granuch.tomesmith.data.AppDatabase
 import io.github.granuch.tomesmith.data.BookCorrectionEntity
+import io.github.granuch.tomesmith.data.BookEncodingEntity
 import io.github.granuch.tomesmith.data.BookFolder
 import io.github.granuch.tomesmith.data.BookIndexer
 import io.github.granuch.tomesmith.data.BookStatus
@@ -113,6 +115,18 @@ class BookOpenerTest {
         assertEquals("A broken file", TransferPlan(emptyList(), 1, missing = 1), transfer.prepare(listOf(ForeignProgress(sha1(), 5, 5, 9))) { _, _ -> })
         allowed = false
         assertEquals("The file is out of reach", TransferPlan(emptyList(), 1, missing = 1), transfer.prepare(listOf(ForeignProgress(hash, 5, 5, 9))) { _, _ -> })
+    }
+
+    @Test fun theChosenEncodingOfATextIsUsed() = runBlocking {
+        settings.setFolder("folder")
+        folder.put("1", "a.txt", "Из города выехала бричка.\n".repeat(200))
+        LibraryScanner(database.library(), indexer, File(directory, "tmp")).scan(folder)
+        val id = database.library().books().first().single().id
+        assertTrue("Из города" in opener.open(id).use { it.content.parts[0].html })
+        database.library().saveEncoding(BookEncodingEntity(id, TextEncoding.WINDOWS_1251))
+        assertFalse("Из города" in opener.open(id).use { it.content.parts[0].html })
+        database.library().removeEncoding(id)
+        assertTrue("Из города" in opener.open(id).use { it.content.parts[0].html })
     }
 
     @Test fun anOpenedBookOpensAgainWithoutTheFolder() = runBlocking {

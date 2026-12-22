@@ -36,6 +36,8 @@
                 <data android:mimeType="application/x-fb2" />
                 <data android:mimeType="application/x-zip-compressed-fb2" />
                 <data android:mimeType="text/fb2+xml" />
+                <!-- Not for "Share": there it would also offer to take pieces of text. -->
+                <data android:mimeType="text/plain" />
                 <!-- Android does not know FB2 and calls it "some file"; the content decides later. -->
                 <data android:mimeType="application/octet-stream" />
             </intent-filter>
@@ -49,6 +51,7 @@
                 <data android:mimeType="*/*" />
                 <data android:pathSuffix=".epub" />
                 <data android:pathSuffix=".fb2" />
+                <data android:pathSuffix=".txt" />
                 <data android:pathSuffix=".fb2.zip" />
             </intent-filter>
             <!-- "Share". -->
