@@ -18,6 +18,7 @@ import java.io.ByteArrayOutputStream
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import org.json.JSONArray
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -215,6 +216,60 @@ class BookPagerViewTest {
         }
     }
 
+    /** A tap at the place in the middle of [area], moved by ([dx], [dy]) dp. */
+    private fun tap(area: List<Double>, dx: Float = 0f, dy: Float = 0f) = main {
+        val density = activity.resources.displayMetrics.density
+        val start = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(start, start + 20, action, ((area[0] + area[2] / 2 + dx) * density).toFloat(), ((area[1] + area[3] / 2 + dy) * density).toFloat(), 0)
+            pager.dispatchTouchEvent(event)
+            event.recycle()
+        }
+    }
+
+    @Test fun linksAreTappedOnEveryPageAndTheRestTurnsPages() {
+        val out = ContentBuilder()
+        repeat(60) { i ->
+            out.startBlock(ContentBuilder.Block.PARAGRAPH)
+            out.text("Дорога тянулась по холмам")
+            out.startLink("note $i & \"more\"", raised = true)
+            out.text("$i")
+            out.endStyle()
+            out.text(", и бричка медленно катилась вдоль поля, пока солнце не опустилось за далёкую мельницу.")
+            out.anchor("note $i & \"more\"")
+        }
+        val content = out.build(emptyMap(), "ru")
+        assertEquals(60, content.places.size)
+        val tapped = LinkedBlockingQueue<String>()
+        open(content, 0)
+        main { pager.onLink = { tapped += it } }
+        var page = next().first
+        var links = 0
+        while (true) {
+            val answer = LinkedBlockingQueue<String>()
+            main { (pager.getChildAt(pager.childCount - 1) as WebView).evaluateJavascript(LINKS) { answer += it } }
+            val visible = JSONArray(answer.poll(20, TimeUnit.SECONDS))
+            for (i in 0 until visible.length()) {
+                val link = visible.getJSONArray(i)
+                val area = List(4) { link.getDouble(it + 1) }
+                tap(area)
+                // The mark is smaller than a finger.
+                tap(area, dx = 5f, dy = -8f)
+                repeat(2) { assertEquals(link.getString(0), tapped.poll(5, TimeUnit.SECONDS)) }
+                links++
+            }
+            if (page.end == content.length) break
+            main { pager.turn(1) }
+            page = next().first
+        }
+        assertEquals(60, links)
+        assertEquals(null, shown.poll(300, TimeUnit.MILLISECONDS))
+        // Below the last paragraph there is nothing but the edge that turns the page.
+        tap(listOf(5.0, pager.height / activity.resources.displayMetrics.density - 20.0, 0.0, 0.0))
+        assertEquals(page.start, next().first.end)
+        assertEquals(0, tapped.size)
+    }
+
     @Test fun aJumpShowsThePageWithTheChosenPlace() {
         val content = text(parts = 4, paragraphs = 40)
         open(content, 0)
@@ -331,12 +386,15 @@ class BookPagerViewTest {
     }
 
     @Test fun aPartWithoutTextIsAFailureAndNotAPage() {
-        open(BookContent(listOf(BookPart("<div class=\"gap\"></div>", 0, 100)), emptyList(), emptyMap(), null), 0)
+        open(BookContent(listOf(BookPart("<div class=\"gap\"></div>", 0, 100)), emptyList(), emptyMap(), emptyMap(), null), 0)
         assertNotNull(failures.poll(20, TimeUnit.SECONDS))
         assertEquals(0, shown.size)
     }
 
     private companion object {
+        const val LINKS = "[].map.call(document.querySelectorAll('a[data-t]'),function(e){var r=e.getClientRects()[0];return [e.dataset.t,r.left,r.top,r.width,r.height]})" +
+            ".filter(function(r){return r[1]>=0&&r[1]<innerWidth})"
+
         /** Where the text begins in all paragraphs that cross the middle of the screen. */
         const val EDGES = "[].concat.apply([],[].map.call(document.querySelectorAll('[data-o]'),function(e){var p=parseFloat(getComputedStyle(e).paddingLeft);" +
             "return [].map.call(e.getClientRects(),function(r){return [r.left+p,r.right]})}))" +

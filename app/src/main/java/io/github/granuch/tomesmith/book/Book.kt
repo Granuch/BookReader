@@ -25,10 +25,16 @@ class BookPart(val html: String, val start: Int, val length: Int)
 
 data class Chapter(val title: String, val start: Int, val depth: Int)
 
+/**
+ * Links in the text carry the name of their target in `data-t`. [notes] has the texts of footnotes by
+ * that name, and [places] the characters that links lead to. A footnote that is also a part of the
+ * text is in both.
+ */
 class BookContent(
     val parts: List<BookPart>,
     val chapters: List<Chapter>,
     val notes: Map<String, String>,
+    val places: Map<String, Int>,
     val language: String?,
 ) {
     val length: Int = parts.lastOrNull()?.let { it.start + it.length } ?: 0

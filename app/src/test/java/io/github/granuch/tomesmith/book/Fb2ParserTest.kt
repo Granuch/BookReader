@@ -103,8 +103,23 @@ class Fb2ParserTest {
                 "<body name=\"notes\"><section id=\"n1\"><title><p>1</p></title><p>Meaning.</p></section></body>",
         )
         assertEquals(mapOf("n1" to "Meaning."), content.notes)
-        assertTrue(content.parts.single().html.contains("data-note=\"n1\">[1]</a>"))
+        assertTrue(content.parts.single().html.contains("<a class=\"note\" data-t=\"n1\">[1]</a>"))
         assertEquals("Word[1] end", content.parts.single().plainText())
+        // The notes of an FB2 are not a part of the text.
+        assertEquals(emptyMap<String, Int>(), content.places)
+    }
+
+    @Test fun linksLeadToPlacesInTheText() {
+        val content = content(
+            "<body><section><p>See <a l:href=\"#two\">chapter two</a>, <a l:href=\"#p\">this</a>, <a l:href=\"#gone\">lost</a> and <a l:href=\"https://a.b\">web</a></p></section>" +
+                "<section id=\"two\"><title><p>Two</p></title><p>Text</p><p id=\"p\">Here</p></section></body>",
+        )
+        val text = content.parts.single().plainText()
+        assertEquals(mapOf("two" to text.indexOf("Two"), "p" to text.indexOf("Here")), content.places)
+        val html = content.parts.single().html
+        assertTrue(html.contains("<a data-t=\"two\">chapter two</a>"))
+        assertTrue(html.contains("<a>lost</a>"))
+        assertFalse(html.contains("a.b"))
     }
 
     @Test fun passesPicturesOn() {

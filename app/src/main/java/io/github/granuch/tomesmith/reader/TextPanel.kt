@@ -146,17 +146,10 @@ private fun Themes(current: PageTheme, onChoose: (PageTheme) -> Unit) {
 
 @Composable
 private fun Fonts(text: TextSettings, ownFont: File?, onChange: ((TextSettings) -> TextSettings) -> Unit, onChooseFont: () -> Unit) {
-    val assets = LocalContext.current.assets
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp).selectableGroup()) {
         for (font in TextFont.entries) {
             if (font == TextFont.OWN && ownFont == null) continue
-            val family = remember(font, ownFont) {
-                when {
-                    font.regular != null -> FontFamily(Font("fonts/${font.regular}", assets))
-                    font == TextFont.OWN && ownFont != null -> FontFamily(Font(ownFont))
-                    else -> FontFamily.Serif
-                }
-            }
+            val family = fontFamily(font, ownFont)
             val selected = font == text.font
             val line = MaterialTheme.colorScheme.primary
             Box(
@@ -184,6 +177,19 @@ private fun Fonts(text: TextSettings, ownFont: File?, onChange: ((TextSettings) 
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.labelLarge,
             )
+        }
+    }
+}
+
+/** The font of the text for use outside the page. */
+@Composable
+internal fun fontFamily(font: TextFont, ownFont: File?): FontFamily {
+    val assets = LocalContext.current.assets
+    return remember(font, ownFont) {
+        when {
+            font.regular != null -> FontFamily(Font("fonts/${font.regular}", assets))
+            font == TextFont.OWN && ownFont != null -> FontFamily(Font(ownFont))
+            else -> FontFamily.Serif
         }
     }
 }

@@ -77,6 +77,44 @@ class EpubParserTest {
         assertEquals(listOf(Chapter("Lost", 20, 0), Chapter("Old", 26, 0)), content.chapters)
     }
 
+    private fun linked(first: String, second: String) =
+        parser.content(epub(container, opf(), "OEBPS/text/a one.xhtml" to "<html><body>$first</body></html>", "OEBPS/text/b.xhtml" to "<html><body>$second</body></html>"))
+
+    @Test fun findsFootnotesInAnotherFile() {
+        val content = linked(
+            "<p id=\"r1\">Word<sup><a href=\"b.xhtml#n1\">1</a></sup> and <a id=\"r2\" href=\"b.xhtml#n2\">[2]</a> end</p>",
+            "<h2>Notes</h2><p id=\"n1\"><a href=\"a%20one.xhtml#r1\">1</a>. First <i>note</i>.</p><div id=\"n2\"><p><a href=\"a%20one.xhtml#r2\">[2]</a> Second</p><p>goes on. <a href=\"a%20one.xhtml#r2\">↩</a></p></div>",
+        )
+        assertEquals(mapOf("OEBPS/text/b.xhtml#n1" to "First note.", "OEBPS/text/b.xhtml#n2" to "Second\ngoes on."), content.notes)
+        val text = content.parts.single().plainText()
+        // The way back from a footnote is a link, not another footnote.
+        assertEquals(0, content.places["OEBPS/text/a one.xhtml#r1"])
+        assertEquals(text.indexOf("[2] end"), content.places["OEBPS/text/a one.xhtml#r2"])
+        assertEquals(text.indexOf("1. First"), content.places["OEBPS/text/b.xhtml#n1"])
+        val html = content.parts.single().html
+        // Already raised by the book itself.
+        assertTrue(html.contains("<sup><a data-t=\"OEBPS/text/b.xhtml#n1\">1</a></sup>"))
+        assertTrue(html.contains("<a class=\"note\" data-t=\"OEBPS/text/b.xhtml#n2\">[2]</a>"))
+        content.parts.single().assertOffsets(text)
+    }
+
+    @Test fun findsMarkedFootnotesAndTextBelowTheNumber() {
+        val content = linked(
+            "<p>One<a epub:type=\"noteref\" href=\"#x\">see note</a>, two<a href=\"#y\">*</a>, three<a href=\"#z\">3</a></p>" +
+                "<aside id=\"x\" epub:type=\"footnote\"><h4>Title</h4><p>Marked.</p></aside><p id=\"y\">*</p><p>Below.</p><p><a id=\"z\"></a>3) Inside.</p>",
+            "<p>Text</p>",
+        )
+        val file = "OEBPS/text/a one.xhtml"
+        assertEquals(mapOf("$file#x" to "Title\nMarked.", "$file#y" to "Below.", "$file#z" to "3) Inside."), content.notes)
+    }
+
+    @Test fun aNumberThatLeadsToAChapterIsALink() {
+        val content = linked("<p>Chapters: <a href=\"b.xhtml#c\">1</a>, <a href=\"b.xhtml\">2</a>, <a href=\"gone.xhtml#c\">3</a></p>", "<div id=\"c\"><h2>Two</h2><p>Text</p></div>")
+        assertEquals(emptyMap<String, String>(), content.notes)
+        assertEquals(mapOf("OEBPS/text/b.xhtml#c" to 17, "OEBPS/text/b.xhtml" to 17), content.places)
+        assertFalse(content.parts.single().html.contains("gone.xhtml"))
+    }
+
     @Test fun usesHeadingsWithoutContents() {
         assertEquals(listOf("One", "Two"), parser.content(epub(container, opf(), one, two)).chapters.map { it.title })
     }
