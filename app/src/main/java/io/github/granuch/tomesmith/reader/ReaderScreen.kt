@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
@@ -62,8 +63,10 @@ import androidx.core.view.WindowInsetsControllerCompat
 import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.book.SearchResult
 import io.github.granuch.tomesmith.settings.TextSettings
+import io.github.granuch.tomesmith.stats.Speed
 import io.github.granuch.tomesmith.ui.ActionButton
 import io.github.granuch.tomesmith.ui.PageColors
+import io.github.granuch.tomesmith.ui.duration
 import io.github.granuch.tomesmith.ui.isDark
 import io.github.granuch.tomesmith.ui.message
 import io.github.granuch.tomesmith.ui.pageText
@@ -81,6 +84,7 @@ private const val SCREEN_ON_MS = 5 * 60_000L
 fun ReaderScreen(
     state: ReaderState,
     place: Place,
+    speed: Speed?,
     look: Look,
     @StringRes fontError: Int?,
     fonts: FontStore,
@@ -96,7 +100,7 @@ fun ReaderScreen(
     when (state) {
         ReaderState.Loading -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         is ReaderState.Failed -> Failure(state, onBack)
-        is ReaderState.Ready -> OpenedBook(state, place, look, fontError, fonts, onPage, onJump, onJumpBack, onFailure, onText, onBrightness, onChooseFont, onBack)
+        is ReaderState.Ready -> OpenedBook(state, place, speed, look, fontError, fonts, onPage, onJump, onJumpBack, onFailure, onText, onBrightness, onChooseFont, onBack)
     }
 }
 
@@ -122,6 +126,7 @@ private fun Failure(state: ReaderState.Failed, onBack: () -> Unit) {
 private fun OpenedBook(
     state: ReaderState.Ready,
     place: Place,
+    speed: Speed?,
     look: Look,
     @StringRes fontError: Int?,
     fonts: FontStore,
@@ -236,7 +241,7 @@ private fun OpenedBook(
                 },
             )
             Box {
-                Progress(state, place, jumpBack)
+                Progress(state, place, speed, jumpBack)
                 if (overlay == Overlay.FOUND) {
                     FoundBar(
                         selected = selectedHit,
@@ -348,7 +353,7 @@ private fun ClockAndBattery() {
 
 /** The line below the page. Right after a jump it also offers the way back. */
 @Composable
-private fun Progress(state: ReaderState.Ready, place: Place, onJumpBack: () -> Unit) {
+private fun Progress(state: ReaderState.Ready, place: Place, speed: Speed?, onJumpBack: () -> Unit) {
     val length = state.book.content.length
     // The empty texts keep the height while the first page is not there yet.
     val shown = place.page != null
@@ -368,6 +373,14 @@ private fun Progress(state: ReaderState.Ready, place: Place, onJumpBack: () -> U
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = style,
                 )
+                // The way back after a jump needs this place.
+                if (place.page != null && speed != null && percentAt(place, length) < 100 && !(place.returnTo != null && place.justJumped)) {
+                    val end = segmentEnd(state.segments, place.offset, length)
+                    if (state.segments.size > 1 && end < length) {
+                        Text(stringResource(R.string.left_in_chapter, duration(speed.timeFor(end - place.offset))), Modifier.weight(1f, fill = false).padding(start = 8.dp), overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, style = style)
+                    }
+                    Text(stringResource(R.string.left_in_book, duration(speed.timeFor(length - place.offset))), Modifier.padding(horizontal = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, style = style)
+                }
                 Text(if (!shown) "" else stringResource(R.string.percent, percentAt(place, length)), fontWeight = FontWeight.Bold, style = style)
             }
         }

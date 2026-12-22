@@ -32,11 +32,11 @@ class ReadingRecorder(
     /**
      * [offset] is the place to return to. It differs from the start of [page] when the book was only
      * opened: with another font the page starts earlier, and saving that would move the place back
-     * a little every time.
+     * a little every time. After [limitMs] on one page the time does not count any more.
      */
-    fun pageShown(bookId: Long, page: Page, offset: Int, length: Int, turned: Boolean) {
+    fun pageShown(bookId: Long, page: Page, offset: Int, length: Int, turned: Boolean, limitMs: Long = Visit.IDLE_MS) {
         val time = now()
-        save(timer.show(bookId, page))
+        save(timer.show(bookId, page, limitMs))
         scope.launch {
             mutex.withLock {
                 reading.savePosition(ReadingPositionEntity(bookId, offset, length, time))

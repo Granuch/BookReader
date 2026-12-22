@@ -199,6 +199,20 @@
     <string name="by_day">Day by day</string>
     <string name="by_month">Month by month</string>
     <string name="calendar_hint">Minutes of reading. Tap a day to see more.</string>
+    <string name="session_hint">Tap a session that was recorded by mistake to delete it.</string>
+    <string name="session_delete">Delete this session?</string>
+    <!-- The time of the day, the book and the length. -->
+    <string name="session_delete_text">%1$s, %2$s, %3$s. It disappears from the statistics and cannot be brought back. Your place in the book stays.</string>
+    <string name="reading_now">Reading now</string>
+    <!-- The rest of a book, for example "2 h 50 min left". -->
+    <string name="time_left">%1$s left</string>
+    <string name="at_your_pace">at your usual pace</string>
+    <string name="finished_today">Finished today</string>
+    <!-- With a day of the week or a date. -->
+    <string name="finished_by">Finished by %1$s</string>
+    <!-- Below the page of a book, so they have to be short. -->
+    <string name="left_in_chapter">%1$s to chapter end</string>
+    <string name="left_in_book">%1$s to finish</string>
     <string name="time_of_day">Time of day</string>
     <!-- The value of the highest bar of a chart. -->
     <string name="chart_highest">up to %1$s</string>

@@ -12,17 +12,22 @@ data class Visit(
     val openedAt: Long,
     val shownMs: Long,
     val page: Page,
+    /** Whoever stays longer has put the phone down. */
+    val limitMs: Long = IDLE_MS,
 ) {
     /** The part of the time that counts as reading. */
     val countedMs: Long
-        get() = if (shownMs < SHORTEST_MS) 0 else shownMs.coerceAtMost(IDLE_MS)
+        get() = if (shownMs < SHORTEST_MS) 0 else shownMs.coerceAtMost(limitMs)
 
     companion object {
         /** Whoever leaves a page faster is looking for something, not reading. */
         const val SHORTEST_MS = 3_000L
 
-        /** Whoever stays longer has put the phone down. The same limit as in KOReader. */
+        /** The limit while nobody knows how fast the user reads. The same as in KOReader. */
         const val IDLE_MS = 2 * 60_000L
+
+        /** Three times as long as this page usually takes. [usualMs] is null while that is not known. */
+        fun limitFor(usualMs: Long?): Long = usualMs?.let { (3 * it).coerceIn(30_000L, 5 * 60_000L) } ?: IDLE_MS
     }
 }
 
@@ -43,12 +48,12 @@ class PageTimer(private val elapsed: () -> Long, private val now: () -> Long) {
     private var visible = false
 
     /** A new page is on the screen. Returns the previous one. */
-    fun show(bookId: Long, page: Page): Visit? {
+    fun show(bookId: Long, page: Page, limitMs: Long = Visit.IDLE_MS): Visit? {
         // The same page is reported again when only its look has changed.
         if (visit?.bookId == bookId && visit?.page == page) return null
         val finished = measured()
         if (sessionBook != bookId) startSession(bookId)
-        startVisit(bookId, page)
+        startVisit(bookId, page, limitMs)
         return finished
     }
 
@@ -60,7 +65,7 @@ class PageTimer(private val elapsed: () -> Long, private val now: () -> Long) {
         pausedAt = null
         if (interrupted != null && away != null && away > SESSION_GAP_MS) {
             startSession(interrupted.bookId)
-            startVisit(interrupted.bookId, interrupted.page)
+            startVisit(interrupted.bookId, interrupted.page, interrupted.limitMs)
         }
         visibleSince = elapsed()
     }
@@ -91,8 +96,8 @@ class PageTimer(private val elapsed: () -> Long, private val now: () -> Long) {
         sessionStartedAt = now()
     }
 
-    private fun startVisit(bookId: Long, page: Page) {
-        visit = Visit(++visits, session, bookId, sessionStartedAt, now(), 0, page)
+    private fun startVisit(bookId: Long, page: Page, limitMs: Long) {
+        visit = Visit(++visits, session, bookId, sessionStartedAt, now(), 0, page, limitMs)
         visibleSince = if (visible) elapsed() else null
     }
 

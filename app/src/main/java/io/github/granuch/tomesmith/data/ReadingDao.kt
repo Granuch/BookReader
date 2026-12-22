@@ -6,9 +6,13 @@ import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Update
 import androidx.room3.Upsert
+import io.github.granuch.tomesmith.book.BookFormat
 import kotlinx.coroutines.flow.Flow
 
 data class ReadTime(val bookId: Long, val zone: String, val startedAt: Long, val readMs: Long)
+
+/** How much of a book was read, in characters or in pages of a PDF, and how long it took. */
+data class BookPace(val bookId: Long, val format: BookFormat, val length: Long, val readMs: Long)
 
 data class SessionTime(val id: Long, val bookId: Long, val zone: String, val startedAt: Long, val readMs: Long)
 
@@ -67,6 +71,24 @@ interface ReadingDao {
 
     @Update
     suspend fun updateVisit(visit: PageVisitEntity)
+
+    /**
+     * Counts the whole time of a page and not only the part that counts as reading: otherwise the limit
+     * for idle time would decide about the speed that it depends on. After five minutes nobody was there.
+     */
+    @Query(
+        """
+        SELECT s.bookId, b.format, SUM(v.endOffset - v.startOffset) AS length, SUM(v.shownMs) AS readMs
+        FROM page_visit v JOIN reading_session s ON s.id = v.sessionId JOIN book b ON b.id = s.bookId
+        WHERE v.countedMs > 0 AND v.shownMs <= 300000
+        GROUP BY s.bookId
+        """,
+    )
+    fun paces(): Flow<List<BookPace>>
+
+    /** Removes a session with its pages. The place in the book stays. */
+    @Query("DELETE FROM reading_session WHERE id = :id")
+    suspend fun deleteSession(id: Long)
 
     /** Sessions in which something was really read. */
     @Query(

@@ -96,5 +96,8 @@ fun chapterSegments(chapters: List<Chapter>, length: Int): List<Int> {
     return listOf(0)
 }
 
+/** Where the segment with the character [offset] ends. */
+fun segmentEnd(segments: List<Int>, offset: Int, length: Int): Int = segments.firstOrNull { it > offset } ?: length
+
 /** Index of the segment with the character [offset]. */
 fun segmentAt(segments: List<Int>, offset: Int): Int = segments.indexOfLast { it <= offset }.coerceAtLeast(0)

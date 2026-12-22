@@ -1,5 +1,8 @@
 package io.github.granuch.tomesmith.stats
 
+import io.github.granuch.tomesmith.book.BookFormat
+import io.github.granuch.tomesmith.data.BookPace
+import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.LibraryBook
 import io.github.granuch.tomesmith.data.ReadTime
 import io.github.granuch.tomesmith.data.SessionTime
@@ -44,10 +47,13 @@ class Moment(val bookId: Long, val date: LocalDate, val quarter: Int, val readMs
 /** Reading without a long break. */
 data class Session(val id: Long, val book: LibraryBook, val start: LocalDateTime, val readMs: Long)
 
+/** [leftMs] and [finish] are null while nobody can say. */
+data class CurrentBook(val book: LibraryBook, val leftMs: Long?, val finish: LocalDate?)
+
 data class BookTime(val book: LibraryBook, val readMs: Long)
 
 /** Everything that was ever read. */
-class History(times: List<ReadTime>, books: List<LibraryBook>, sessions: List<SessionTime>) {
+class History(times: List<ReadTime>, books: List<LibraryBook>, sessions: List<SessionTime>, private val paces: List<BookPace> = emptyList()) {
     private val zones = HashMap<String, ZoneId>()
     private val byId = books.associateBy { it.id }
 
@@ -62,6 +68,17 @@ class History(times: List<ReadTime>, books: List<LibraryBook>, sessions: List<Se
 
     /** The first day with a book, or null when nothing was read yet. */
     val firstDay: LocalDate? = moments.minOfOrNull { it.date }
+
+    /** The five books that were read last and are not over yet. */
+    fun current(today: LocalDate): List<CurrentBook> = byId.values
+        .filter { it.status == BookStatus.READING && it.lastReadAt != null && it.length != null }
+        .sortedByDescending { it.lastReadAt }
+        .take(5)
+        .map { book ->
+            val left = speedOf(book.id, book.format == BookFormat.PDF, paces)?.timeFor(book.length!! - (book.charOffset ?: 0))
+            val days = moments.filter { it.bookId == book.id }.groupBy { it.date }.mapValues { (_, all) -> all.sumOf(Moment::readMs) }
+            CurrentBook(book, left, left?.let { finishDay(it, days, today) })
+        }
 
     /** The book with the most time comes first. */
     fun books(moments: List<Moment>): List<BookTime> =
