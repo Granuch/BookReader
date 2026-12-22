@@ -2,7 +2,9 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-22
+
+Books reach the phone over the Wi-Fi, without a cable and without another program.
 
 ### Library
 - Send books to the phone from any browser in the same Wi-Fi. The phone shows an address and a code, and receives only while that screen is open. The connection is encrypted. The browser warns you the first time, because the phone makes its certificate itself.
