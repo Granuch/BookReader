@@ -3,6 +3,7 @@ package io.github.granuch.tomesmith.library
 import android.util.Log
 import io.github.granuch.tomesmith.data.FolderAccess
 import io.github.granuch.tomesmith.data.LibraryScanner
+import io.github.granuch.tomesmith.data.OwnBooks
 import io.github.granuch.tomesmith.settings.SettingsStore
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -33,6 +34,7 @@ class LibraryUpdater(
     private val scope: CoroutineScope,
     private val settings: SettingsStore,
     private val scanner: LibraryScanner,
+    private val own: OwnBooks,
     private val access: FolderAccess,
 ) {
     private val _state = MutableStateFlow(ScanState.IDLE)
@@ -59,7 +61,11 @@ class LibraryUpdater(
     }
 
     private suspend fun scan() {
-        val folder = settings.folder.first() ?: return
+        val folder = settings.folder.first()
+        if (folder == null) {
+            own.tidy()
+            return
+        }
         if (!access.has(folder)) {
             _state.value = ScanState.NO_ACCESS
             return
@@ -67,6 +73,7 @@ class LibraryUpdater(
         _state.value = ScanState.RUNNING
         _state.value = try {
             scanner.scan(access.open(folder))
+            own.tidy()
             ScanState.IDLE
         } catch (e: IOException) {
             Log.w(TAG, "Cannot scan the book folder", e)

@@ -10,8 +10,10 @@ import io.github.granuch.tomesmith.backup.BackupManager
 import io.github.granuch.tomesmith.book.EpubParser
 import io.github.granuch.tomesmith.book.Fb2Parser
 import io.github.granuch.tomesmith.data.AppDatabase
+import io.github.granuch.tomesmith.data.BookIndexer
 import io.github.granuch.tomesmith.data.CoverStore
 import io.github.granuch.tomesmith.data.LibraryScanner
+import io.github.granuch.tomesmith.data.OwnBooks
 import io.github.granuch.tomesmith.data.SafFolderAccess
 import io.github.granuch.tomesmith.library.LibraryUpdater
 import io.github.granuch.tomesmith.reader.BookOpener
@@ -54,8 +56,10 @@ class AppContainer(private val context: Context) {
     private val epub = EpubParser()
     private val access = SafFolderAccess(context.contentResolver)
 
-    val updater = LibraryUpdater(scope, settings, LibraryScanner(library, covers, fb2, epub, File(context.cacheDir, "scan")), access)
-    val opener = BookOpener(library, settings, access, fb2, epub, File(context.cacheDir, "reader"))
+    private val indexer = BookIndexer(library, covers, fb2, epub)
+    val ownBooks = OwnBooks(library, indexer, File(context.filesDir, "books"), { settings.folder.first()?.let(access::has) == true })
+    val updater = LibraryUpdater(scope, settings, LibraryScanner(library, indexer, File(context.cacheDir, "scan")), ownBooks, access)
+    val opener = BookOpener(library, settings, access, ownBooks, fb2, epub, File(context.cacheDir, "reader"))
     val recorder = ReadingRecorder(scope, library, reading)
     val backups = BackupManager(
         scope, database, settings, access, BackupArchive(context), File(context.cacheDir, "backup"), AppDatabase.pendingRestore(context),
@@ -65,7 +69,7 @@ class AppContainer(private val context: Context) {
      * The book to open on launch. After a restore into a fresh app there are books but no folder yet;
      * then the library has to come first and ask for it.
      */
-    suspend fun bookToOpen(): Long? = if (settings.folder.first() == null) null else reading.lastBook()
+    suspend fun bookToOpen(): Long? = reading.lastBook()?.takeIf { opener.isAvailable(it) }
 
     /** Saves the time of the last page and then, once a day, everything. */
     fun readingPaused() {

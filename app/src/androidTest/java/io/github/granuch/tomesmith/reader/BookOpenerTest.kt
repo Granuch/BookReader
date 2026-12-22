@@ -3,15 +3,18 @@ package io.github.granuch.tomesmith.reader
 import android.util.Xml
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.granuch.tomesmith.book.BookException
 import io.github.granuch.tomesmith.book.EpubParser
 import io.github.granuch.tomesmith.book.Fb2Parser
 import io.github.granuch.tomesmith.data.AppDatabase
 import io.github.granuch.tomesmith.data.BookFolder
+import io.github.granuch.tomesmith.data.BookIndexer
 import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.CoverStore
 import io.github.granuch.tomesmith.data.FakeFolder
 import io.github.granuch.tomesmith.data.FolderAccess
 import io.github.granuch.tomesmith.data.LibraryScanner
+import io.github.granuch.tomesmith.data.OwnBooks
 import io.github.granuch.tomesmith.settings.SettingsStore
 import java.io.File
 import java.io.IOException
@@ -25,8 +28,10 @@ import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -46,7 +51,9 @@ class BookOpenerTest {
         override fun openForBackup(folder: String) = error("Not used")
     }
     private val fb2 = Fb2Parser { Xml.newPullParser() }
-    private val opener = BookOpener(database.library(), settings, access, fb2, EpubParser(), File(directory, "reader"))
+    private val indexer = BookIndexer(database.library(), CoverStore(File(directory, "covers")), fb2, EpubParser())
+    private val own = OwnBooks(database.library(), indexer, File(directory, "own"), { allowed })
+    private val opener = BookOpener(database.library(), settings, access, own, fb2, EpubParser(), File(directory, "reader"))
 
     @After fun close() {
         database.close()
@@ -60,7 +67,7 @@ class BookOpenerTest {
     private fun addBook(): Long = runBlocking {
         settings.setFolder("folder")
         folder.put("1", "a.fb2", book("Text"))
-        LibraryScanner(database.library(), CoverStore(File(directory, "covers")), fb2, EpubParser(), File(directory, "tmp")).scan(folder)
+        LibraryScanner(database.library(), indexer, File(directory, "tmp")).scan(folder)
         database.library().books().first().single().id
     }
 
@@ -88,6 +95,59 @@ class BookOpenerTest {
         assertThrows(BookChangedException::class.java) { runBlocking { opener.open(id) } }
         // The wrong copy must not be left for the next time.
         assertThrows(BookChangedException::class.java) { runBlocking { opener.open(id) } }
+    }
+
+    private fun books() = runBlocking { database.library().books().first() }
+
+    @Test fun aBookFromAnotherAppStaysAfterTheOriginalIsGone() = runBlocking {
+        val id = own.add("Some name.fb2") { book("Text").byteInputStream() }
+        assertEquals(id, own.add("Another name") { book("Text").byteInputStream() })
+        assertTrue(books().single().own)
+        assertTrue(opener.isAvailable(id))
+        assertEquals(4, opener.open(id).content.length)
+        // A scan of the user's folder knows nothing about it and must leave it alone.
+        settings.setFolder("folder")
+        LibraryScanner(database.library(), indexer, File(directory, "tmp")).scan(folder)
+        own.tidy()
+        assertEquals(id, books().single().id)
+        own.remove(id)
+        assertEquals(emptyList<Any>(), books())
+        assertEquals(emptyList<String>(), File(directory, "own").list()!!.toList())
+        assertFalse(opener.isAvailable(id))
+    }
+
+    @Test fun aBookFromTheFolderIsNotCopiedAgain() = runBlocking {
+        val id = addBook()
+        assertEquals(id, own.add("a.fb2") { book("Text").byteInputStream() })
+        assertFalse(books().single().own)
+        // Without access to the folder a copy is the only way to open it.
+        allowed = false
+        assertFalse(opener.isAvailable(id))
+        assertEquals(id, own.add("a.fb2") { book("Text").byteInputStream() })
+        assertTrue(opener.isAvailable(id))
+        // Later the folder is enough again, and the copy goes away.
+        allowed = true
+        own.tidy()
+        assertFalse(books().single().own)
+        assertEquals(4, opener.open(id).content.length)
+    }
+
+    @Test fun aFileThatIsNotABookLeavesNothingBehind() {
+        assertThrows(BookException::class.java) { runBlocking { own.add("photo.jpg") { "not a book".byteInputStream() } } }
+        assertThrows(BookException::class.java) { runBlocking { own.add("bad.fb2") { "<FictionBook <<<".byteInputStream() } } }
+        assertThrows(IOException::class.java) { runBlocking { own.add("a.fb2") { throw IOException("No access") } } }
+        assertEquals(emptyList<Any>(), books())
+        assertEquals(emptyList<String>(), File(directory, "own").list()!!.toList())
+    }
+
+    @Test fun afterARestoreMissingCopiesAreForgottenButNotTheHistory() = runBlocking {
+        val id = own.add("a.fb2") { book("Text").byteInputStream() }
+        database.reading().savePosition(io.github.granuch.tomesmith.data.ReadingPositionEntity(id, 3, 4, 1))
+        File(directory, "own").deleteRecursively()
+        own.tidy()
+        assertEquals(emptyList<Any>(), books())
+        assertEquals(id, own.add("a.fb2") { book("Text").byteInputStream() })
+        assertEquals(3, database.reading().position(id)?.charOffset)
     }
 
     @Test fun lostAccessIsAnError() {

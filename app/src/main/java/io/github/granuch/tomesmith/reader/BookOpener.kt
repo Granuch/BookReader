@@ -5,9 +5,11 @@ import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.book.EpubImages
 import io.github.granuch.tomesmith.book.EpubParser
 import io.github.granuch.tomesmith.book.Fb2Parser
+import io.github.granuch.tomesmith.data.BookIndexer
 import io.github.granuch.tomesmith.data.FolderAccess
 import io.github.granuch.tomesmith.data.LibraryDao
-import io.github.granuch.tomesmith.data.LibraryScanner
+import io.github.granuch.tomesmith.data.OwnBooks
+import io.github.granuch.tomesmith.data.isOwn
 import io.github.granuch.tomesmith.settings.SettingsStore
 import java.io.Closeable
 import java.io.File
@@ -51,6 +53,7 @@ class BookOpener(
     private val library: LibraryDao,
     private val settings: SettingsStore,
     private val access: FolderAccess,
+    private val own: OwnBooks,
     private val fb2: Fb2Parser,
     private val epub: EpubParser,
     private val directory: File,
@@ -61,7 +64,8 @@ class BookOpener(
     suspend fun open(bookId: Long): OpenBook = mutex.withLock {
         withContext(Dispatchers.IO) {
             val book = library.book(bookId) ?: throw FileNotFoundException("No such book")
-            val file = File(directory, book.contentHash)
+            val kept = library.filesOf(bookId).firstNotNullOfOrNull { own.file(it.documentId) }?.takeIf(File::exists)
+            val file = kept ?: File(directory, book.contentHash)
             // Only one book is kept, together with nothing else: pictures are unpacked again every time.
             directory.listFiles()?.filter { it != file }?.forEach { it.deleteRecursively() }
             if (!file.exists()) copy(bookId, book.contentHash, file)
@@ -81,13 +85,21 @@ class BookOpener(
         }
     }
 
+    /** Whether the book can be opened now, without asking the user for anything. */
+    suspend fun isAvailable(bookId: Long): Boolean = withContext(Dispatchers.IO) {
+        val book = library.book(bookId) ?: return@withContext false
+        val files = library.filesOf(bookId)
+        files.any { own.file(it.documentId)?.exists() == true } || File(directory, book.contentHash).exists() ||
+            files.any { !it.isOwn } && settings.folder.first()?.let(access::has) == true
+    }
+
     private suspend fun copy(bookId: Long, hash: String, target: File) {
-        val source = library.readableFile(bookId) ?: throw FileNotFoundException("The book has no file")
+        val source = library.filesOf(bookId).firstOrNull { !it.isOwn } ?: throw FileNotFoundException("The book has no file")
         val folder = settings.folder.first()?.takeIf(access::has) ?: throw FileNotFoundException("No access to the folder")
         directory.mkdirs()
         val copy = File.createTempFile("copy", null, directory)
         try {
-            val copied = access.open(folder).open(source.documentId).use { LibraryScanner.copyWithHash(it, copy) }
+            val copied = access.open(folder).open(source.documentId).use { BookIndexer.copyWithHash(it, copy) }
             if (copied != hash) throw BookChangedException()
             if (!copy.renameTo(target)) throw IOException("Cannot save a copy of the book")
         } finally {

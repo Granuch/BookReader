@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +55,9 @@ import io.github.granuch.tomesmith.backup.BackupState
 import io.github.granuch.tomesmith.backup.RestoreDialog
 import io.github.granuch.tomesmith.backup.RestoreViewModel
 import io.github.granuch.tomesmith.data.folderName
+import io.github.granuch.tomesmith.library.ImportDialog
+import io.github.granuch.tomesmith.library.ImportState
+import io.github.granuch.tomesmith.library.ImportViewModel
 import io.github.granuch.tomesmith.library.LibraryScreen
 import io.github.granuch.tomesmith.library.LibraryViewModel
 import io.github.granuch.tomesmith.reader.ReaderScreen
@@ -86,7 +90,7 @@ private val Tabs = listOf(
 
 /** Connects the screens with the data and with each other. A new start opens [firstBook] at once. */
 @Composable
-fun MainScreen(container: AppContainer, firstBook: Long?) {
+fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewModel) {
     // The library is always at the bottom, so Back leads to it from everywhere.
     val backStack = rememberNavBackStack(*listOfNotNull(LibraryRoute, firstBook?.let(::ReaderRoute)).toTypedArray())
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folder: Uri? ->
@@ -96,6 +100,17 @@ fun MainScreen(container: AppContainer, firstBook: Long?) {
     val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folder: Uri? ->
         if (folder != null) container.backups.chooseFolder(folder.toString())
     }
+
+    val import by imports.state.collectAsStateWithLifecycle()
+    LaunchedEffect(import) {
+        val route = (import as? ImportState.Done)?.let { ReaderRoute(it.bookId) } ?: return@LaunchedEffect
+        if (backStack.last() != route) {
+            while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+            backStack.add(route)
+        }
+        imports.finish()
+    }
+    ImportDialog(import, imports::finish)
 
     Scaffold(
         bottomBar = {
@@ -115,7 +130,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?) {
             predictivePopTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
             entryProvider = entryProvider {
                 entry<LibraryRoute> {
-                    val model = viewModel { LibraryViewModel(container.library, container.settings, container.updater) }
+                    val model = viewModel { LibraryViewModel(container.library, container.settings, container.updater, container.ownBooks) }
                     LifecycleStartEffect(model) {
                         model.refresh()
                         onStopOrDispose { }
@@ -128,6 +143,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?) {
                             backupFailed = backupState == BackupState.FAILED,
                             coverFile = container.covers::file,
                             onOpen = { id -> backStack.add(ReaderRoute(id)) },
+                            onRemove = model::remove,
                             onChooseFolder = chooseFolder,
                             onRefresh = model::refresh,
                             onBackUp = container.backups::backUpNow,

@@ -7,10 +7,12 @@ import io.github.granuch.tomesmith.book.EpubParser
 import io.github.granuch.tomesmith.book.Fb2Parser
 import io.github.granuch.tomesmith.data.AppDatabase
 import io.github.granuch.tomesmith.data.BookFolder
+import io.github.granuch.tomesmith.data.BookIndexer
 import io.github.granuch.tomesmith.data.CoverStore
 import io.github.granuch.tomesmith.data.FakeFolder
 import io.github.granuch.tomesmith.data.FolderAccess
 import io.github.granuch.tomesmith.data.LibraryScanner
+import io.github.granuch.tomesmith.data.OwnBooks
 import io.github.granuch.tomesmith.settings.AppTheme
 import io.github.granuch.tomesmith.settings.SettingsStore
 import java.io.File
@@ -54,10 +56,12 @@ class LibraryUpdaterTest {
     private val settings = SettingsStore.open(File(directory, "test.preferences_pb"))
     private val access = FakeAccess()
     private val job = Job()
+    private val indexer = BookIndexer(database.library(), CoverStore(File(directory, "covers")), Fb2Parser { Xml.newPullParser() }, EpubParser())
     private val updater = LibraryUpdater(
         CoroutineScope(Dispatchers.Main + job),
         settings,
-        LibraryScanner(database.library(), CoverStore(File(directory, "covers")), Fb2Parser { Xml.newPullParser() }, EpubParser(), File(directory, "tmp")),
+        LibraryScanner(database.library(), indexer, File(directory, "tmp")),
+        OwnBooks(database.library(), indexer, File(directory, "own"), { false }),
         access,
     )
 

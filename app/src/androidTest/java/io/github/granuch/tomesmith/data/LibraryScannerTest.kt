@@ -32,7 +32,7 @@ class LibraryScannerTest {
         context.deleteDatabase(NAME)
         directory.deleteRecursively()
         database = AppDatabase.open(context, NAME)
-        scanner = LibraryScanner(database.library(), CoverStore(File(directory, "covers")), Fb2Parser { Xml.newPullParser() }, EpubParser(), File(directory, "tmp"))
+        scanner = LibraryScanner(database.library(), BookIndexer(database.library(), CoverStore(File(directory, "covers")), Fb2Parser { Xml.newPullParser() }, EpubParser()), File(directory, "tmp"))
     }
 
     @After fun close() {
