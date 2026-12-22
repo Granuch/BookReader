@@ -4,6 +4,7 @@ import android.util.Xml
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.granuch.tomesmith.book.BookError
+import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.book.EpubParser
 import io.github.granuch.tomesmith.book.Fb2Parser
 import java.io.File
@@ -233,6 +234,15 @@ class LibraryScannerTest {
         library.removeShelf(second)
         assertEquals(listOf("А", "Б"), books().map { it.title }.sorted())
         assertEquals(listOf(listOf(shelf.toString()), null), books().sortedBy { it.title }.map { it.shelves?.lines() })
+    }
+
+    @Test fun aTextIsABookUnlessItIsVeryShort() = runBlocking {
+        folder.put("1", "Дорога.txt", "Из города выехала бричка.\n".repeat(200))
+        folder.put("2", "log.txt", "started")
+        folder.put("3", "empty.txt", " \n".repeat(4000))
+        assertEquals(ScanResult(1, 0, 1), scan())
+        assertEquals("Дорога" to BookFormat.TXT, books().single().let { it.title to it.format })
+        assertEquals(listOf(BookError.EMPTY), database.library().brokenFiles().first().map { it.error })
     }
 
     @Test fun genresReachTheLibrary() {

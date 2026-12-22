@@ -1,6 +1,6 @@
 package io.github.granuch.tomesmith.book
 
-enum class BookFormat { FB2, EPUB }
+enum class BookFormat { FB2, EPUB, TXT }
 
 /** [sortName] is the form used for alphabetical lists, for example "Chekhov, Anton". */
 data class Author(val name: String, val sortName: String)

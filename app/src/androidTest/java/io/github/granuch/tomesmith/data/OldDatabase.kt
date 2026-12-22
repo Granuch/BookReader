@@ -29,6 +29,10 @@ object OldDatabase {
             HISTORY.trim().lines().forEach { connection.execSQL(it) }
             if (version >= 2) connection.execSQL("INSERT INTO book_correction (bookId, title, authors, authorSort, series, seriesNumber) VALUES (7, 'Исправлено', NULL, NULL, NULL, NULL)")
             connection.execSQL("PRAGMA user_version = $version")
+            if (version >= 3) {
+                connection.execSQL("INSERT INTO shelf (id, name) VALUES (5, 'Дача')")
+                connection.execSQL("INSERT INTO shelf_book (shelfId, bookId) VALUES (5, 7)")
+            }
         } finally {
             connection.close()
         }

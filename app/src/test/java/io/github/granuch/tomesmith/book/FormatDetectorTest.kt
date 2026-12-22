@@ -32,6 +32,14 @@ class FormatDetectorTest {
         assertNull(detect(zip("photo.jpg")))
     }
 
+    @Test fun findsPlainTextInEveryEncoding() {
+        val text = "Из города выехала бричка.\r\n".repeat(300)
+        for (name in listOf("UTF-8", "windows-1251", "KOI8-R", "IBM866", "UTF-16", "UTF-16LE")) assertEquals(name, BookFormat.TXT, detect(text.toByteArray(charset(name))))
+        assertNull("A note", detect("Buy milk".toByteArray()))
+        assertNull("A web page", detect(("<!DOCTYPE html>" + "<p>text</p>".repeat(1000)).toByteArray()))
+        assertNull("A picture", detect(ByteArray(10_000) { (it * 31 % 251).toByte() }))
+    }
+
     @Test fun refusesOtherFiles() {
         assertNull(detect(ByteArray(0)))
         assertNull(detect("P".toByteArray()))

@@ -2,6 +2,7 @@ package io.github.granuch.tomesmith.data
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.granuch.tomesmith.book.TextEncoding
 import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -27,6 +28,18 @@ class MigrationTest {
         OldDatabase.check(database)
         database.library().saveCorrection(BookCorrectionEntity(7, title = "Степь. История одной поездки"))
         assertEquals("Степь. История одной поездки", database.library().books().first().single().title)
+        database.close()
+    }
+
+    @Test fun theThirdVersionKeepsTheShelvesAndLearnsEncodings() = runBlocking {
+        val file = File(directory, "library.db")
+        OldDatabase.create(file, version = 3)
+        val database = AppDatabase.open(context, file.path)
+        assertEquals(listOf(ShelfEntity(5, "Дача")), database.library().shelves().first())
+        database.library().saveEncoding(BookEncodingEntity(7, TextEncoding.KOI8))
+        assertEquals(TextEncoding.KOI8, database.library().encoding(7))
+        database.library().removeCorrection(7)
+        OldDatabase.check(database, shelves = "5")
         database.close()
     }
 

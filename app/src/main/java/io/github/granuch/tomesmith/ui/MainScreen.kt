@@ -199,6 +199,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             onOpen = { id -> backStack.add(ReaderRoute(id)) },
                             onStatus = model::setStatus,
                             onShelf = model::setShelf,
+                            onEncoding = model::setEncoding,
                             onNewShelf = { backStack.add(ShelfRoute(null, route.bookId)) },
                             onCorrect = { backStack.add(CorrectionRoute(route.bookId)) },
                             onRemove = { model.remove(removed) },

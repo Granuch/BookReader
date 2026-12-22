@@ -2,8 +2,10 @@ package io.github.granuch.tomesmith.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.granuch.tomesmith.book.TextEncoding
 import io.github.granuch.tomesmith.book.folded
 import io.github.granuch.tomesmith.book.sortNameOf
+import io.github.granuch.tomesmith.data.BookEncodingEntity
 import io.github.granuch.tomesmith.data.BookEntity
 import io.github.granuch.tomesmith.data.BookFileEntity
 import io.github.granuch.tomesmith.data.BookRemover
@@ -24,7 +26,7 @@ import kotlinx.coroutines.launch
 enum class RemovalProblem { PERMISSION, OTHER_FOLDER, FAILED }
 
 /** Everything the page of one book shows. [stored] is what the file says. */
-data class BookDetails(val book: LibraryBook, val stored: BookEntity, val files: List<BookFileEntity>, val shelves: List<ShelfEntity>)
+data class BookDetails(val book: LibraryBook, val stored: BookEntity, val files: List<BookFileEntity>, val shelves: List<ShelfEntity>, val encoding: TextEncoding?)
 
 class BookViewModel(private val bookId: Long, private val library: LibraryDao, private val remover: BookRemover) : ViewModel() {
     /** Why the book is still there after the user wanted to delete it. */
@@ -32,8 +34,10 @@ class BookViewModel(private val bookId: Long, private val library: LibraryDao, p
     val problem: StateFlow<RemovalProblem?> = _problem.asStateFlow()
 
     /** Null until the data has arrived from the disk. */
-    val state: StateFlow<BookDetails?> = combine(library.shownBook(bookId), library.bookChanges(bookId), library.fileChanges(bookId), library.shelves()) { book, stored, files, shelves ->
-        if (book == null || stored == null) null else BookDetails(book, stored, files, shelves.sortedBy { folded(it.name) })
+    val state: StateFlow<BookDetails?> = combine(
+        library.shownBook(bookId), library.bookChanges(bookId), library.fileChanges(bookId), library.shelves(), library.encodingChanges(bookId),
+    ) { book, stored, files, shelves, encoding ->
+        if (book == null || stored == null) null else BookDetails(book, stored, files, shelves.sortedBy { folded(it.name) }, encoding)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun setStatus(status: BookStatus) {
@@ -42,6 +46,11 @@ class BookViewModel(private val bookId: Long, private val library: LibraryDao, p
 
     fun setShelf(shelfId: Long, on: Boolean) {
         viewModelScope.launch { if (on) library.putOnShelf(ShelfBookEntity(shelfId, bookId)) else library.takeFromShelf(shelfId, bookId) }
+    }
+
+    /** Null lets the app find the encoding out. */
+    fun setEncoding(encoding: TextEncoding?) {
+        viewModelScope.launch { if (encoding == null) library.removeEncoding(bookId) else library.saveEncoding(BookEncodingEntity(bookId, encoding)) }
     }
 
     fun remove(onRemoved: () -> Unit) {

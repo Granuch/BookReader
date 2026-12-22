@@ -12,6 +12,7 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 - Correct a wrong title, author or series by hand. The file is not changed, and the corrections are a part of the backup.
 - Delete a book with its file on the page of the book. Tomesmith asks for the permission to change the folder only when you delete something for the first time.
 - Take over the progress from FBReader, in the settings. Books are recognized by the content of their files, and you see what would change first.
+- Plain text files (TXT) are books too. The encoding is found by itself, chapters are recognized by their headings, and a wrong encoding can be changed on the page of the book.
 
 ## [0.1.0] - 2026-12-22
 

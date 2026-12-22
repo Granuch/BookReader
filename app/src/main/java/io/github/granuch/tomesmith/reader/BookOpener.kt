@@ -6,6 +6,7 @@ import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.book.EpubImages
 import io.github.granuch.tomesmith.book.EpubParser
 import io.github.granuch.tomesmith.book.Fb2Parser
+import io.github.granuch.tomesmith.book.TxtParser
 import io.github.granuch.tomesmith.data.BookFileEntity
 import io.github.granuch.tomesmith.data.BookIndexer
 import io.github.granuch.tomesmith.data.FolderAccess
@@ -64,6 +65,7 @@ class BookOpener(
     private val fb2: Fb2Parser,
     private val epub: EpubParser,
     private val directory: File,
+    private val txt: TxtParser = TxtParser(),
 ) {
     private val mutex = Mutex()
 
@@ -83,6 +85,7 @@ class BookOpener(
                     val images = EpubImages(file)
                     OpenBook(title, content, BookImages(images::read, images::close))
                 }
+                BookFormat.TXT -> OpenBook(title, txt.content(file, library.encoding(bookId)), BookImages({ null }, { }))
                 BookFormat.FB2 -> {
                     val folder = File(directory, "images-${System.nanoTime()}").apply { mkdirs() }
                     val pictures = HashMap<String, File>()
@@ -111,6 +114,7 @@ class BookOpener(
             answer to when (book.format) {
                 BookFormat.EPUB -> epub.content(file).length
                 BookFormat.FB2 -> fb2.content(file) { _, _ -> }.length
+                BookFormat.TXT -> txt.content(file, library.encoding(bookId)).length
             }
         } catch (e: BookException) {
             throw IOException("The book cannot be parsed", e)

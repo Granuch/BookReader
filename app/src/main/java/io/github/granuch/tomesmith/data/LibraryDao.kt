@@ -10,6 +10,7 @@ import io.github.granuch.tomesmith.book.Author
 import io.github.granuch.tomesmith.book.BookError
 import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.book.BookMetadata
+import io.github.granuch.tomesmith.book.TextEncoding
 import kotlinx.coroutines.flow.Flow
 
 /** What the library screen shows. [length] is null until the book is opened for the first time. */
@@ -109,6 +110,19 @@ interface LibraryDao {
 
     @Query("DELETE FROM book_correction WHERE bookId = :bookId")
     suspend fun removeCorrection(bookId: Long)
+
+    /** Null while the encoding is found out by the app. */
+    @Query("SELECT encoding FROM book_encoding WHERE bookId = :bookId")
+    fun encodingChanges(bookId: Long): Flow<TextEncoding?>
+
+    @Query("SELECT encoding FROM book_encoding WHERE bookId = :bookId")
+    suspend fun encoding(bookId: Long): TextEncoding?
+
+    @Upsert
+    suspend fun saveEncoding(encoding: BookEncodingEntity)
+
+    @Query("DELETE FROM book_encoding WHERE bookId = :bookId")
+    suspend fun removeEncoding(bookId: Long)
 
     @Query("SELECT * FROM shelf")
     fun shelves(): Flow<List<ShelfEntity>>
