@@ -32,6 +32,23 @@ class MigrationTest {
         database.close()
     }
 
+    @Test fun theEighthVersionKeepsTheDirectionsAndLearnsQuotesOnPages() = runBlocking {
+        val file = File(directory, "library.db")
+        OldDatabase.create(file, version = 8)
+        val database = AppDatabase.open(context, file.path)
+        assertEquals(ReadingDirection.RIGHT_TO_LEFT, database.library().direction(7))
+        val old = QuoteEntity(4, 7, 120, 126, "Бричка", "Чья она?", 14)
+        assertEquals("An old quote has no letters of a page", listOf(old), database.notes().quotes(7).first())
+        // The same words marked once more are still the same quote.
+        database.notes().save(old.copy(id = 0, note = null))
+        val onPage = QuoteEntity(5, 7, 130, 131, "Бричка", null, 15, startLetter = 40, endLetter = 46)
+        database.notes().save(onPage)
+        assertEquals(listOf(old, onPage), database.notes().quotes(7).first())
+        database.library().removeCorrection(7)
+        OldDatabase.check(database, shelves = "5")
+        database.close()
+    }
+
     @Test fun theSeventhVersionKeepsTheQuotesAndLearnsDirections() = runBlocking {
         val file = File(directory, "library.db")
         OldDatabase.create(file, version = 7)

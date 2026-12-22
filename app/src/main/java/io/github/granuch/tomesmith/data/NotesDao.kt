@@ -33,13 +33,13 @@ interface NotesDao {
     suspend fun removeBookmark(id: Long)
 
     /** In the order of the book. */
-    @Query("SELECT * FROM quote WHERE bookId = :bookId ORDER BY startOffset, endOffset")
+    @Query("SELECT * FROM quote WHERE bookId = :bookId ORDER BY startOffset, startLetter, endOffset, endLetter")
     fun quotes(bookId: Long): Flow<List<QuoteEntity>>
 
     /** Marking the same words twice makes one quote. A note that is already there is never replaced. */
     @Transaction
     suspend fun save(quote: QuoteEntity) {
-        val same = sameQuotes(quote.bookId, quote.startOffset, quote.endOffset)
+        val same = sameQuotes(quote.bookId, quote.startOffset, quote.endOffset, quote.startLetter, quote.endLetter)
         val free = same.firstOrNull { it.note == null }
         when {
             same.isEmpty() || quote.note != null && free == null -> add(quote)
@@ -47,8 +47,8 @@ interface NotesDao {
         }
     }
 
-    @Query("SELECT * FROM quote WHERE bookId = :bookId AND startOffset = :start AND endOffset = :end")
-    suspend fun sameQuotes(bookId: Long, start: Int, end: Int): List<QuoteEntity>
+    @Query("SELECT * FROM quote WHERE bookId = :bookId AND startOffset = :start AND endOffset = :end AND startLetter IS :startLetter AND endLetter IS :endLetter")
+    suspend fun sameQuotes(bookId: Long, start: Int, end: Int, startLetter: Int?, endLetter: Int?): List<QuoteEntity>
 
     @Insert
     suspend fun add(quote: QuoteEntity)
@@ -59,7 +59,7 @@ interface NotesDao {
     @Query("DELETE FROM quote WHERE id = :id")
     suspend fun removeQuote(id: Long)
 
-    @Query("SELECT * FROM quote ORDER BY startOffset, endOffset")
+    @Query("SELECT * FROM quote ORDER BY startOffset, startLetter, endOffset, endLetter")
     fun allQuotes(): Flow<List<QuoteEntity>>
 
     /** What another version of the book takes over, already with its new places. */

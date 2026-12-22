@@ -4,6 +4,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.widget.FrameLayout
@@ -16,6 +17,7 @@ import io.github.granuch.tomesmith.book.PdfBook
 import io.github.granuch.tomesmith.book.comic
 import io.github.granuch.tomesmith.book.page
 import io.github.granuch.tomesmith.book.pdf
+import io.github.granuch.tomesmith.book.textPdf
 import java.io.File
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -38,6 +40,10 @@ class FixedPagerViewTest {
     private val shown = LinkedBlockingQueue<Pair<Int, Boolean>>()
     private val slides = LinkedBlockingQueue<Float>()
     private var centerTaps = 0
+    private val selections = LinkedBlockingQueue<Selection>()
+    private val tappedQuotes = LinkedBlockingQueue<Long>()
+    private val noWords = LinkedBlockingQueue<Unit>()
+    private var selected: Selection? = null
     private lateinit var pager: FixedPagerView
 
     @After fun close() {
@@ -63,6 +69,12 @@ class FixedPagerViewTest {
                 shown += page.start to turned
             }
             pager.onCenterTap = { centerTaps++ }
+            pager.onSelection = {
+                selected = it
+                if (it?.settled == true) selections += it
+            }
+            pager.onQuote = { tappedQuotes += it }
+            pager.onNoWords = { noWords += Unit }
             pager.onEdgeSlide = { if (it != null) slides += it }
             // A part of the screen has the shape of a phone held sideways.
             if (sideways) activity.setContentView(FrameLayout(activity).apply { addView(pager, FrameLayout.LayoutParams(800, 400)) }) else activity.setContentView(pager)
@@ -180,10 +192,12 @@ class FixedPagerViewTest {
     }
 
     /** Android takes two taps for one when less than 40 ms are between them. */
-    private fun doubleTap() {
-        touch(0.5f to 0.4f)
+    private fun doubleTap() = doubleTapAt(0.5f to 0.4f)
+
+    private fun doubleTapAt(spot: Pair<Float, Float>) {
+        touch(spot)
         Thread.sleep(80)
-        touch(0.5f to 0.4f)
+        touch(spot)
     }
 
     /** The page reacts with the next picture. */
@@ -312,6 +326,169 @@ class FixedPagerViewTest {
         // 300 wide in the middle of 800, so its black frame begins at 250.
         awaitColor("The frame of the page", Color.BLACK, 0.33f, 0.98f)
         awaitColor("Beside the page", Color.WHITE, 0.2f, 0.5f)
+    }
+
+    private val accent = Color.rgb(30, 72, 180)
+
+    /** Opens a PDF with [pages] of text and waits for it to be drawn. */
+    private fun openText(vararg pages: List<String>, paper: Int = Color.WHITE, ink: Int = Color.BLACK) {
+        book.close()
+        file.writeBytes(textPdf(*pages))
+        book = PdfBook(file)
+        open(look = PagesLook(paper, ink, true, accent = accent))
+        Thread.sleep(300)
+    }
+
+    /** A point of the page of 300 x 400 as a part of the view, while the page is not enlarged. */
+    private fun spot(x: Float, y: Float): Pair<Float, Float> {
+        val scale = minOf(pager.width / 300f, pager.height / 400f)
+        return ((pager.width - 300 * scale) / 2 + x * scale) / pager.width to ((pager.height - 400 * scale) / 2 + y * scale) / pager.height
+    }
+
+    private fun hold(at: Pair<Float, Float>, vararg way: Pair<Float, Float>, wait: Long = 900) {
+        val start = SystemClock.uptimeMillis()
+        fun send(action: Int, at: Pair<Float, Float>) = main { MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, pager.width * at.first, pager.height * at.second, 0).let { pager.dispatchTouchEvent(it); it.recycle() } }
+        send(MotionEvent.ACTION_DOWN, at)
+        Thread.sleep(wait)
+        for (next in way) for (i in 1..5) {
+            Thread.sleep(12)
+            send(MotionEvent.ACTION_MOVE, next)
+        }
+        send(MotionEvent.ACTION_UP, way.lastOrNull() ?: at)
+    }
+
+    private fun selection() = requireNotNull(selections.poll(5, TimeUnit.SECONDS)) { "Nothing was selected" }
+
+    /** How much of the accent lies on the paper at a point of the page: 0 without a mark. */
+    private fun mark(x: Float, y: Float): Int = spot(x, y).let { (a, b) -> picture().let { it.getPixel((it.width * a).toInt(), (it.height * b).toInt()) } }.let { Color.blue(it) - Color.red(it) }
+
+    @Test fun wordsAreSelectedOnThePage() {
+        openText(listOf("Hello, дорога и поле.", "The next line"), listOf("Second page"))
+        // On the Russian word for "road".
+        hold(spot(80f, 46f))
+        val word = selection()
+        assertEquals(listOf("дорога", 0, true), listOf(word.words, word.page, word.settled))
+        assertEquals("Above the middle, so the bar comes below", false, word.below)
+        nothing()
+        assertEquals("No menu", 0, centerTaps)
+
+        // Its right end is pulled to the last word of the next line. The end hangs below the line.
+        val end = right("дорога")
+        hold(spot(end, 55f), spot(100f, 75f), wait = 50)
+        assertEquals("дорога и поле. The next line", selection().words)
+        // A tap takes it away and does nothing else.
+        touch(0.9f to 0.9f)
+        nothing()
+        assertEquals(null, selected)
+        touch(0.9f to 0.9f)
+        assertEquals(1 to true, next())
+        hold(spot(30f, 46f))
+        assertEquals("Second" to 1, selection().let { it.words to it.page })
+        touch(0.1f to 0.9f)
+        nothing()
+        // Another page takes the selection along.
+        hold(spot(30f, 46f))
+        selection()
+        touch(0.2f to 0.6f, 0.8f to 0.6f)
+        assertEquals(0 to true, next())
+        assertEquals(null, selected)
+    }
+
+    /** Where the ink of [word] on the first page ends. */
+    private fun right(word: String): Float {
+        val letters = book.letters(0)
+        val at = letters.joinToString("") { it?.text ?: " " }.indexOf(word)
+        return letters[at + word.length - 1]!!.right
+    }
+
+    @Test fun quotesAreMarkedWhereTheWordsAre() {
+        for ((paper, ink) in listOf(Color.WHITE to Color.BLACK, Color.rgb(20, 22, 28) to Color.rgb(180, 186, 196))) {
+            openText(listOf("Hello, дорога и поле.", "The next line"), listOf("Another page"), paper = paper, ink = ink)
+            val letters = book.letters(0).joinToString("") { it?.text ?: " " }
+            val at = letters.indexOf("дорога")
+            // Between "Hello," and the word there is only paper, and so is the space behind it.
+            val behind = right("дорога") + 0.5f
+            main {
+                pager.markQuotes(
+                    listOf(
+                        PageMark(5, 0, TextRange(at, at + 8), "дорога и", noted = false),
+                        // Another version of Android has counted the letters differently.
+                        PageMark(6, 0, TextRange(0, 3), "next", noted = true),
+                        PageMark(7, 0, TextRange(0, 3), "words that are gone", noted = false),
+                        PageMark(8, 1, TextRange(0, 7), "Another", noted = false),
+                    ),
+                )
+            }
+            repeat(40) { if (mark(behind + 1, 46f) < 15) Thread.sleep(50) }
+            val bare = mark(200f, 200f)
+            assertTrue("The words are marked", mark(behind + 1, 46f) > bare + 15)
+            assertEquals("Nothing else is", bare, mark(right("Hello,") + 1.5f, 40f))
+            assertEquals("The words that are gone would be here", bare, mark(24.5f, 39f))
+
+            touch(spot(120f, 46f).let { 0.5f to it.second })
+            // In the middle of the view lies the empty part of the line or the menu; the words are at the left.
+            Thread.sleep(500)
+            tappedQuotes.clear()
+            touch(spot(95f, 46f))
+            assertEquals("The tap has met the quote", 5L, tappedQuotes.poll(2, TimeUnit.SECONDS))
+            main { pager.release() }
+        }
+    }
+
+    /** The part of the view that is marked, in pixels. */
+    private fun marked(): Rect {
+        val picture = picture()
+        val pixels = IntArray(picture.width * picture.height).also { picture.getPixels(it, 0, picture.width, 0, 0, picture.width, picture.height) }
+        val found = Rect(Int.MAX_VALUE, Int.MAX_VALUE, -1, -1)
+        pixels.forEachIndexed { i, color ->
+            if (Color.blue(color) - Color.red(color) > 15) {
+                found.left = minOf(found.left, i % picture.width)
+                found.right = maxOf(found.right, i % picture.width)
+                found.top = minOf(found.top, i / picture.width)
+                found.bottom = maxOf(found.bottom, i / picture.width)
+            }
+        }
+        return found
+    }
+
+    @Test fun marksStayOnTheWordsOfAnEnlargedAndMovedPage() {
+        openText(List(9) { "" } + "one two three four five six")
+        val at = book.letters(0).joinToString("") { it?.text ?: " " }.indexOf("four")
+        main { pager.markQuotes(listOf(PageMark(5, 0, TextRange(at, at + 4), "four", noted = false))) }
+        repeat(40) { if (marked().right < 0) Thread.sleep(50) }
+        val whole = marked()
+        doubleTapAt(0.5f to 0.5f)
+        Thread.sleep(600)
+        val large = marked()
+        fun grown(from: Int, middle: Int) = middle + (from - middle) * 2.2
+        assertEquals("From $whole to $large", grown(whole.left, pager.width / 2), large.left.toDouble(), 4.0)
+        assertEquals("From $whole to $large", grown(whole.bottom, pager.height / 2), large.bottom.toDouble(), 4.0)
+
+        touch(0.5f to 0.6f, 0.4f to 0.7f)
+        Thread.sleep(800)
+        val moved = marked()
+        assertTrue("From $large to $moved", moved.left < large.left - 50 && moved.top > large.top + 100)
+        hold(moved.exactCenterX() / pager.width to moved.exactCenterY() / pager.height)
+        assertEquals("The finger meets the same word", "four", selection().words)
+        // The page can be moved further without losing the selection.
+        touch(0.5f to 0.3f, 0.5f to 0.4f)
+        assertEquals("four", selected?.words)
+        nothing()
+    }
+
+    @Test fun aPageWithoutWordsSaysSo() {
+        open()
+        hold(0.5f to 0.5f)
+        assertTrue("The user is told", noWords.poll(2, TimeUnit.SECONDS) != null)
+        assertEquals(null, selected)
+        assertEquals(0, centerTaps)
+        nothing()
+        touch(0.9f to 0.5f)
+        assertEquals("Everything else works", 1 to true, next())
+        // Far away from the only words there is nothing to select either.
+        openText(listOf("Words"))
+        hold(spot(150f, 350f))
+        assertTrue(noWords.poll(2, TimeUnit.SECONDS) != null)
     }
 
     @Test fun placesStayOnTheScreen() {

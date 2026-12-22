@@ -149,22 +149,22 @@ private fun Bookmarks(book: OpenBook, bookmarks: List<BookmarkEntity>, onChoose:
 
 @Composable
 private fun Quotes(book: OpenBook, quotes: List<QuoteEntity>, onChoose: (Int) -> Unit, onRemove: (Long) -> Unit) {
-    if (quotes.isEmpty()) return Nothing(if (book.pages == null) R.string.no_quotes else R.string.no_quotes_pages)
+    if (quotes.isEmpty()) return Nothing(if (book.pages == null || book.pages.hasLetters) R.string.no_quotes else if (book.pages.isArt) R.string.no_quotes_pages else R.string.pdf_words_android)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues()) {
         items(quotes, key = { it.id }) { quote ->
-            QuoteRow(quote, onChoose = { onChoose(quote.startOffset) }, onRemove = { onRemove(quote.id) }) { PlaceLine(book.content, quote.startOffset) }
+            QuoteRow(quote, onChoose = { onChoose(quote.startOffset) }, onRemove = { onRemove(quote.id) }) { PlaceLine(book.content, quote.startOffset, if (book.pages != null) stringResource(R.string.page_number, quote.startOffset + 1) else null) }
         }
     }
 }
 
-/** The chapter and the percentage of a place, in quiet letters. */
+/** The chapter, or the [page] in a book without chapters, and the percentage of a place, in quiet letters. */
 @Composable
-internal fun PlaceLine(content: BookContent, offset: Int) {
+internal fun PlaceLine(content: BookContent, offset: Int, page: String? = null) {
     val chapters = content.chapters
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         val muted = MaterialTheme.colorScheme.onSurfaceVariant
         val style = MaterialTheme.typography.labelMedium
-        Text(chapters.getOrNull(chapterAt(chapters, offset))?.title.orEmpty(), Modifier.weight(1f), color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis, style = style)
+        Text(chapters.getOrNull(chapterAt(chapters, offset))?.title ?: page.orEmpty(), Modifier.weight(1f), color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis, style = style)
         Text(stringResource(R.string.percent, percentOf(offset, content.length)), color = muted, style = style)
     }
 }

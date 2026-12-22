@@ -191,6 +191,10 @@ data class BookmarkEntity(
  * A piece of the text that the user wants to keep, with an optional [note]. The words are stored as well, so
  * a quote stays readable without its book. When a newer version of the book does not contain the words any
  * more, [startOffset] and [endOffset] are the same: the quote has a place, but nothing to mark.
+ *
+ * In a PDF the offsets are a page and the one after it, as everywhere, and [startLetter] and [endLetter] say
+ * where on that page the words are. They are only a hint: the words decide, because another version of
+ * Android may count the letters of a page differently. In all other books both are null.
  */
 @Entity(
     tableName = "quote",
@@ -205,4 +209,6 @@ data class QuoteEntity(
     val text: String,
     val note: String?,
     val createdAt: Long,
+    val startLetter: Int? = null,
+    val endLetter: Int? = null,
 )

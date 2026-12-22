@@ -10,6 +10,7 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 ### Reading
 - The pages of a comic keep their colors in every theme, can be enlarged like those of a PDF, and are shown whole when the phone is held sideways. The folders inside of the file are its chapters.
 - In a manga the next page is on the left, for taps, swipes and the progress bar. The file says so, or you switch it on in the text settings of the comic; the same switch works for a PDF.
+- Quotes in a PDF: hold a finger on a word and pull the round ends, as in every other book, then keep the words as a quote, write a note, copy, share or look them up. The marks stay on the words when the page is enlarged. It needs Android 15; scanned pages have no words, and Tomesmith says so.
 
 ### Statistics
 - Pages of comics have a speed of their own, so they do not disturb the forecast for a PDF or a text.

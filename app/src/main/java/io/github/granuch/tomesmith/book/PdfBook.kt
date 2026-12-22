@@ -4,8 +4,11 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.pdf.PdfRenderer
+import android.graphics.pdf.models.selection.SelectionBoundary
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.util.SizeF
+import androidx.annotation.RequiresApi
 import java.io.File
 import java.io.IOException
 
@@ -32,6 +35,26 @@ class PdfBook(file: File) : FixedPages {
         it.render(target, null, place, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
     }
 
+    override val hasLetters get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+
+    override fun letters(page: Int): List<PageLetter?> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) use(page, ::letters) else emptyList()
+
+    /**
+     * Android gives the text of a page without places, and the place of a piece of it only as a whole. So it is
+     * asked for every single letter, which takes less than a tenth of a millisecond for each.
+     */
+    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    private fun letters(page: PdfRenderer.Page): List<PageLetter?> {
+        // Never less than the number of letters: a hyphen at the end of a line is one of them and takes three signs here.
+        val count = page.textContents.sumOf { it.text.length }.coerceAtMost(MAX_LETTERS)
+        return List(count) { i ->
+            val found = page.selectContent(SelectionBoundary(i), SelectionBoundary(i + 1))?.selectedTextContents?.firstOrNull()
+            val area = found?.bounds?.firstOrNull()
+            val text = found?.text?.trimEnd('\r', '\n')
+            if (area == null || text.isNullOrBlank()) null else PageLetter(text, area.left, area.top, area.right, area.bottom, endsLine = text.length < found.text.length)
+        }.dropLastWhile { it == null }
+    }
+
     @Synchronized private fun <T> use(page: Int, block: (PdfRenderer.Page) -> T): T {
         if (closed) throw IOException("The book is closed")
         return try {
@@ -48,6 +71,9 @@ class PdfBook(file: File) : FixedPages {
     }
 
     private companion object {
+        /** More than the densest page of a newspaper. */
+        const val MAX_LETTERS = 40_000
+
         fun open(file: File): PdfRenderer {
             val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
             try {

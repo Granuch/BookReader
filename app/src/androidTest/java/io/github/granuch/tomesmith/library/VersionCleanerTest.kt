@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.granuch.tomesmith.book.EpubParser
 import io.github.granuch.tomesmith.book.Fb2Parser
 import io.github.granuch.tomesmith.book.ReadingDirection
+import io.github.granuch.tomesmith.book.textPdf
 import io.github.granuch.tomesmith.data.AppDatabase
 import io.github.granuch.tomesmith.data.BookCorrectionEntity
 import io.github.granuch.tomesmith.data.BookDirectionEntity
@@ -120,6 +121,19 @@ class VersionCleanerTest {
             notes.quotes(newest).first().map { listOf(it.text, it.note, it.startOffset, it.endOffset) },
         )
         assertEquals(0, notes.bookmarks(old).first().size + notes.quotes(old).first().size)
+    }
+
+    @Test fun aQuoteInAPdfKeepsItsWordsAndItsPage() = runBlocking {
+        settings.setFolder("folder")
+        folder.put("1", "map.pdf", textPdf(listOf("One"), listOf("A bright morning")), modifiedAt = 1)
+        folder.put("2", "map_1.pdf", textPdf(listOf("One"), listOf("New"), listOf("New"), listOf("A bright morning")), modifiedAt = 2)
+        LibraryScanner(library, indexer, File(directory, "tmp")).scan(folder)
+        val (old, newest) = library.versionFacts().first().sortedBy { it.modifiedAt }.map { it.id }
+        reading.savePosition(ReadingPositionEntity(old, 1, 2, 9))
+        database.notes().save(QuoteEntity(bookId = old, startOffset = 1, endOffset = 2, text = "bright", note = "Mine", createdAt = 3, startLetter = 2, endLetter = 8))
+        assertEquals(Removal.DONE, cleaner.clean(newest, listOf(old)))
+        val quote = database.notes().quotes(newest).first().single()
+        assertEquals("The same part of the book, and the reader looks for the words there", listOf("bright", "Mine", 2, 3, 2, 8), listOf(quote.text, quote.note, quote.startOffset, quote.endOffset, quote.startLetter, quote.endLetter))
     }
 
     @Test fun whatTheNewestHasItselfStays() = runBlocking {

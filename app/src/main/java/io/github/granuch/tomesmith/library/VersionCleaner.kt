@@ -69,6 +69,8 @@ class VersionCleaner(
             bookmarks.map { it.copy(charOffset = text.locate(it.excerpt.removeSuffix("\u2026"), guess(it.charOffset))?.first ?: guess(it.charOffset)) },
             quotes.map {
                 val guess = guess(it.startOffset)
+                // On the page of a PDF the words are looked for when it is shown.
+                if (it.startLetter != null) return@map it.copy(startOffset = guess, endOffset = guess + 1)
                 val (start, end) = text.locate(it.text, guess) ?: (guess to guess)
                 it.copy(startOffset = start, endOffset = end)
             },

@@ -1,6 +1,7 @@
 package io.github.granuch.tomesmith.reader
 
 import kotlin.math.abs
+import kotlin.math.hypot
 import org.json.JSONArray
 
 /** Characters of the text from [start] up to, but not including, [end]. */
@@ -19,9 +20,10 @@ class LetterRun(val block: Int, val start: Int, val text: String, val top: Float
 
 /**
  * Where every letter of a page lies. The page hands this over once, and everything that a finger does with
- * the text is worked out here, without asking the page again.
+ * the text is worked out here, without asking the page again. [hasNeighbors] says whether a selection may go on
+ * over the next page.
  */
-class PageLetters(private val runs: List<LetterRun>) {
+class PageLetters(private val runs: List<LetterRun>, private val hasNeighbors: Boolean = true) {
     /** Runs in the same line: the mark of a footnote stands higher and is smaller, but belongs to its line. */
     private class Line(val runs: List<LetterRun>) {
         private val tallest = runs.maxBy { it.bottom - it.top }
@@ -30,6 +32,8 @@ class PageLetters(private val runs: List<LetterRun>) {
         val center = (top + bottom) / 2
         val left = runs.minOf { it.edges.first() }
         val right = runs.maxOf { it.edges.last() }
+
+        fun beside(x: Float) = maxOf(left - x, x - right, 0f)
     }
 
     private val lines = ArrayList<MutableList<LetterRun>>().also { lines ->
@@ -47,8 +51,16 @@ class PageLetters(private val runs: List<LetterRun>) {
     val start get() = runs.first().start
     val end get() = runs.last().end
 
+    /** The line at this height, also when the finger is beside its end. Of the lines of several columns it is the nearest one. */
+    private fun nearestLine(x: Float, y: Float): Line? {
+        val line = lines.minByOrNull { abs(it.center - y) } ?: return null
+        if (line.beside(x) == 0f) return line
+        val columns = lines.filter { (it.left > line.right || it.right < line.left) && abs(it.center - y) < (it.bottom - it.top) * 0.75f }
+        return (columns + line).minWith(compareBy({ it.beside(x) }, { abs(it.center - y) }))
+    }
+
     private fun nearestRun(x: Float, y: Float): LetterRun {
-        val line = lines.minBy { abs(it.center - y) }
+        val line = nearestLine(x, y)!!
         return line.runs.minBy { maxOf(it.edges.first() - x, x - it.edges.last(), 0f) }
     }
 
@@ -65,6 +77,7 @@ class PageLetters(private val runs: List<LetterRun>) {
 
     /** 1 behind the last letter of the page, -1 before the first one, and 0 between them. */
     fun beyond(x: Float, y: Float): Int {
+        if (!hasNeighbors) return 0
         val first = lines.first()
         val last = lines.last()
         return when {
@@ -76,9 +89,15 @@ class PageLetters(private val runs: List<LetterRun>) {
 
     /** The letter exactly under a finger, or null beside the text. */
     fun letterUnder(x: Float, y: Float): Int? {
-        val line = lines.minByOrNull { abs(it.center - y) } ?: return null
+        val line = nearestLine(x, y) ?: return null
         if (abs(line.center - y) > (line.bottom - line.top) * 0.7f || x < line.left || x > line.right) return null
         return nearestLetter(x, y)
+    }
+
+    /** How far the nearest letter is from a finger. */
+    fun distance(x: Float, y: Float): Float {
+        val run = nearestRun(x, y)
+        return hypot(maxOf(run.edges.first() - x, x - run.edges.last(), 0f), maxOf(run.top - y, y - run.bottom, 0f))
     }
 
     private fun nearestLetter(x: Float, y: Float): Int {
