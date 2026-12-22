@@ -1,5 +1,10 @@
 package io.github.granuch.tomesmith.settings
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.util.Log
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,13 +23,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.ui.ActionButton
 import io.github.granuch.tomesmith.ui.ScreenHeader
@@ -66,8 +74,33 @@ fun SettingsScreen(
         HorizontalDivider()
         SectionTitle(stringResource(R.string.settings_backup))
         backup()
+        Spacer(Modifier.height(24.dp))
+        HorizontalDivider()
+        SectionTitle(stringResource(R.string.settings_about))
+        About()
         Spacer(Modifier.height(20.dp))
     }
+}
+
+@Composable
+private fun About() {
+    val context = LocalContext.current
+    val version = remember(context) { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
+    Text(stringResource(R.string.settings_version, version))
+    Spacer(Modifier.height(6.dp))
+    Text(stringResource(R.string.settings_license), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val page = stringResource(R.string.project_page)
+    Box(
+        modifier = Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) {
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, "https://$page".toUri()))
+            } catch (e: ActivityNotFoundException) {
+                // The address itself is on the screen, so nothing is lost.
+                Log.w("SettingsScreen", "There is no browser", e)
+            }
+        },
+        contentAlignment = Alignment.CenterStart,
+    ) { Text(page, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge) }
 }
 
 @Composable

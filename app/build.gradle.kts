@@ -20,6 +20,20 @@ val signing: Properties? = properties(rootProject.file("keystore.properties"))?.
     checkNotNull(properties(path)) { "The file with the signing secrets is missing: $path" }
 }
 
+/**
+ * Android installs only what has a larger code, so a beta gets its own number and the release after
+ * it the last one, 99: 0.1.0-beta.1 is 10001 and 0.1.0 is 10099.
+ */
+fun codeOf(version: String): Int {
+    val (major, minor, patch, beta) = checkNotNull(Regex("""(\d+)\.(\d{1,2})\.(\d{1,2})(?:-beta\.([1-9]\d?))?""").matchEntire(version)) {
+        "version.properties: \"$version\" is not like 1.2.3 or 1.2.3-beta.4"
+    }.destructured
+    check(beta != "99") { "A beta cannot have the number 99" }
+    return major.toInt() * 1_000_000 + minor.toInt() * 10_000 + patch.toInt() * 100 + (beta.toIntOrNull() ?: 99)
+}
+
+val appVersion: String = checkNotNull(properties(rootProject.file("version.properties"))?.getProperty("version")) { "version.properties has no version" }
+
 android {
     namespace = "io.github.granuch.tomesmith"
     compileSdk {
@@ -32,8 +46,8 @@ android {
         applicationId = "io.github.granuch.tomesmith"
         minSdk = 33
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = codeOf(appVersion)
+        versionName = appVersion
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -55,6 +69,7 @@ android {
         debug {
             // The test build lives next to the working app and never touches its data.
             applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
         }
     }
 
