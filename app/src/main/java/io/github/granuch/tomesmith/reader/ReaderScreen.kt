@@ -6,10 +6,14 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.text.format.DateFormat
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +54,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,12 +63,18 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import io.github.granuch.tomesmith.R
+import io.github.granuch.tomesmith.settings.TextSettings
 import io.github.granuch.tomesmith.ui.ActionButton
+import io.github.granuch.tomesmith.ui.PageColors
+import io.github.granuch.tomesmith.ui.isDark
 import io.github.granuch.tomesmith.ui.message
 import io.github.granuch.tomesmith.ui.pageText
 import io.github.granuch.tomesmith.ui.pages
 import java.util.Date
 import kotlinx.coroutines.delay
+
+/** What is shown over the page. */
+private enum class Overlay { NONE, MENU, TEXT }
 
 /** How long the screen stays on without a page turn. After that the phone's own timeout applies. */
 private const val SCREEN_ON_MS = 5 * 60_000L
@@ -72,15 +83,20 @@ private const val SCREEN_ON_MS = 5 * 60_000L
 fun ReaderScreen(
     state: ReaderState,
     page: Page?,
+    text: TextSettings,
+    @StringRes fontError: Int?,
+    fonts: FontStore,
     startOffset: () -> Int,
     onPage: (Page, Boolean) -> Unit,
     onFailure: () -> Unit,
+    onText: ((TextSettings) -> TextSettings) -> Unit,
+    onChooseFont: () -> Unit,
     onBack: () -> Unit,
-) {
+) = PageColors(text.theme) {
     when (state) {
         ReaderState.Loading -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         is ReaderState.Failed -> Failure(state, onBack)
-        is ReaderState.Ready -> OpenedBook(state, page, startOffset, onPage, onFailure, onBack)
+        is ReaderState.Ready -> OpenedBook(state, page, text, fontError, fonts, startOffset, onPage, onFailure, onText, onChooseFont, onBack)
     }
 }
 
@@ -106,16 +122,22 @@ private fun Failure(state: ReaderState.Failed, onBack: () -> Unit) {
 private fun OpenedBook(
     state: ReaderState.Ready,
     page: Page?,
+    text: TextSettings,
+    @StringRes fontError: Int?,
+    fonts: FontStore,
     startOffset: () -> Int,
     onPage: (Page, Boolean) -> Unit,
     onFailure: () -> Unit,
+    onText: ((TextSettings) -> TextSettings) -> Unit,
+    onChooseFont: () -> Unit,
     onBack: () -> Unit,
 ) {
-    var menu by rememberSaveable { mutableStateOf(false) }
-    FullScreen(barsVisible = menu)
+    var overlay by rememberSaveable { mutableStateOf(Overlay.NONE) }
+    BackHandler(enabled = overlay == Overlay.TEXT) { overlay = Overlay.NONE }
+    FullScreen(barsVisible = overlay == Overlay.MENU, darkPage = isDark(text.theme, isSystemInDarkTheme()))
     KeepScreenOn(page)
     val colors = MaterialTheme.colorScheme
-    val style = PageStyle(css(colors.pageText), css(colors.background), css(colors.onSurfaceVariant), css(colors.primary))
+    val style = PageStyle(css(colors.pageText), css(colors.background), css(colors.primary), text)
     val latestOnPage by rememberUpdatedState(onPage)
     val latestOnFailure by rememberUpdatedState(onFailure)
     Box(Modifier.fillMaxSize().background(colors.background)) {
@@ -128,35 +150,52 @@ private fun OpenedBook(
                     BookPagerView(context).apply {
                         this.onPage = { shown, turned -> latestOnPage(shown, turned) }
                         this.onFailure = { latestOnFailure() }
+                        this.fonts = fonts::open
                         open(state.book, style, startOffset())
                     }
                 },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 onRelease = BookPagerView::release,
-                update = { it.onCenterTap = { menu = !menu } },
+                update = {
+                    it.onCenterTap = { overlay = if (overlay == Overlay.NONE) Overlay.MENU else Overlay.NONE }
+                    it.restyle(style)
+                },
             )
             Progress(state, page)
         }
-        if (menu) {
-            Menu(state.book.title, onBack)
-            MenuBottom(state, page, Modifier.align(Alignment.BottomCenter))
+        when (overlay) {
+            Overlay.NONE -> Unit
+            Overlay.MENU -> {
+                Menu(state.book.title, onText = { overlay = Overlay.TEXT }, onBack)
+                MenuBottom(state, page, Modifier.align(Alignment.BottomCenter))
+            }
+            Overlay.TEXT -> {
+                val ownFont = remember(text.ownFont) { text.ownFont?.let { fonts.ownFile(it.file) } }
+                TextPanel(text, ownFont, fontError, onText, onChooseFont, Modifier.align(Alignment.BottomCenter))
+            }
         }
     }
 }
 
 @Composable
-private fun Menu(title: String, onBack: () -> Unit) {
+private fun Menu(title: String, onText: () -> Unit, onBack: () -> Unit) {
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
         Row(
-            modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)).padding(end = 20.dp),
+            modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(56.dp).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back_to_library), Modifier.size(24.dp))
-            }
-            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+            MenuButton(R.drawable.ic_back, R.string.back_to_library, onBack)
+            Text(title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+            MenuButton(R.drawable.ic_text, R.string.text_settings, onText)
         }
         HorizontalDivider()
+    }
+}
+
+@Composable
+private fun MenuButton(@DrawableRes icon: Int, @StringRes label: Int, onClick: () -> Unit) {
+    Box(Modifier.size(56.dp).clickable(onClick = onClick, role = Role.Button), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), stringResource(label), Modifier.size(24.dp))
     }
 }
 
@@ -203,7 +242,7 @@ private fun ClockAndBattery() {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 40.dp)
-            .padding(horizontal = SIDE_MARGIN.dp),
+            .padding(horizontal = 24.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -248,7 +287,7 @@ private fun Progress(state: ReaderState.Ready, page: Page?) {
 }
 
 @Composable
-private fun FullScreen(barsVisible: Boolean) {
+private fun FullScreen(barsVisible: Boolean, darkPage: Boolean) {
     val window = LocalActivity.current?.window ?: return
     val controller = remember(window) { WindowCompat.getInsetsController(window, window.decorView) }
     DisposableEffect(controller, barsVisible) {
@@ -258,6 +297,16 @@ private fun FullScreen(barsVisible: Boolean) {
     }
     DisposableEffect(controller) {
         onDispose { controller.show(WindowInsetsCompat.Type.systemBars()) }
+    }
+    // The page may be dark while the rest of the app is light, and the other way round.
+    DisposableEffect(controller, darkPage) {
+        val before = controller.isAppearanceLightStatusBars
+        controller.isAppearanceLightStatusBars = !darkPage
+        controller.isAppearanceLightNavigationBars = !darkPage
+        onDispose {
+            controller.isAppearanceLightStatusBars = before
+            controller.isAppearanceLightNavigationBars = before
+        }
     }
 }
 

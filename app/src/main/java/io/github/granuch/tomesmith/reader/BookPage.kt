@@ -1,27 +1,56 @@
 package io.github.granuch.tomesmith.reader
 
 import io.github.granuch.tomesmith.book.BookPart
+import io.github.granuch.tomesmith.settings.TextFont
+import io.github.granuch.tomesmith.settings.TextSettings
 
-/** Colors as CSS values, for example `#1d222b`. */
-data class PageStyle(val text: String, val background: String, val muted: String, val accent: String)
+/** The look of a page. Colors are CSS values, for example `#1d222b`. */
+data class PageStyle(val text: String, val background: String, val accent: String, val settings: TextSettings)
 
 /** Any address works as long as it does not exist: nothing is ever loaded from the network. */
 internal const val PAGE_ADDRESS = "https://book.invalid/"
 
-internal const val SIDE_MARGIN = 24
+/** Fonts are asked for at this address and come from [FontStore]. */
+internal const val FONT_PATH = "/font/"
+
+/** The rules that load the font of the user's choice, and the name to use for it. */
+private fun fontCss(settings: TextSettings): Pair<String, String> {
+    val font = settings.font
+    font.css?.let { return "" to it }
+    if (font == TextFont.OWN) {
+        // One file has to do for everything; the engine slants and thickens it as needed.
+        return "@font-face{font-family:Book;font-display:block;src:url($FONT_PATH${settings.ownFont?.file})}" to "Book,serif"
+    }
+    // A file that serves two weights contains all of them.
+    val normal = if (font.regular == font.bold) "200 900" else "400"
+    val faces = buildList {
+        add(Triple(font.regular, normal, "normal"))
+        add(Triple(font.italic, normal, "italic"))
+        if (font.bold != font.regular) {
+            add(Triple(font.bold, "700", "normal"))
+            add(Triple(font.boldItalic, "700", "italic"))
+        }
+    }
+    return faces.joinToString("") { (file, weight, slant) ->
+        "@font-face{font-family:Book;font-display:block;font-weight:$weight;font-style:$slant;src:url($FONT_PATH$file)}"
+    } to "Book,serif"
+}
 
 /** Turns a part of a book into a page whose columns are the screens. */
 internal fun pageHtml(part: BookPart, language: String?, style: PageStyle): String {
     // The language comes from the book and goes into an attribute.
     val lang = language?.takeIf { it.matches(Regex("[A-Za-z]{2,3}([-_][A-Za-z0-9]+)*")) }?.replace('_', '-')
+    val text = style.settings
+    val (faces, family) = fontCss(text)
     return """<!doctype html><html${lang?.let { " lang=\"$it\"" }.orEmpty()}><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src $PAGE_ADDRESS">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src $PAGE_ADDRESS; font-src $PAGE_ADDRESS">
 <style>
+$faces
 html{height:100vh;margin:0;overflow-y:hidden}
 body{margin:0;box-sizing:border-box;height:100vh;column-width:100vw;column-gap:0;column-fill:auto;
-font:19px/1.5 serif;text-align:justify;hyphens:auto;overflow-wrap:break-word;color:${style.text};background:${style.background}}
-p,h2,h3,.image{padding:0 ${SIDE_MARGIN}px}
+font:${text.size}px/${text.lineHeight / 100f} $family;text-align:${if (text.justify) "justify" else "start"};hyphens:${if (text.hyphens) "auto" else "manual"};overflow-wrap:break-word;color:${style.text};background:${style.background}}
+p,h2,h3,.image{padding:0 ${text.margin}px}
 p{margin:0;text-indent:1.5em;orphans:2;widows:2}
 h2,h3{text-align:left;hyphens:manual;line-height:1.25;break-after:avoid;break-inside:avoid}
 h2{font-size:1.35em;margin:0 0 .8em}h2+h2{margin-top:-.5em}h3{font-size:1.1em;margin:1em 0 .5em}
@@ -38,9 +67,9 @@ h2{font-size:1.35em;margin:0 0 .8em}h2+h2{margin-top:-.5em}h3{font-size:1.1em;ma
  *
  * `pageWidth` is the width that the engine really gave to a column. It differs a little from the
  * width of the screen and from the rounded `clientWidth`, and scrolling by either of those would
- * shift the text more and more with every page. A column is exactly as wide as a page, and the margins belong to the paragraphs: with
- * margins around the columns the content would end before the edge of the last page, which then
- * could not be scrolled fully into view.
+ * shift the text more and more with every page. A column is exactly as wide as a page, and the
+ * margins belong to the paragraphs: with margins around the columns the content would end before the
+ * edge of the last page, which then could not be scrolled fully into view.
  */
 internal const val PAGE_SCRIPT = """
 (function(){

@@ -2,7 +2,7 @@
 
 A personal e-book reader for Android, written in Kotlin with Jetpack Compose.
 
-The project is at an early stage. The app builds a library from the FB2 and EPUB files in a folder on the phone and shows it as a grid of covers. Books open page by page, and the app remembers the place and records the reading time. Planned: text settings, a table of contents, PDF and TXT, and more detailed statistics.
+The project is at an early stage. The app builds a library from the FB2 and EPUB files in a folder on the phone and shows it as a grid of covers. Books open page by page, and the app remembers the place and records the reading time. The font, its size, spacing, margins and colors can be changed while reading. Planned: a table of contents, PDF and TXT, and more detailed statistics.
 
 A book can also be opened from a file manager or shared from another app. Tomesmith then keeps its own copy, which can be removed with a long press in the library.
 
@@ -45,7 +45,7 @@ The tests in `app/src/androidTest` need a device or an emulator and do not run i
 
 ## Third-party assets
 
-The interface font is Fira Sans Condensed, under the SIL Open Font License. The license text is in `app/src/main/assets/licenses/`.
+The interface font is Fira Sans Condensed; Literata, PT Serif and PT Sans are included for the text of books. All of them are under the SIL Open Font License. The license texts are in `app/src/main/assets/licenses/`.
 
 ## License
 

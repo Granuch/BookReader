@@ -8,7 +8,6 @@ import io.github.granuch.tomesmith.book.LimitedInputStream
 import io.github.granuch.tomesmith.book.MAX_BOOK_BYTES
 import io.github.granuch.tomesmith.data.AppDatabase
 import io.github.granuch.tomesmith.data.ReadingSummary
-import io.github.granuch.tomesmith.settings.AppTheme
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -19,7 +18,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /** What a backup contains, so that the user can decide. */
-data class BackupInfo(val createdAt: Long, val theme: AppTheme?, val summary: ReadingSummary)
+data class BackupInfo(val createdAt: Long, val settings: JSONObject, val summary: ReadingSummary)
 
 class NotABackupException(message: String, cause: Throwable? = null) : IOException(message, cause)
 
@@ -30,13 +29,13 @@ class NotABackupException(message: String, cause: Throwable? = null) : IOExcepti
  * because the permissions behind them cannot be copied.
  */
 class BackupArchive(private val context: Context) {
-    suspend fun write(database: AppDatabase, theme: AppTheme, createdAt: Long, target: File) {
+    suspend fun write(database: AppDatabase, settings: JSONObject, createdAt: Long, target: File) {
         val copy = File(target.path + ".db")
         try {
             database.copyTo(copy)
             ZipOutputStream(target.outputStream()).use { zip ->
                 zip.putNextEntry(ZipEntry(DESCRIPTION))
-                zip.write(JSONObject().put("format", FORMAT).put("createdAt", createdAt).put("theme", theme.name).toString().toByteArray())
+                zip.write(JSONObject().put("format", FORMAT).put("createdAt", createdAt).put("settings", settings).toString().toByteArray())
                 zip.closeEntry()
                 zip.putNextEntry(ZipEntry(DATABASE))
                 copy.inputStream().use { it.copyTo(zip) }
@@ -65,7 +64,8 @@ class BackupArchive(private val context: Context) {
             }
             return BackupInfo(
                 createdAt = description.optLong("createdAt"),
-                theme = AppTheme.entries.find { it.name == description.optString("theme") },
+                // The first backups had only the theme, directly in the description.
+                settings = description.optJSONObject("settings") ?: description,
                 summary = summary,
             )
         } catch (e: BookException) {

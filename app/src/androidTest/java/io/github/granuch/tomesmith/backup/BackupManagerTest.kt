@@ -99,6 +99,7 @@ class BackupManagerTest {
     @Test fun everythingReturnsFromABackup() = runBlocking {
         read("a", minutes = 30)
         settings.setTheme(AppTheme.DARK)
+        settings.updateText { it.copy(size = 27) }
         work { chooseFolder("folder") }
         assertEquals(BackupState.IDLE, manager.state.value)
         assertEquals(time, settings.lastBackupAt.first())
@@ -106,6 +107,7 @@ class BackupManagerTest {
         // Later there is more reading and another theme, and the user wants to go back.
         read("b", minutes = 5)
         settings.setTheme(AppTheme.LIGHT)
+        settings.updateText { it.copy(size = 15) }
         val prepared = prepareNewest()
         assertEquals(1, prepared.info.summary.books)
         assertEquals(30 * 60_000L, prepared.info.summary.readMs)
@@ -114,6 +116,7 @@ class BackupManagerTest {
         manager.restore(prepared)
 
         assertEquals(AppTheme.DARK, settings.theme.first())
+        assertEquals(27, settings.text.first().size)
         val restored = AppDatabase.open(context, pending.path)
         assertEquals(30 * 60_000L, restored.reading().summary().readMs)
         val book = restored.library().bookByHash("a")!!
@@ -124,6 +127,26 @@ class BackupManagerTest {
         // The state before the restore is a backup as well.
         assertEquals(2, folder.files.size)
         assertEquals(2, prepareNewest().info.summary.books)
+    }
+
+    @Test fun theFirstBackupsHadTheThemeOnly() {
+        read("a", minutes = 30)
+        work { chooseFolder("folder") }
+        val name = folder.files.keys.single()
+        val database = java.util.zip.ZipInputStream(folder.files.getValue(name).inputStream()).use { zip ->
+            while (zip.nextEntry.name != "library.db") Unit
+            zip.readBytes()
+        }
+        folder.files[name] = ByteArrayOutputStream().also { out ->
+            java.util.zip.ZipOutputStream(out).use { zip ->
+                zip.putNextEntry(java.util.zip.ZipEntry("backup.json"))
+                zip.write("{\"format\":1,\"createdAt\":5,\"theme\":\"DARK\"}".toByteArray())
+                zip.putNextEntry(java.util.zip.ZipEntry("library.db"))
+                zip.write(database)
+            }
+        }.toByteArray()
+        runBlocking { manager.restore(prepareNewest()) }
+        assertEquals(AppTheme.DARK, runBlocking { settings.theme.first() })
     }
 
     @Test fun onlyTheLastTenAreKept() {

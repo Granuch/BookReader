@@ -10,6 +10,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.granuch.tomesmith.book.BookContent
 import io.github.granuch.tomesmith.book.BookPart
 import io.github.granuch.tomesmith.book.ContentBuilder
+import io.github.granuch.tomesmith.settings.TextFont
+import io.github.granuch.tomesmith.settings.TextSettings
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.LinkedBlockingQueue
@@ -31,6 +33,7 @@ class BookPagerViewTest {
     private val shown = LinkedBlockingQueue<Pair<Page, Boolean>>()
     private val failures = LinkedBlockingQueue<Unit>()
     private val requested = CopyOnWriteArrayList<String>()
+    private var fontDelay = 0L
     private lateinit var pager: BookPagerView
 
     @After fun close() = main {
@@ -62,13 +65,20 @@ class BookPagerViewTest {
         return out.build(emptyMap(), "ru")
     }
 
+    private var style = style()
+
+    private fun style(settings: TextSettings = TextSettings()) = PageStyle("#000000", "#ffffff", "#0000ff", settings)
+
+    private val fonts = FontStore(instrumentation.targetContext.assets, instrumentation.targetContext.contentResolver, instrumentation.targetContext.cacheDir)
+
     private fun open(content: BookContent, offset: Int, width: Int = FrameLayout.LayoutParams.MATCH_PARENT, image: ByteArray? = null) = main {
         pager = BookPagerView(activity)
         pager.onPage = { page, turned -> shown += page to turned }
         pager.onFailure = { failures += Unit }
         activity.setContentView(FrameLayout(activity).apply { addView(pager, width, FrameLayout.LayoutParams.MATCH_PARENT) })
+        pager.fonts = { name -> fonts.open(name).also { if (it != null) Thread.sleep(fontDelay) } }
         val images = BookImages({ requested += it; image }, {})
-        pager.open(OpenBook("Test", content, images), PageStyle("#000000", "#ffffff", "#888888", "#0000ff"), offset)
+        pager.open(OpenBook("Test", content, images), style, offset)
     }
 
     /** Turns pages one by one until the book does not move any more. */
@@ -96,7 +106,7 @@ class BookPagerViewTest {
             })
         }
         val edges = requireNotNull(answer.poll(20, TimeUnit.SECONDS)).trim('"').split(',').map { it.toDouble() }
-        for (edge in edges) assertEquals("Shifted $page", SIDE_MARGIN.toDouble(), edge, 0.6)
+        for (edge in edges) assertEquals("Shifted $page", TextSettings().margin.toDouble(), edge, 0.6)
     }
 
     @Test fun everyCharacterIsShownExactlyOnceInBothDirections() {
@@ -162,6 +172,49 @@ class BookPagerViewTest {
             open(content, content.length - 1)
             assertAligned(next().first)
         }
+    }
+
+    @Test fun aNewLookKeepsThePlace() {
+        val content = text(parts = 3, paragraphs = 40)
+        val offset = content.parts[1].start + 2_345
+        open(content, offset)
+        val before = next().first
+        for (settings in listOf(
+            TextSettings(size = 30), TextSettings(TextFont.LITERATA, size = 14), TextSettings(TextFont.PT_SANS, margin = 64, lineHeight = 220),
+            TextSettings(TextFont.PT_SERIF, justify = false, hyphens = false), TextSettings(),
+        )) {
+            main { pager.restyle(style(settings)) }
+            val (page, turned) = next()
+            assertEquals(false, turned)
+            assertTrue("$settings lost the place: $page", offset in page.start until page.end)
+            main { assertEquals("The old page is still there", 0, pager.getChildAt(pager.childCount - 1).translationX.toInt()) }
+        }
+        // The same look again is the same page, so the place did not creep.
+        main { pager.restyle(style(TextSettings(size = 25))) }
+        next()
+        main { pager.restyle(style()) }
+        assertEquals(before, next().first)
+        // The animation is not a part of the page: nothing is laid out again.
+        main { pager.restyle(style(TextSettings(animation = false))) }
+        assertEquals(null, shown.poll(700, TimeUnit.MILLISECONDS))
+        main { pager.turn(1) }
+        assertEquals(before.end, next().first.start)
+    }
+
+    @Test fun pagesAreCountedOnlyAfterASlowFontHasArrived() {
+        val content = text(parts = 1, paragraphs = 40)
+        style = style(TextSettings(TextFont.PT_SANS, size = 24))
+        open(content, content.length / 2)
+        val expected = next().first
+        main { pager.release() }
+        fontDelay = 700
+        open(content, content.length / 2)
+        assertEquals(expected, next().first)
+        main { pager.release() }
+        // With the fallback font the page would be a different one, so the comparison above means something.
+        style = style(TextSettings(size = 24))
+        open(content, content.length / 2)
+        assertTrue(expected != next().first)
     }
 
     @Test fun picturesComeFromTheBook() {

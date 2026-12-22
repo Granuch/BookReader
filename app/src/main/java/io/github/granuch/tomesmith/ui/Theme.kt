@@ -3,12 +3,14 @@ package io.github.granuch.tomesmith.ui
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -17,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.granuch.tomesmith.R
+import io.github.granuch.tomesmith.settings.PageTheme
 
 /** The few colors of the design. Every Material role is mapped to one of them. */
 private class Palette(
@@ -43,6 +46,19 @@ private val Dark = Palette(
     pageText = Color(0xFFCDD2DB),
 )
 
+private val Paper = Palette(
+    background = Color(0xFFF5EEDD), ink = Color(0xFF332B20), muted = Color(0xFF6E6352), line = Color(0xFFDFD4BC),
+    accent = Color(0xFF2B4C93), onAccent = Color(0xFFFFFFFF), tint = Color(0xFFECE3CD), pages = Color(0xFFD3C7AC),
+    pageText = Color(0xFF3A3226),
+)
+
+/** For screens that switch black pixels off completely. */
+private val Black = Palette(
+    background = Color(0xFF000000), ink = Color(0xFFD3D8E0), muted = Color(0xFF8892A3), line = Color(0xFF262B34),
+    accent = Color(0xFF8FB0FF), onAccent = Color(0xFF000000), tint = Color(0xFF14171C), pages = Color(0xFF2E343F),
+    pageText = Color(0xFFB4BAC4),
+)
+
 private fun ColorScheme.with(p: Palette) = copy(
     primary = p.accent, onPrimary = p.onAccent, primaryContainer = p.tint, onPrimaryContainer = p.ink, inversePrimary = p.accent,
     secondary = p.accent, onSecondary = p.onAccent, secondaryContainer = p.tint, onSecondaryContainer = p.ink,
@@ -57,6 +73,23 @@ private fun ColorScheme.with(p: Palette) = copy(
 
 private val LightColors = lightColorScheme().with(Light)
 private val DarkColors = darkColorScheme().with(Dark)
+
+private val PaperColors = lightColorScheme().with(Paper)
+private val BlackColors = darkColorScheme().with(Black)
+
+fun isDark(theme: PageTheme, appIsDark: Boolean): Boolean = when (theme) {
+    PageTheme.APP -> appIsDark
+    PageTheme.LIGHT, PageTheme.PAPER -> false
+    PageTheme.GREY, PageTheme.BLACK -> true
+}
+
+fun pageColors(theme: PageTheme, appIsDark: Boolean): ColorScheme = when (theme) {
+    PageTheme.APP -> if (appIsDark) DarkColors else LightColors
+    PageTheme.LIGHT -> LightColors
+    PageTheme.PAPER -> PaperColors
+    PageTheme.GREY -> DarkColors
+    PageTheme.BLACK -> BlackColors
+}
 
 /** The unread pages of a book in the library. */
 val ColorScheme.pages: Color
@@ -97,4 +130,14 @@ fun TomesmithTheme(content: @Composable () -> Unit) {
         typography = InterfaceTypography,
         content = content,
     )
+}
+
+/** The reader has colors of its own, together with everything around the page. */
+@Composable
+fun PageColors(theme: PageTheme, content: @Composable () -> Unit) {
+    val colors = pageColors(theme, isSystemInDarkTheme())
+    MaterialTheme(colors, MaterialTheme.shapes, MaterialTheme.typography) {
+        // Text without a color of its own would keep the color of the app outside.
+        CompositionLocalProvider(LocalContentColor provides colors.onBackground, content = content)
+    }
 }

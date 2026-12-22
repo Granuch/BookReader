@@ -62,6 +62,7 @@ import io.github.granuch.tomesmith.library.LibraryScreen
 import io.github.granuch.tomesmith.library.LibraryViewModel
 import io.github.granuch.tomesmith.reader.ReaderScreen
 import io.github.granuch.tomesmith.reader.ReaderViewModel
+import io.github.granuch.tomesmith.reader.TextViewModel
 import io.github.granuch.tomesmith.settings.SettingsScreen
 import io.github.granuch.tomesmith.stats.StatisticsScreen
 import io.github.granuch.tomesmith.stats.StatisticsViewModel
@@ -159,7 +160,28 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     }
                     val state by model.state.collectAsStateWithLifecycle()
                     val page by model.page.collectAsStateWithLifecycle()
-                    ReaderScreen(state, page, model::offset, model::onPage, model::onFailure, onBack = { backStack.remove(route) })
+                    val look = viewModel { TextViewModel(container.settings, container.fonts) }
+                    val text by look.text.collectAsStateWithLifecycle()
+                    val fontError by look.fontError.collectAsStateWithLifecycle()
+                    val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file: Uri? ->
+                        if (file != null) look.addFont(file)
+                    }
+                    text?.let {
+                        ReaderScreen(
+                            state = state,
+                            page = page,
+                            text = it,
+                            fontError = fontError,
+                            fonts = container.fonts,
+                            startOffset = model::offset,
+                            onPage = model::onPage,
+                            onFailure = model::onFailure,
+                            onText = look::change,
+                            // Many file managers do not know the type of a font, so every file is offered.
+                            onChooseFont = { fontPicker.launch(arrayOf("*/*")) },
+                            onBack = { backStack.remove(route) },
+                        )
+                    }
                 }
                 entry<StatisticsRoute> {
                     val model = viewModel { StatisticsViewModel(container.reading, container.library) }

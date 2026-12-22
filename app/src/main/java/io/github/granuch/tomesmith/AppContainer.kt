@@ -17,6 +17,7 @@ import io.github.granuch.tomesmith.data.OwnBooks
 import io.github.granuch.tomesmith.data.SafFolderAccess
 import io.github.granuch.tomesmith.library.LibraryUpdater
 import io.github.granuch.tomesmith.reader.BookOpener
+import io.github.granuch.tomesmith.reader.FontStore
 import io.github.granuch.tomesmith.reader.ReadingRecorder
 import io.github.granuch.tomesmith.settings.AppTheme
 import io.github.granuch.tomesmith.settings.SettingsStore
@@ -60,6 +61,7 @@ class AppContainer(private val context: Context) {
     val ownBooks = OwnBooks(library, indexer, File(context.filesDir, "books"), { settings.folder.first()?.let(access::has) == true })
     val updater = LibraryUpdater(scope, settings, LibraryScanner(library, indexer, File(context.cacheDir, "scan")), ownBooks, access)
     val opener = BookOpener(library, settings, access, ownBooks, fb2, epub, File(context.cacheDir, "reader"))
+    val fonts = FontStore(context.assets, context.contentResolver, File(context.filesDir, "fonts"))
     val recorder = ReadingRecorder(scope, library, reading)
     val backups = BackupManager(
         scope, database, settings, access, BackupArchive(context), File(context.cacheDir, "backup"), AppDatabase.pendingRestore(context),

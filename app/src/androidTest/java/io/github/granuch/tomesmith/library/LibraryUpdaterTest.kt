@@ -14,7 +14,10 @@ import io.github.granuch.tomesmith.data.FolderAccess
 import io.github.granuch.tomesmith.data.LibraryScanner
 import io.github.granuch.tomesmith.data.OwnBooks
 import io.github.granuch.tomesmith.settings.AppTheme
+import io.github.granuch.tomesmith.settings.PageTheme
 import io.github.granuch.tomesmith.settings.SettingsStore
+import io.github.granuch.tomesmith.settings.TextFont
+import io.github.granuch.tomesmith.settings.TextSettings
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +27,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -126,6 +130,18 @@ class LibraryUpdaterTest {
         settings.setTheme(AppTheme.DARK)
         assertEquals("one", settings.folder.first())
         assertEquals(AppTheme.DARK, settings.theme.first())
+    }
+
+    @Test fun textSettingsAreSavedAndKeptInRange() = runBlocking {
+        settings.updateText { it.copy(size = 23, font = TextFont.LITERATA, theme = PageTheme.PAPER, justify = false) }
+        repeat(3) { settings.updateText { it.copy(size = it.size + 1) } }
+        assertEquals(TextSettings(size = 26, font = TextFont.LITERATA, theme = PageTheme.PAPER, justify = false), settings.text.first())
+        settings.updateText { it.copy(size = 500, margin = -3, font = TextFont.OWN) }
+        assertEquals(TextSettings(size = 40, margin = 8, theme = PageTheme.PAPER, justify = false), settings.text.first())
+        // A setting that an old backup does not know keeps its value.
+        settings.import(JSONObject().put("theme", "DARK").put("size", 20).put("font", "COMIC"))
+        assertEquals(AppTheme.DARK, settings.theme.first())
+        assertEquals(TextSettings(size = 20, margin = 8, theme = PageTheme.PAPER, justify = false), settings.text.first())
     }
 
     private companion object {

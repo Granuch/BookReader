@@ -64,6 +64,27 @@
     <string name="less_than_minute">under 1 min</string>
     <string name="finished">Finished</string>
 
+    <string name="text_settings">Text settings</string>
+    <string name="text_sample">Aa</string>
+    <string name="page_app">As app</string>
+    <string name="page_light">Light</string>
+    <string name="page_paper">Paper</string>
+    <string name="page_grey">Grey</string>
+    <string name="page_black">Black</string>
+    <string name="font_add">Add font file</string>
+    <string name="font_replace">Replace file</string>
+    <string name="font_not_a_font">This file is not a font that Tomesmith can use. Choose a TTF or OTF file.</string>
+    <string name="font_failed">The font could not be read. Try again.</string>
+    <string name="text_size">Size</string>
+    <string name="text_lines">Line spacing</string>
+    <string name="text_margins">Margins</string>
+    <string name="text_justify">Straight right edge</string>
+    <string name="text_hyphens">Hyphenation</string>
+    <string name="text_animation">Slide pages</string>
+    <!-- For screen readers, for example "Size: less". -->
+    <string name="less">%1$s: less</string>
+    <string name="more">%1$s: more</string>
+
     <string name="settings_theme">Theme</string>
     <string name="theme_system">Same as the phone</string>
     <string name="theme_light">Light</string>
