@@ -44,6 +44,12 @@ class BookPagerView(context: Context) : FrameLayout(context) {
     /** Called when the text cannot be shown. No page is reported then, so the saved place stays. */
     var onFailure: () -> Unit = {}
 
+    /**
+     * Called while a finger slides up or down along the left edge, with the distance from where it
+     * began: 1 is the whole height upwards. Null when the finger is lifted.
+     */
+    var onEdgeSlide: (Float?) -> Unit = {}
+
     /** Gives the font file with this name. Called from a thread of the engine. */
     var fonts: (String) -> InputStream? = { null }
 
@@ -74,6 +80,8 @@ class BookPagerView(context: Context) : FrameLayout(context) {
     private var downX = 0f
     private var downY = 0f
     private var dragFrom = 0f
+    private var sliding = false
+    private var slideFrom = 0f
 
     // Decided once for a drag: the page must not jump when the next part becomes ready in the middle of it.
     private var canGoBack = false
@@ -346,9 +354,12 @@ class BookPagerView(context: Context) : FrameLayout(context) {
                     moved = true
                     dragging = abs(dx) > abs(dy)
                     dragFrom = event.x
+                    sliding = !dragging && downX < width * EDGE
+                    slideFrom = event.y
                     canGoBack = canTurn(-1)
                     canGoOn = canTurn(1)
                 }
+                if (sliding) onEdgeSlide((slideFrom - event.y) / height)
                 if (dragging) {
                     val drag = (event.x - dragFrom).coerceIn(-width.toFloat(), width.toFloat())
                     // The first and the last page only give way a little.
@@ -362,6 +373,7 @@ class BookPagerView(context: Context) : FrameLayout(context) {
                 downX += shift
                 dragFrom += shift
                 downY += event.getY(1) - event.y
+                slideFrom += event.getY(1) - event.y
             }
             MotionEvent.ACTION_UP -> {
                 touching = false
@@ -381,6 +393,8 @@ class BookPagerView(context: Context) : FrameLayout(context) {
         }
         tracker?.addMovement(event)
         if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+            if (sliding) onEdgeSlide(null)
+            sliding = false
             tracker?.recycle()
             tracker = null
             // The part may have become ready while the finger was down.
@@ -543,5 +557,8 @@ class BookPagerView(context: Context) : FrameLayout(context) {
     private companion object {
         const val TAG = "BookPagerView"
         const val TURN_MS = 220L
+
+        /** The part of the width on the left where sliding up and down has a meaning of its own. */
+        const val EDGE = 0.15f
     }
 }

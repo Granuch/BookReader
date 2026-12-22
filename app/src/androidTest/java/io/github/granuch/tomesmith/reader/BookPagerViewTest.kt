@@ -304,6 +304,39 @@ class BookPagerViewTest {
         assertEquals(0, marked("found").size)
     }
 
+    @Test fun slidingAlongTheLeftEdgeDoesNotTurnPages() {
+        open(text(parts = 1, paragraphs = 60), 0)
+        next()
+        val slides = LinkedBlockingQueue<Float>()
+        var lifted = 0
+        main { pager.onEdgeSlide = { if (it == null) lifted++ else slides += it } }
+        fun drag(fromX: Float, toX: Float, fromY: Float, toY: Float) {
+            val start = SystemClock.uptimeMillis()
+            for (i in 0..11) main {
+                val part = minOf(i, 10) / 10f
+                val action = if (i == 0) MotionEvent.ACTION_DOWN else if (i == 11) MotionEvent.ACTION_UP else MotionEvent.ACTION_MOVE
+                val event = MotionEvent.obtain(start, start + i * 10, action, pager.width * (fromX + (toX - fromX) * part), pager.height * (fromY + (toY - fromY) * part), 0)
+                pager.dispatchTouchEvent(event)
+                event.recycle()
+            }
+        }
+        drag(0.05f, 0.08f, 0.8f, 0.3f)
+        assertEquals(1, lifted)
+        // The first movement only tells what is meant.
+        assertEquals(0.45f, slides.last(), 0.06f)
+        assertEquals(slides.sorted(), slides.toList())
+        slides.clear()
+        // In the middle nothing happens, and sideways the edge turns pages as before.
+        drag(0.5f, 0.5f, 0.8f, 0.3f)
+        assertEquals(null, shown.poll(500, TimeUnit.MILLISECONDS))
+        main { pager.turn(1) }
+        assertEquals(true, next().second)
+        drag(0.05f, 0.7f, 0.5f, 0.5f)
+        assertEquals(0, next().first.start)
+        assertEquals(1, lifted)
+        assertEquals(0, slides.size)
+    }
+
     @Test fun aJumpShowsThePageWithTheChosenPlace() {
         val content = text(parts = 4, paragraphs = 40)
         open(content, 0)

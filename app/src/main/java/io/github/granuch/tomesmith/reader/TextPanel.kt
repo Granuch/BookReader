@@ -69,6 +69,7 @@ fun TextPanel(
     @StringRes fontError: Int?,
     onChange: ((TextSettings) -> TextSettings) -> Unit,
     onChooseFont: () -> Unit,
+    brightness: BrightnessControl,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -103,6 +104,13 @@ fun TextPanel(
                 Toggle(R.string.text_justify, text.justify) { on -> onChange { it.copy(justify = on) } }
                 Toggle(R.string.text_hyphens, text.hyphens) { on -> onChange { it.copy(hyphens = on) } }
                 Toggle(R.string.text_animation, text.animation) { on -> onChange { it.copy(animation = on) } }
+                Toggle(R.string.brightness_phone, brightness.level == null, brightness::followPhone)
+                Text(
+                    text = stringResource(R.string.brightness_hint),
+                    modifier = Modifier.padding(bottom = 10.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
     }

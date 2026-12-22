@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -29,6 +30,9 @@ class SettingsStore(private val store: DataStore<Preferences>) {
 
     val text: Flow<TextSettings> = store.data.map(::readText).distinctUntilChanged()
 
+    /** From 0 to 1 while reading, or null for the brightness of the phone. It belongs to this screen, so it is not in a backup. */
+    val brightness: Flow<Float?> = store.data.map { it[BRIGHTNESS] }.distinctUntilChanged()
+
     val backupFolder: Flow<String?> = store.data.map { it[BACKUP_FOLDER] }.distinctUntilChanged()
 
     val lastBackupAt: Flow<Long?> = store.data.map { it[LAST_BACKUP] }.distinctUntilChanged()
@@ -39,6 +43,10 @@ class SettingsStore(private val store: DataStore<Preferences>) {
 
     suspend fun setTheme(theme: AppTheme) {
         store.edit { it[THEME] = theme.name }
+    }
+
+    suspend fun setBrightness(level: Float?) {
+        store.edit { if (level == null) it.remove(BRIGHTNESS) else it[BRIGHTNESS] = level }
     }
 
     /** The time belongs to the folder: a new folder has no backup yet. */
@@ -136,6 +144,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         private val JUSTIFY = booleanPreferencesKey("justify")
         private val HYPHENS = booleanPreferencesKey("hyphens")
         private val PAGE_THEME = stringPreferencesKey("pageTheme")
+        private val BRIGHTNESS = floatPreferencesKey("brightness")
         private val ANIMATION = booleanPreferencesKey("animation")
 
         /** An unknown name, for example from a newer version, counts as not set. */
