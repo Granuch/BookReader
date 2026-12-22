@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -70,6 +71,7 @@ fun BookScreen(
     onNewShelf: () -> Unit,
     onEncoding: (TextEncoding?) -> Unit,
     onCorrect: () -> Unit,
+    onQuotes: () -> Unit,
     onRemove: () -> Unit,
     onBack: () -> Unit,
     contentPadding: PaddingValues,
@@ -91,6 +93,10 @@ fun BookScreen(
             SectionTitle(stringResource(R.string.book_status))
             Statuses(book.status, onStatus)
             Shelves(details, onShelf, onNewShelf)
+            if (details.quotes > 0) {
+                SectionTitle(stringResource(R.string.quotes))
+                TextButton(onQuotes, contentPadding = PaddingValues(0.dp)) { Text(pluralStringResource(R.plurals.quotes_count, details.quotes, details.quotes)) }
+            }
             details.stored.annotation?.let { annotation ->
                 SectionTitle(stringResource(R.string.book_annotation))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

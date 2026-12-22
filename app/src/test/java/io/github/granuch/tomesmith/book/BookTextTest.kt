@@ -90,4 +90,18 @@ class BookTextTest {
         assertEquals("One & two dark night End", text.excerpt(0))
         assertEquals("One & two\u2026", text.excerpt(0, limit = 11))
     }
+
+    @Test fun findsTheSameWordsInAnotherVersion() = runBlocking {
+        val old = BookText(content { paragraph("The road"); paragraph("was lo\u00ADng. The road"); paragraph("ended here at last") })
+        val content = content { paragraph("A new beginning."); image("map"); paragraph("The ro\u00ADad"); paragraph("was long. The road"); paragraph("The road") }
+        val text = BookText(content)
+        val words = old.text(4, 18)
+        assertEquals("road\nwas long.", words)
+        val (start, end) = text.locate(words, 0)!!
+        assertEquals(words, text.text(start, end))
+        // The same words three times: the nearest place counts.
+        assertEquals(listOf(17, 36, 44), listOf(0, 30, 90).map { text.locate("The road", it)!!.first })
+        assertEquals(null, text.locate("ended here", 0))
+        assertEquals(null, text.locate("", 0))
+    }
 }

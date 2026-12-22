@@ -11,12 +11,14 @@ import io.github.granuch.tomesmith.data.BookFolder
 import io.github.granuch.tomesmith.data.BookIndexer
 import io.github.granuch.tomesmith.data.BookRemover
 import io.github.granuch.tomesmith.data.BookStatus
+import io.github.granuch.tomesmith.data.BookmarkEntity
 import io.github.granuch.tomesmith.data.CoverStore
 import io.github.granuch.tomesmith.data.FakeFolder
 import io.github.granuch.tomesmith.data.FolderAccess
 import io.github.granuch.tomesmith.data.LibraryScanner
 import io.github.granuch.tomesmith.data.OwnBooks
 import io.github.granuch.tomesmith.data.ReadingPositionEntity
+import io.github.granuch.tomesmith.data.QuoteEntity
 import io.github.granuch.tomesmith.data.Removal
 import io.github.granuch.tomesmith.data.VersionKeptEntity
 import io.github.granuch.tomesmith.reader.BookOpener
@@ -51,7 +53,7 @@ class VersionCleanerTest {
     private val indexer = BookIndexer(library, CoverStore(File(directory, "covers")), fb2, EpubParser())
     private val own = OwnBooks(library, indexer, File(directory, "own"), { true })
     private val opener = BookOpener(library, settings, access, own, fb2, EpubParser(), File(directory, "reader"))
-    private val cleaner = VersionCleaner(library, reading, opener, BookRemover(library, settings, access, own))
+    private val cleaner = VersionCleaner(library, reading, database.notes(), opener, BookRemover(library, settings, access, own))
 
     @After fun close() {
         database.close()
@@ -91,6 +93,28 @@ class VersionCleanerTest {
         assertEquals("The Long Road", book.title)
         assertEquals(true, book.isOn(shelf))
         assertEquals(emptyList<Any>(), versions(library.versionFacts().first()))
+    }
+
+    @Test fun bookmarksAndQuotesFindTheirWordsAgain() = runBlocking {
+        settings.setFolder("folder")
+        folder.put("1", "road.fb2", book("x".repeat(50) + " a bright morning and a dark night " + "y".repeat(15)), modifiedAt = 1)
+        folder.put("2", "road_1.fb2", book("z".repeat(100) + " a new part, a bright morning and a long day " + "y".repeat(55)), modifiedAt = 2)
+        LibraryScanner(library, indexer, File(directory, "tmp")).scan(folder)
+        val (old, newest) = library.versionFacts().first().sortedBy { it.modifiedAt }.map { it.id }
+        val notes = database.notes()
+        reading.savePosition(ReadingPositionEntity(old, 10, 100, 9))
+        notes.add(BookmarkEntity(bookId = old, charOffset = 53, excerpt = "bright morning\u2026", createdAt = 1))
+        notes.add(BookmarkEntity(bookId = old, charOffset = 90, excerpt = "", createdAt = 2))
+        notes.save(QuoteEntity(bookId = old, startOffset = 53, endOffset = 67, text = "bright morning", note = "Mine", createdAt = 3))
+        notes.save(QuoteEntity(bookId = old, startOffset = 74, endOffset = 84, text = "dark night", note = null, createdAt = 4))
+
+        assertEquals(Removal.DONE, cleaner.clean(newest, listOf(old)))
+        assertEquals("Without words the same part of the book has to do", listOf(115 to "bright morning\u2026", 180 to ""), notes.bookmarks(newest).first().map { it.charOffset to it.excerpt })
+        assertEquals(
+            listOf(listOf("bright morning", "Mine", 115, 129), listOf("dark night", null, 148, 148)),
+            notes.quotes(newest).first().map { listOf(it.text, it.note, it.startOffset, it.endOffset) },
+        )
+        assertEquals(0, notes.bookmarks(old).first().size + notes.quotes(old).first().size)
     }
 
     @Test fun whatTheNewestHasItselfStays() = runBlocking {

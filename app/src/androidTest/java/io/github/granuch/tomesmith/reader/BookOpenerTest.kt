@@ -1,6 +1,7 @@
 package io.github.granuch.tomesmith.reader
 
 import android.util.Xml
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.granuch.tomesmith.book.BookException
@@ -235,6 +236,32 @@ class BookOpenerTest {
         job.children.toList().joinAll()
         assertEquals(BookStatus.FINISHED, database.library().book(id)?.status)
         assertNull(database.reading().lastBook())
+    }
+
+    @Test fun lookingAtAQuoteDoesNotMoveThePlace() = runBlocking {
+        val id = addBook()
+        val job = Job()
+        val recorder = ReadingRecorder(CoroutineScope(Dispatchers.Main + job), database.library(), database.reading())
+        val content = opener.open(id).also { it.close() }.content
+        val end = content.length - 1
+        lateinit var model: ReaderViewModel
+        fun open(visited: Int?) = ReaderViewModel(id, opener, database.reading(), recorder, {}, SavedStateHandle(), visited)
+        suspend fun show(page: Page, turned: Boolean): Int? {
+            withContext(Dispatchers.Main) {
+                model.state.first { it is ReaderState.Ready }
+                model.onPage(page, turned)
+            }
+            job.children.toList().joinAll()
+            return database.reading().position(id)?.charOffset
+        }
+        database.reading().savePosition(ReadingPositionEntity(id, 3, content.length, 1))
+        withContext(Dispatchers.Main) { model = open(visited = end) }
+        assertEquals("Only a look", 3, show(Page(end - 1, end), turned = false))
+        assertEquals(end to 3, model.place.value.let { it.offset to it.returnTo })
+        assertEquals(BookStatus.PLANNED, database.library().book(id)?.status)
+        assertEquals("Reading on from there is reading", end, show(Page(end, content.length), turned = true))
+        withContext(Dispatchers.Main) { model = open(visited = null) }
+        assertEquals(end, show(Page(end - 1, content.length), turned = false))
     }
 
     @Test fun readingTimeIsSavedOnceForAnInterruptedPage() = runBlocking {

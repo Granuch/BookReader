@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -55,6 +56,7 @@ import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.data.QuoteEntity
 import io.github.granuch.tomesmith.library.FormHeader
 import io.github.granuch.tomesmith.settings.TextSettings
+import io.github.granuch.tomesmith.ui.MenuButton
 import java.io.File
 
 internal class PanelAction(@get:DrawableRes val icon: Int, @get:StringRes val label: Int, val onClick: () -> Unit)
@@ -132,6 +134,24 @@ internal fun Quoted(words: String, maxLines: Int, modifier: Modifier = Modifier)
     )
 }
 
+/** A quote in a list, with its note and a line about its [place]. */
+@Composable
+internal fun QuoteRow(quote: QuoteEntity, onChoose: (() -> Unit)?, onRemove: () -> Unit, place: @Composable () -> Unit) {
+    var asking by rememberSaveable { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(
+            modifier = Modifier.weight(1f).clickable(enabled = onChoose != null) { onChoose?.invoke() }.padding(start = 20.dp, top = 12.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Quoted(quote.text, maxLines = 6)
+            quote.note?.let { Text(it, maxLines = 6, overflow = TextOverflow.Ellipsis) }
+            place()
+        }
+        MenuButton(R.drawable.ic_close, R.string.quote_delete, { if (quote.note == null) onRemove() else asking = true })
+    }
+    if (asking) DeleteQuoteDialog(onRemove, onClose = { asking = false })
+}
+
 /** Writes a note about [quoted]. [note] is null for a new one. */
 @Composable
 internal fun NoteEditor(quoted: String, note: String?, onSave: (String) -> Unit, onClose: () -> Unit) {
@@ -180,5 +200,7 @@ internal fun copy(context: Context, words: String) {
 }
 
 internal fun share(context: Context, words: String) {
+    // Android closes an app that hands over about half a million letters at once.
+    if (words.length > 200_000) return Toast.makeText(context, R.string.share_too_long, Toast.LENGTH_LONG).show()
     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, words), null))
 }

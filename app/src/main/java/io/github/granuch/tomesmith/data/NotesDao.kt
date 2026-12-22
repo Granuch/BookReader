@@ -58,4 +58,21 @@ interface NotesDao {
 
     @Query("DELETE FROM quote WHERE id = :id")
     suspend fun removeQuote(id: Long)
+
+    @Query("SELECT * FROM quote ORDER BY startOffset, endOffset")
+    fun allQuotes(): Flow<List<QuoteEntity>>
+
+    /** What another version of the book takes over, already with its new places. */
+    @Transaction
+    suspend fun move(to: Long, bookmarks: List<BookmarkEntity>, quotes: List<QuoteEntity>) {
+        for (bookmark in bookmarks) {
+            removeBookmark(bookmark.id)
+            // The page may have one already.
+            add(bookmark.copy(bookId = to))
+        }
+        for (quote in quotes) place(quote.id, to, quote.startOffset, quote.endOffset)
+    }
+
+    @Query("UPDATE quote SET bookId = :bookId, startOffset = :start, endOffset = :end WHERE id = :id")
+    suspend fun place(id: Long, bookId: Long, start: Int, end: Int)
 }

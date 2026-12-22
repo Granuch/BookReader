@@ -38,6 +38,8 @@ class ReaderViewModel(
     private val recorder: ReadingRecorder,
     private val onFileChanged: () -> Unit,
     private val saved: SavedStateHandle,
+    /** A place to look at, instead of the one where the reading stopped. */
+    private val visited: Int? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow<ReaderState>(ReaderState.Loading)
     val state: StateFlow<ReaderState> = _state.asStateFlow()
@@ -53,14 +55,27 @@ class ReaderViewModel(
     // Survives when Android stops the app in the background.
     private val jumps = JumpHistory(saved.get<IntArray>(JUMPS)?.toList().orEmpty(), saved[TURNS] ?: 0)
 
+    /** Until the first page is turned, the place where the reading stopped is not replaced. */
+    private var visiting = false
+
     init {
         viewModelScope.launch { load() }
     }
 
     private suspend fun load() {
         _state.value = try {
-            val offset = reading.position(bookId)?.charOffset ?: 0
-            ReaderState.Ready(opener.open(bookId)).also { setPlace(offset, null) }
+            val stopped = reading.position(bookId)?.charOffset
+            ReaderState.Ready(opener.open(bookId)).also { ready ->
+                // Only once: after a restart by Android the user is somewhere else.
+                visiting = visited != null && saved.get<Boolean>(ARRIVED) != true
+                saved[ARRIVED] = true
+                if (visiting && visited != null) {
+                    if (stopped != null) jumps.jumped(from = stopped)
+                    setPlace(visited.coerceIn(0, ready.book.content.length - 1), null)
+                } else {
+                    setPlace(stopped ?: 0, null)
+                }
+            }
         } catch (e: BookChangedException) {
             Log.w(TAG, "The book was replaced", e)
             onFileChanged()
@@ -77,9 +92,10 @@ class ReaderViewModel(
     fun onPage(page: Page, turned: Boolean) {
         val book = (state.value as? ReaderState.Ready)?.book ?: return
         if (turned) jumps.turned()
+        if (turned) visiting = false
         val offset = if (turned) page.start else place.value.offset
         setPlace(offset, page)
-        recorder.pageShown(bookId, page, offset, book.content.length, turned, Visit.limitFor(speed.value?.timeFor(page.end - page.start)))
+        recorder.pageShown(bookId, page, offset, book.content.length, turned, Visit.limitFor(speed.value?.timeFor(page.end - page.start)), visiting)
     }
 
     /** The user goes to [offset] without turning pages. The page itself is reported as usual. */
@@ -91,6 +107,7 @@ class ReaderViewModel(
     /** Returns to where the last jump began; null when there was none. */
     fun jumpBack(): Int? {
         val offset = jumps.back() ?: return null
+        visiting = false
         setPlace(offset, place.value.page)
         return offset
     }
@@ -117,5 +134,6 @@ class ReaderViewModel(
         const val TAG = "ReaderViewModel"
         const val JUMPS = "jumps"
         const val TURNS = "turns"
+        const val ARRIVED = "arrived"
     }
 }

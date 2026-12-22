@@ -9,6 +9,7 @@ import io.github.granuch.tomesmith.book.Fb2Parser
 import io.github.granuch.tomesmith.book.PdfBook
 import io.github.granuch.tomesmith.book.PdfParser
 import io.github.granuch.tomesmith.book.TxtParser
+import io.github.granuch.tomesmith.data.BookEntity
 import io.github.granuch.tomesmith.data.BookFileEntity
 import io.github.granuch.tomesmith.data.BookIndexer
 import io.github.granuch.tomesmith.data.FolderAccess
@@ -111,23 +112,30 @@ class BookOpener(
      * Shows the SHA-1 of the file to [wanted]. When that knows the book, its answer is returned together
      * with the length of the text. Throws [IOException] when the file cannot be read.
      */
-    suspend fun <T : Any> measure(bookId: Long, wanted: (sha1: String) -> T?): Pair<T, Int>? = withContext(Dispatchers.IO) {
+    suspend fun <T : Any> measure(bookId: Long, wanted: (sha1: String) -> T?): Pair<T, Int>? = withFile(bookId) { book, file ->
+        val digest = MessageDigest.getInstance("SHA-1")
+        file.inputStream().use { input -> DigestInputStream(input, digest).copyTo(OutputStream.nullOutputStream()) }
+        wanted(digest.digest().toHexString())?.let { it to parse(book, file).length }
+    }
+
+    /** The text of a book that is not shown. Throws [IOException] when the file cannot be read. */
+    suspend fun content(bookId: Long): BookContent = withFile(bookId, ::parse)
+
+    private suspend fun parse(book: BookEntity, file: File): BookContent = when (book.format) {
+        BookFormat.EPUB -> epub.content(file)
+        BookFormat.FB2 -> fb2.content(file) { _, _ -> }
+        BookFormat.TXT -> txt.content(file, library.encoding(book.id))
+        BookFormat.PDF -> PdfBook(file).use { pdf.content(it) }
+    }
+
+    private suspend fun <T> withFile(bookId: Long, action: suspend (BookEntity, File) -> T): T = withContext(Dispatchers.IO) {
         val book = library.book(bookId) ?: throw FileNotFoundException("No such book")
         val files = library.filesOf(bookId)
         val kept = files.firstNotNullOfOrNull { own.file(it.documentId) }?.takeIf(File::exists)
         // Not in the folder of the open book, because everything else is deleted there.
         val copy = if (kept == null) File.createTempFile("measure", null) else null
         try {
-            val file = kept ?: copy!!.also { target -> source(files).use { input -> target.outputStream().use(input::copyTo) } }
-            val digest = MessageDigest.getInstance("SHA-1")
-            file.inputStream().use { input -> DigestInputStream(input, digest).copyTo(OutputStream.nullOutputStream()) }
-            val answer = wanted(digest.digest().toHexString()) ?: return@withContext null
-            answer to when (book.format) {
-                BookFormat.EPUB -> epub.content(file).length
-                BookFormat.FB2 -> fb2.content(file) { _, _ -> }.length
-                BookFormat.TXT -> txt.content(file, library.encoding(bookId)).length
-                BookFormat.PDF -> PdfBook(file).use { it.pageCount }
-            }
+            action(book, kept ?: copy!!.also { target -> source(files).use { input -> target.outputStream().use(input::copyTo) } })
         } catch (e: BookException) {
             throw IOException("The book cannot be parsed", e)
         } catch (e: CancellationException) {
