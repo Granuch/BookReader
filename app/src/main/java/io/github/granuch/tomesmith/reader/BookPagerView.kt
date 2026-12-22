@@ -17,6 +17,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.core.graphics.toColorInt
+import java.io.InputStream
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -35,6 +36,9 @@ class BookPagerView(context: Context) : FrameLayout(context) {
     /** Called when the text cannot be shown. No page is reported then, so the saved place stays. */
     var onFailure: () -> Unit = {}
 
+    /** Gives the font file with this name. Called from a thread of the engine. */
+    var fonts: (String) -> InputStream? = { null }
+
     private var book: OpenBook? = null
     private var style: PageStyle? = null
 
@@ -42,6 +46,9 @@ class BookPagerView(context: Context) : FrameLayout(context) {
     private var anchor = 0
 
     private val parts = HashMap<Int, PartView>()
+
+    /** The page with the old look, kept on top until the new one is ready, so that nothing flashes. */
+    private var outgoing: PartView? = null
     private var index = 0
     private var animator: ValueAnimator? = null
 
@@ -64,6 +71,17 @@ class BookPagerView(context: Context) : FrameLayout(context) {
         anchor = offset
         setBackgroundColor(style.background.toColorInt())
         rebuild()
+    }
+
+    /** Changes the look and stays at the same place in the text. */
+    fun restyle(style: PageStyle) {
+        if (style == this.style) return
+        val before = this.style
+        this.style = style
+        // The way of turning pages is not a part of the page.
+        if (before != null && before.copy(settings = before.settings.copy(animation = style.settings.animation)) == style) return
+        setBackgroundColor(style.background.toColorInt())
+        rebuild(keepShown = true)
     }
 
     /** Goes one page forward (1) or back (-1). */
@@ -91,13 +109,21 @@ class BookPagerView(context: Context) : FrameLayout(context) {
     private fun clear() {
         parts.values.forEach { it.destroy() }
         parts.clear()
+        outgoing?.destroy()
+        outgoing = null
     }
 
-    private fun rebuild() {
+    private fun rebuild(keepShown: Boolean = false) {
         val content = book?.content ?: return
         if (width == 0 || height == 0) return
         finishAnimation()
+        // While one change is still being prepared, the page from before it stays.
+        val shown = if (keepShown) outgoing ?: parts[index]?.takeIf { it.pages > 0 } else null
+        if (shown != null) {
+            if (shown == outgoing) outgoing = null else parts.remove(index)
+        }
         clear()
+        outgoing = shown
         pendingTurn = 0
         index = content.parts.indexOfLast { it.start <= anchor }.coerceAtLeast(0)
         load(index)
@@ -111,6 +137,8 @@ class BookPagerView(context: Context) : FrameLayout(context) {
 
     private fun onReady(part: PartView) {
         if (part.index == index) {
+            outgoing?.destroy()
+            outgoing = null
             show(0f)
             report(turned = false)
             loadNeighbors()
@@ -152,7 +180,7 @@ class BookPagerView(context: Context) : FrameLayout(context) {
     private fun animate(target: Float, step: Int) {
         val from = if (dragging) currentDrag else 0f
         val animation = ValueAnimator.ofFloat(from, target)
-        animation.duration = (TURN_MS * abs(target - from) / width).toLong().coerceIn(60, TURN_MS)
+        animation.duration = if (style?.settings?.animation == false) 0 else (TURN_MS * abs(target - from) / width).toLong().coerceIn(60, TURN_MS)
         animation.interpolator = DecelerateInterpolator()
         animation.addUpdateListener { show(it.animatedValue as Float) }
         animation.addListener(object : AnimatorListenerAdapter() {
@@ -313,6 +341,17 @@ class BookPagerView(context: Context) : FrameLayout(context) {
             web.destroy()
         }
 
+        /** The width of the letters decides about the pages, so the font has to be there first. */
+        private fun awaitFonts(attempts: Int) {
+            web.evaluateJavascript("document.fonts.status") { status ->
+                when {
+                    destroyed -> Unit
+                    status == "\"loading\"" && attempts > 0 -> postDelayed({ if (!destroyed) awaitFonts(attempts - 1) }, 16)
+                    else -> whenDrawn { measure() }
+                }
+            }
+        }
+
         private fun measure() {
             web.evaluateJavascript("$PAGE_SCRIPT pageWidth+','+pages+','+pageOf($anchor)+','+devicePixelRatio") { result ->
                 if (destroyed) return@evaluateJavascript
@@ -356,7 +395,7 @@ class BookPagerView(context: Context) : FrameLayout(context) {
                 whenDrawn {
                     if (!measuring) {
                         measuring = true
-                        measure()
+                        awaitFonts(attempts = 200)
                     }
                 }
             }
@@ -367,6 +406,8 @@ class BookPagerView(context: Context) : FrameLayout(context) {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 // The text itself, given to `loadDataWithBaseURL`, comes through here as well.
                 if (request.isForMainFrame) return null
+                val font = request.url.path?.takeIf { it.startsWith(FONT_PATH) }?.let { fonts(it.removePrefix(FONT_PATH)) }
+                if (font != null) return WebResourceResponse("font/ttf", null, font)
                 val id = request.url.takeIf { it.path == "/image" }?.getQueryParameter("id")
                 val data = id?.let { book?.image(it) }
                     ?: return WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), ByteArray(0).inputStream())

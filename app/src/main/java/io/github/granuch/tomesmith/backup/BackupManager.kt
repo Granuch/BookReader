@@ -99,7 +99,7 @@ class BackupManager(
     suspend fun restore(prepared: PreparedRestore) = mutex.withLock {
         withContext(Dispatchers.IO) {
             save(folder(), beforeRestore = true)
-            prepared.info.theme?.let { settings.setTheme(it) }
+            settings.import(prepared.info.settings)
             // Renaming is the last step and cannot be interrupted halfway.
             if (!prepared.database.renameTo(pending)) throw IOException("Cannot put the database in place")
         }
@@ -115,7 +115,7 @@ class BackupManager(
         val name = backupName(time, ZoneId.systemDefault(), beforeRestore)
         val local = temporary("backup.zip")
         try {
-            archive.write(database, settings.theme.first(), time, local)
+            archive.write(database, settings.export(), time, local)
             // An interrupted copy keeps the unfinished name and is never taken for a backup.
             val part = folder.create(name + UNFINISHED)
             folder.write(part).use { output -> local.inputStream().use { it.copyTo(output) } }

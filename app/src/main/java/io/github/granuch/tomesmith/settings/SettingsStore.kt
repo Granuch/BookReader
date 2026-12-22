@@ -4,15 +4,20 @@ import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import java.io.File
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import org.json.JSONObject
 
 enum class AppTheme { SYSTEM, LIGHT, DARK }
 
@@ -20,9 +25,9 @@ class SettingsStore(private val store: DataStore<Preferences>) {
     /** Address of the folder with the books, or null until the user has chosen one. */
     val folder: Flow<String?> = store.data.map { it[FOLDER] }.distinctUntilChanged()
 
-    val theme: Flow<AppTheme> = store.data
-        .map { settings -> AppTheme.entries.find { it.name == settings[THEME] } ?: AppTheme.SYSTEM }
-        .distinctUntilChanged()
+    val theme: Flow<AppTheme> = store.data.map { it.enum(THEME, AppTheme.SYSTEM) }.distinctUntilChanged()
+
+    val text: Flow<TextSettings> = store.data.map(::readText).distinctUntilChanged()
 
     val backupFolder: Flow<String?> = store.data.map { it[BACKUP_FOLDER] }.distinctUntilChanged()
 
@@ -48,12 +53,94 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         store.edit { it[LAST_BACKUP] = time }
     }
 
+    /** Changes are given as a function, so that two quick taps on "larger" are never counted as one. */
+    suspend fun updateText(change: (TextSettings) -> TextSettings) {
+        store.edit { writeText(it, change(readText(it)).valid()) }
+    }
+
+    private fun readText(settings: Preferences): TextSettings {
+        val default = TextSettings()
+        val ownFile = settings[OWN_FONT]
+        return TextSettings(
+            font = settings.enum(FONT, default.font),
+            ownFont = ownFile?.let { OwnFont(it, settings[OWN_FONT_TITLE] ?: it) },
+            size = settings[SIZE] ?: default.size,
+            lineHeight = settings[LINE_HEIGHT] ?: default.lineHeight,
+            margin = settings[MARGIN] ?: default.margin,
+            justify = settings[JUSTIFY] ?: default.justify,
+            hyphens = settings[HYPHENS] ?: default.hyphens,
+            theme = settings.enum(PAGE_THEME, default.theme),
+            animation = settings[ANIMATION] ?: default.animation,
+        ).valid()
+    }
+
+    private fun writeText(settings: MutablePreferences, text: TextSettings) {
+        settings[FONT] = text.font.name
+        text.ownFont?.let {
+            settings[OWN_FONT] = it.file
+            settings[OWN_FONT_TITLE] = it.title
+        }
+        settings[SIZE] = text.size
+        settings[LINE_HEIGHT] = text.lineHeight
+        settings[MARGIN] = text.margin
+        settings[JUSTIFY] = text.justify
+        settings[HYPHENS] = text.hyphens
+        settings[PAGE_THEME] = text.theme.name
+        settings[ANIMATION] = text.animation
+    }
+
+    /** Settings that make sense on another phone. Folders and font files do not. */
+    suspend fun export(): JSONObject {
+        val text = text.first()
+        return JSONObject()
+            .put("theme", theme.first().name)
+            .put("font", text.font.name)
+            .put("size", text.size)
+            .put("lineHeight", text.lineHeight)
+            .put("margin", text.margin)
+            .put("justify", text.justify)
+            .put("hyphens", text.hyphens)
+            .put("pageTheme", text.theme.name)
+            .put("animation", text.animation)
+    }
+
+    /** What is missing in [saved], for example because the backup is older, keeps its current value. */
+    suspend fun import(saved: JSONObject) {
+        AppTheme.entries.find { it.name == saved.optString("theme") }?.let { setTheme(it) }
+        updateText { now ->
+            now.copy(
+                font = TextFont.entries.find { it.name == saved.optString("font") } ?: now.font,
+                size = saved.optInt("size", now.size),
+                lineHeight = saved.optInt("lineHeight", now.lineHeight),
+                margin = saved.optInt("margin", now.margin),
+                justify = saved.optBoolean("justify", now.justify),
+                hyphens = saved.optBoolean("hyphens", now.hyphens),
+                theme = PageTheme.entries.find { it.name == saved.optString("pageTheme") } ?: now.theme,
+                animation = saved.optBoolean("animation", now.animation),
+            )
+        }
+    }
+
     companion object {
         private const val TAG = "SettingsStore"
         private val FOLDER = stringPreferencesKey("folder")
         private val BACKUP_FOLDER = stringPreferencesKey("backupFolder")
         private val LAST_BACKUP = longPreferencesKey("lastBackupAt")
         private val THEME = stringPreferencesKey("theme")
+        private val FONT = stringPreferencesKey("font")
+        private val OWN_FONT = stringPreferencesKey("ownFont")
+        private val OWN_FONT_TITLE = stringPreferencesKey("ownFontTitle")
+        private val SIZE = intPreferencesKey("size")
+        private val LINE_HEIGHT = intPreferencesKey("lineHeight")
+        private val MARGIN = intPreferencesKey("margin")
+        private val JUSTIFY = booleanPreferencesKey("justify")
+        private val HYPHENS = booleanPreferencesKey("hyphens")
+        private val PAGE_THEME = stringPreferencesKey("pageTheme")
+        private val ANIMATION = booleanPreferencesKey("animation")
+
+        /** An unknown name, for example from a newer version, counts as not set. */
+        private inline fun <reified T : Enum<T>> Preferences.enum(key: Preferences.Key<String>, default: T): T =
+            enumValues<T>().find { it.name == this[key] } ?: default
 
         /** [file] must end with `.preferences_pb`, and only one store may use it at a time. */
         fun open(file: File) = SettingsStore(
