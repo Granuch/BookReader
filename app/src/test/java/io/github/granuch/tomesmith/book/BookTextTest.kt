@@ -72,4 +72,22 @@ class BookTextTest {
         assertTrue(content.find("target", limit = 5).complete)
         assertEquals("begin ", content.find("word").hits.first().before)
     }
+
+    @Test fun givesTheWordsOfAPlace() = runBlocking {
+        val content = content {
+            paragraph("One & two")
+            image("picture")
+            startSection()
+            paragraph("d\u00ADa\u00ADrk night")
+            paragraph("End")
+        }
+        val text = BookText(content)
+        assertEquals("One & two\ndark night\nEnd", text.text(0, content.length))
+        assertEquals("two\nda", text.text(6, 9 + 1 + 4))
+        // Exactly between two paragraphs there is nothing of either.
+        assertEquals("One & two", text.text(0, 9))
+        assertEquals("End", text.text(content.length - 3, content.length))
+        assertEquals("One & two dark night End", text.excerpt(0))
+        assertEquals("One & two\u2026", text.excerpt(0, limit = 11))
+    }
 }

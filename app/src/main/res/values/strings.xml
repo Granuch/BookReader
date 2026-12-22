@@ -127,6 +127,13 @@
     <string name="battery">Battery %1$d%%</string>
     <string name="percent">%1$d%%</string>
     <string name="contents">Contents</string>
+    <string name="bookmarks">Bookmarks</string>
+    <string name="no_bookmarks">No bookmarks yet. The ribbon at the top of the menu puts one on the page.</string>
+    <string name="bookmark_add">Put a bookmark on this page</string>
+    <string name="bookmark_remove">Take the bookmark away</string>
+    <!-- For screen readers. -->
+    <string name="bookmark_here">This page has a bookmark</string>
+    <string name="page_number">Page %1$d</string>
     <string name="no_contents">This book has no table of contents.</string>
     <string name="place_in_book">Place in the book</string>
     <!-- Returns to where the reader was before a jump. -->

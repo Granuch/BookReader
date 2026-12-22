@@ -111,18 +111,7 @@ internal fun SearchPanel(
                         maxLines = 4,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        val muted = MaterialTheme.colorScheme.onSurfaceVariant
-                        Text(
-                            text = content.chapters.getOrNull(chapterAt(content.chapters, hit.start))?.title.orEmpty(),
-                            modifier = Modifier.weight(1f),
-                            color = muted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                        Text(stringResource(R.string.percent, percentOf(hit.start, content.length)), color = muted, style = MaterialTheme.typography.labelMedium)
-                    }
+                    PlaceLine(content, hit.start)
                 }
             }
         }

@@ -77,6 +77,7 @@ import io.github.granuch.tomesmith.library.ShelfScreen
 import io.github.granuch.tomesmith.library.ShelfViewModel
 import io.github.granuch.tomesmith.library.VersionsScreen
 import io.github.granuch.tomesmith.library.VersionsViewModel
+import io.github.granuch.tomesmith.reader.NotesViewModel
 import io.github.granuch.tomesmith.reader.ReaderScreen
 import io.github.granuch.tomesmith.reader.ReaderViewModel
 import io.github.granuch.tomesmith.reader.TextViewModel
@@ -275,6 +276,8 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file: Uri? ->
                         if (file != null) lookModel.addFont(file)
                     }
+                    val notesModel = viewModel { NotesViewModel(route.bookId, container.notes) }
+                    val bookmarks by notesModel.bookmarks.collectAsStateWithLifecycle()
                     look?.let {
                         ReaderScreen(
                             state = state,
@@ -291,6 +294,9 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             onBrightness = lookModel::setBrightness,
                             // Many file managers do not know the type of a font, so every file is offered.
                             onChooseFont = { fontPicker.launch(arrayOf("*/*")) },
+                            bookmarks = bookmarks,
+                            onBookmark = notesModel::toggleBookmark,
+                            onRemoveBookmark = notesModel::removeBookmark,
                             onBack = { backStack.remove(route) },
                         )
                     }

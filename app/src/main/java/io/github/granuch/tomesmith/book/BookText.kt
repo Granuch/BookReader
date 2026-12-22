@@ -34,6 +34,20 @@ class BookText(private val content: BookContent) {
         SearchResult(query, hits, complete = true)
     }
 
+    /** The words from [start] up to, but not including, [end]. Every paragraph is a line, and invisible hyphens are left out. */
+    suspend fun text(start: Int, end: Int): String = withContext(Dispatchers.Default) {
+        // A picture is a block without words.
+        blocks.filter { it.text.isNotEmpty() && it.start < end && it.start + it.text.length > start }
+            .joinToString("\n") { it.text.substring((start - it.start).coerceAtLeast(0), (end - it.start).coerceAtMost(it.text.length)) }
+            .replace(SOFT_HYPHEN.toString(), "")
+    }
+
+    /** The words that follow [start], as one line that ends with a whole word. */
+    suspend fun excerpt(start: Int, limit: Int = 160): String {
+        val words = text(start, start + limit).replace('\n', ' ').trim()
+        return if (start + limit >= content.length) words else words.substringBeforeLast(' ') + "\u2026"
+    }
+
     private class Block(val start: Int, val text: String) {
         val folded = Folded(text)
 
