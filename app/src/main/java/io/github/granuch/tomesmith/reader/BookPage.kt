@@ -55,14 +55,14 @@ p{margin:0;text-indent:1.5em;orphans:2;widows:2}
 h2,h3{text-align:left;hyphens:manual;line-height:1.25;break-after:avoid;break-inside:avoid}
 h2{font-size:1.35em;margin:0 0 .8em}h2+h2{margin-top:-.5em}h3{font-size:1.1em;margin:1em 0 .5em}
 .quote,.verse,.signature{margin-left:1.5em;text-indent:0}.quote{font-style:italic}.verse{text-align:left}.signature{text-align:right;font-style:italic}
-.item{text-indent:0;margin-left:1em}.gap{height:1em}
+.item{text-indent:0;margin-left:1em}.gap{height:1em}.break{break-before:column}
 .image{text-align:center;break-inside:avoid;margin:.5em 0}img{max-width:100%;max-height:92vh}
 .note{color:${style.accent};font-size:.75em;vertical-align:super;line-height:0}
 </style></head><body>${part.html}</body></html>"""
 }
 
 /**
- * Finds pages by characters and the other way round. The place of a character is taken from its
+ * Finds pages by characters and the other way round. A picture between paragraphs counts as one. The place of a character is taken from its
  * rectangle, because `caretRangeFromPoint` gave wrong answers in the prototype.
  *
  * `pageWidth` is the width that the engine really gave to a column. It differs a little from the
@@ -74,14 +74,15 @@ h2{font-size:1.35em;margin:0 0 .8em}h2+h2{margin-top:-.5em}h3{font-size:1.1em;ma
 internal const val PAGE_SCRIPT = """
 (function(){
 var S=document.body.getBoundingClientRect().width,W=function(){return S};
-var P=[].slice.call(document.querySelectorAll('[data-o]')).filter(function(e){return e.textContent.length>0});
+var P=[].slice.call(document.querySelectorAll('[data-o]')).filter(function(e){return e.className=='image'||e.textContent.length>0});
+function size(e){return e.textContent.length||1}
 function pageAt(n,k){var q=document.createRange();q.setStart(n,k);q.setEnd(n,Math.min(k+1,n.length));var r=q.getClientRects();r=r.length?r[0]:q.getBoundingClientRect();return Math.floor((r.left+scrollX+1)/W())}
-function pageIn(p,left){var t=document.createTreeWalker(p,4),n;while(n=t.nextNode()){if(left<n.length)return pageAt(n,left);left-=n.length}return -1}
+function pageIn(p,left){if(p.className=='image')return Math.floor((p.getBoundingClientRect().left+scrollX+1)/W());var t=document.createTreeWalker(p,4),n;while(n=t.nextNode()){if(left<n.length)return pageAt(n,left);left-=n.length}return -1}
 window.pageWidth=P.length?S:null;
 window.pages=Math.max(1,Math.round(document.documentElement.scrollWidth/S));
 window.pageOf=function(o){if(!P.length)return null;var l=0,h=P.length-1;while(l<h){var m=(l+h+1)>>1;if(+P[m].dataset.o<=o)l=m;else h=m-1}
-return Math.max(0,pageIn(P[l],Math.max(0,Math.min(o-P[l].dataset.o,P[l].textContent.length-1))))};
-window.firstOn=function(g){if(!P.length)return null;var l=0,h=P.length-1;while(l<h){var m=(l+h)>>1;if(pageIn(P[m],P[m].textContent.length-1)>=g)h=m;else l=m+1}
-var a=0,b=P[l].textContent.length-1;while(a<b){var c=(a+b)>>1;if(pageIn(P[l],c)>=g)b=c;else a=c+1}return +P[l].dataset.o+a};
+return Math.max(0,pageIn(P[l],Math.max(0,Math.min(o-P[l].dataset.o,size(P[l])-1))))};
+window.firstOn=function(g){if(!P.length)return null;var l=0,h=P.length-1;while(l<h){var m=(l+h)>>1;if(pageIn(P[m],size(P[m])-1)>=g)h=m;else l=m+1}
+var a=0,b=size(P[l])-1;while(a<b){var c=(a+b)>>1;if(pageIn(P[l],c)>=g)b=c;else a=c+1}return +P[l].dataset.o+a};
 })();
 """

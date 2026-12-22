@@ -6,8 +6,14 @@ package io.github.granuch.tomesmith.book
  *
  * Every text block carries `data-o`, the offset of its first character. White space is collapsed
  * here in the same way a browser does it, so the offsets match what the page contains.
+ *
+ * A picture between two blocks counts as one character. Otherwise a page with nothing but a picture,
+ * such as a cover, would have no place of its own in the book.
+ *
+ * Sections shorter than [mergeBelow] share one part with the next ones, separated by a page break:
+ * turning a page inside a part costs nothing, while every part is a separate web page.
  */
-class ContentBuilder(private val partLimit: Int = 40_000) {
+class ContentBuilder(private val partLimit: Int = 40_000, private val mergeBelow: Int = 15_000) {
     enum class Block(val open: String, val close: String) {
         PARAGRAPH("p", "p"),
         TITLE("h2", "h2"),
@@ -32,6 +38,11 @@ class ContentBuilder(private val partLimit: Int = 40_000) {
     private var blockLength = 0
     private var pendingSpace = false
 
+    // Written only in front of something that is shown, so that they never make an empty page.
+    private var pendingBreak = false
+    private var pendingGap = false
+    private var hasText = false
+
     /** Offset of the next character that will be added. */
     val position: Int get() = offset + blockLength
 
@@ -40,18 +51,15 @@ class ContentBuilder(private val partLimit: Int = 40_000) {
         chapters += Chapter(collapse(title), position, depth)
     }
 
-    /** Starts a new part, which always begins on a new page. */
-    fun startPart() {
+    /** Starts a new section, which always begins on a new page. */
+    fun startSection() {
         endBlock()
-        if (offset == partStart) return
-        parts += BookPart(html.toString(), partStart, offset - partStart)
-        html.setLength(0)
-        partStart = offset
+        if (offset - partStart >= mergeBelow) endPart() else pendingBreak = offset > partStart
     }
 
     fun startBlock(kind: Block) {
         endBlock()
-        if (offset - partStart >= partLimit) startPart()
+        if (offset - partStart >= partLimit) endPart()
         block = kind
     }
 
@@ -59,6 +67,8 @@ class ContentBuilder(private val partLimit: Int = 40_000) {
         val kind = block ?: return
         while (styles.isNotEmpty()) endStyle()
         if (blockLength > 0) {
+            flushSeparators()
+            hasText = true
             html.append('<').append(kind.open).append(" data-o=\"").append(offset).append("\">").append(body).append("</").append(kind.close).append('>')
             offset += blockLength
         }
@@ -108,7 +118,7 @@ class ContentBuilder(private val partLimit: Int = 40_000) {
 
     fun gap() {
         endBlock()
-        html.append("<div class=\"gap\"></div>")
+        pendingGap = true
     }
 
     /** Marks [label] as a reference to the note [id]. */
@@ -123,25 +133,38 @@ class ContentBuilder(private val partLimit: Int = 40_000) {
     }
 
     fun image(id: String) {
-        val tag = "<img src=\"/image?id=${java.net.URLEncoder.encode(id, "UTF-8")}\">"
+        val tag = "<img src=\"/image?id=${java.net.URLEncoder.encode(id, "UTF-8")}\" decoding=\"sync\">"
         if (blockLength > 0) {
             flushSpace()
             body.append(tag)
         } else {
             endBlock()
-            html.append("<div class=\"image\">").append(tag).append("</div>")
+            flushSeparators()
+            html.append("<div class=\"image\" data-o=\"").append(offset).append("\">").append(tag).append("</div>")
+            offset++
         }
     }
 
     fun build(notes: Map<String, String>, language: String?): BookContent {
-        startPart()
-        if (parts.isEmpty()) throw BookException(BookError.EMPTY, "The book has no text")
-        if (html.isNotEmpty()) {
-            // Pictures after the last line of text belong to the last part.
-            val last = parts.removeAt(parts.lastIndex)
-            parts += BookPart(last.html + html, last.start, last.length)
-        }
+        endPart()
+        if (!hasText) throw BookException(BookError.EMPTY, "The book has no text")
         return BookContent(parts, chapters.filter { it.title.isNotEmpty() }, notes, language)
+    }
+
+    private fun endPart() {
+        endBlock()
+        pendingBreak = false
+        pendingGap = false
+        if (offset == partStart) return
+        parts += BookPart(html.toString(), partStart, offset - partStart)
+        html.setLength(0)
+        partStart = offset
+    }
+
+    private fun flushSeparators() {
+        if (pendingBreak) html.append("<div class=\"break\"></div>") else if (pendingGap) html.append("<div class=\"gap\"></div>")
+        pendingBreak = false
+        pendingGap = false
     }
 
     private fun ensureBlock() {

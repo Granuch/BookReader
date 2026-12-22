@@ -186,7 +186,7 @@ private class ContentReader(private val xml: XmlPullParser, private val onImage:
     /** Reads a body or a section up to its end tag. */
     private fun section(depth: Int) {
         val end = xml.depth
-        out.startPart()
+        out.startSection()
         while (xml.next() != XmlPullParser.END_DOCUMENT) {
             if (xml.eventType == XmlPullParser.END_TAG && xml.depth == end) break
             if (xml.eventType != XmlPullParser.START_TAG) continue

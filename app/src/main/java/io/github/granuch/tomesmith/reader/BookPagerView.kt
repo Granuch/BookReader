@@ -20,6 +20,7 @@ import androidx.core.graphics.toColorInt
 import java.io.InputStream
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sign
 
 /**
  * Shows a book page by page. Every part of the book is a web page of its own whose columns are the
@@ -52,8 +53,8 @@ class BookPagerView(context: Context) : FrameLayout(context) {
     private var index = 0
     private var animator: ValueAnimator? = null
 
-    /** A turn that waits until the next part is ready. */
-    private var pendingTurn = 0
+    /** Turns that wait until the next part is ready: how many, and forward (above 0) or back. */
+    private var pendingTurns = 0
     private var reports = 0
 
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
@@ -62,6 +63,11 @@ class BookPagerView(context: Context) : FrameLayout(context) {
     private var downX = 0f
     private var downY = 0f
     private var dragFrom = 0f
+
+    // Decided once for a drag: the page must not jump when the next part becomes ready in the middle of it.
+    private var canGoBack = false
+    private var canGoOn = false
+    private var touching = false
     private var moved = false
     private var dragging = false
 
@@ -88,8 +94,27 @@ class BookPagerView(context: Context) : FrameLayout(context) {
     fun turn(step: Int) {
         finishAnimation()
         when {
+            pendingTurns * step < 0 -> pendingTurns += step
             canTurn(step) -> animate(-step * width.toFloat(), step)
-            (parts[index]?.pages ?: 0) > 0 && index + step in parts -> pendingTurn = step
+            isComing(step) -> pendingTurns += step
+        }
+    }
+
+    /** Whether the neighboring part exists, but is still being laid out. */
+    private fun isComing(step: Int) = (parts[index]?.pages ?: 0) > 0 && parts[index + step]?.pages == 0
+
+    /** Makes up for the turns that had to wait. Under a finger the page stays where it is. */
+    private fun turnPending() {
+        if (touching) return
+        while (pendingTurns != 0) {
+            val step = pendingTurns.sign
+            finishAnimation()
+            if (!canTurn(step)) {
+                if (!isComing(step)) pendingTurns = 0
+                return
+            }
+            pendingTurns -= step
+            animate(-step * width.toFloat(), step)
         }
     }
 
@@ -124,7 +149,7 @@ class BookPagerView(context: Context) : FrameLayout(context) {
         }
         clear()
         outgoing = shown
-        pendingTurn = 0
+        pendingTurns = 0
         index = content.parts.indexOfLast { it.start <= anchor }.coerceAtLeast(0)
         load(index)
     }
@@ -143,11 +168,7 @@ class BookPagerView(context: Context) : FrameLayout(context) {
             report(turned = false)
             loadNeighbors()
         } else {
-            val step = part.index - index
-            if (pendingTurn == step) {
-                pendingTurn = 0
-                turn(step)
-            }
+            turnPending()
         }
     }
 
@@ -187,6 +208,7 @@ class BookPagerView(context: Context) : FrameLayout(context) {
             override fun onAnimationEnd(animation: Animator) {
                 animator = null
                 if (step != 0) commit(step) else show(0f)
+                if (pendingTurns != 0) post { if (animator == null) turnPending() }
             }
         })
         animator = animation
@@ -243,7 +265,7 @@ class BookPagerView(context: Context) : FrameLayout(context) {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 finishAnimation()
-                pendingTurn = 0
+                touching = true
                 downX = event.x
                 downY = event.y
                 moved = false
@@ -256,15 +278,25 @@ class BookPagerView(context: Context) : FrameLayout(context) {
                     moved = true
                     dragging = abs(dx) > abs(dy)
                     dragFrom = event.x
+                    canGoBack = canTurn(-1)
+                    canGoOn = canTurn(1)
                 }
                 if (dragging) {
                     val drag = (event.x - dragFrom).coerceIn(-width.toFloat(), width.toFloat())
                     // The first and the last page only give way a little.
-                    currentDrag = if (canTurn(if (drag < 0) 1 else -1)) drag else drag / 6
+                    currentDrag = if (if (drag < 0) canGoOn else canGoBack) drag else drag / 6
                     show(currentDrag)
                 }
             }
+            // The other finger takes over from where it is.
+            MotionEvent.ACTION_POINTER_UP -> if (event.actionIndex == 0) {
+                val shift = event.getX(1) - event.x
+                downX += shift
+                dragFrom += shift
+                downY += event.getY(1) - event.y
+            }
             MotionEvent.ACTION_UP -> {
+                touching = false
                 tracker?.addMovement(event)
                 if (dragging) {
                     release(currentDrag, tracker?.run { computeCurrentVelocity(1000); xVelocity } ?: 0f)
@@ -273,12 +305,17 @@ class BookPagerView(context: Context) : FrameLayout(context) {
                     performClick()
                 }
             }
-            MotionEvent.ACTION_CANCEL -> if (dragging) release(0f, 0f)
+            MotionEvent.ACTION_CANCEL -> {
+                touching = false
+                if (dragging) release(0f, 0f)
+            }
         }
         tracker?.addMovement(event)
         if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
             tracker?.recycle()
             tracker = null
+            // The part may have become ready while the finger was down.
+            if (pendingTurns != 0 && animator == null) turnPending()
         }
         return true
     }
@@ -289,8 +326,11 @@ class BookPagerView(context: Context) : FrameLayout(context) {
             drag < 0 && (speed < -flingSpeed || drag < -width * 0.35f && speed < flingSpeed) -> 1
             drag > 0 && (speed > flingSpeed || drag > width * 0.35f && speed > -flingSpeed) -> -1
             else -> 0
-        }.takeIf { it != 0 && canTurn(it) } ?: 0
-        animate(-step * width.toFloat(), step)
+        }
+        val turns = step != 0 && pendingTurns * step >= 0 && canTurn(step)
+        // The page goes back first, and turns as soon as the next part is there.
+        if (step != 0 && !turns && (pendingTurns != 0 || isComing(step))) pendingTurns += step
+        animate(if (turns) -step * width.toFloat() else 0f, if (turns) step else 0)
         dragging = false
         currentDrag = 0f
     }

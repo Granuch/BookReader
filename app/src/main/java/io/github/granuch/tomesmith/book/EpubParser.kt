@@ -90,7 +90,7 @@ private class EpubPackage(private val zip: ZipFile) {
         val spine = opf.all("itemref").mapNotNull { manifest[it.attr("idref")] }.filter { "html" in it.type || it.path.endsWith("html", true) }
         for (item in spine) {
             val body = zip.bytes(item.path)?.let { Jsoup.parse(it.inputStream(), null, "").body() } ?: continue
-            out.startPart()
+            out.startSection()
             val entries = toc.filter { it.path == item.path }
             if (toc.isEmpty()) {
                 body.select("h1, h2, h3").firstOrNull()?.let { out.markChapter(it.text(), 0) }
