@@ -6,6 +6,8 @@ import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.book.EpubImages
 import io.github.granuch.tomesmith.book.EpubParser
 import io.github.granuch.tomesmith.book.Fb2Parser
+import io.github.granuch.tomesmith.book.PdfBook
+import io.github.granuch.tomesmith.book.PdfParser
 import io.github.granuch.tomesmith.book.TxtParser
 import io.github.granuch.tomesmith.data.BookFileEntity
 import io.github.granuch.tomesmith.data.BookIndexer
@@ -30,7 +32,13 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** A parsed book. Has to be closed when it is no longer shown. */
-class OpenBook(val title: String, val content: BookContent, private val images: BookImages) : Closeable {
+class OpenBook(
+    val title: String,
+    val content: BookContent,
+    private val images: BookImages,
+    /** The pages of a PDF, which has no text to lay out. */
+    val pdf: PdfBook? = null,
+) : Closeable {
     /** Returns null for an unknown picture. May be called from any thread. */
     fun image(id: String): ByteArray? = images.read(id)
 
@@ -66,6 +74,7 @@ class BookOpener(
     private val epub: EpubParser,
     private val directory: File,
     private val txt: TxtParser = TxtParser(),
+    private val pdf: PdfParser = PdfParser(),
 ) {
     private val mutex = Mutex()
 
@@ -86,6 +95,7 @@ class BookOpener(
                     OpenBook(title, content, BookImages(images::read, images::close))
                 }
                 BookFormat.TXT -> OpenBook(title, txt.content(file, library.encoding(bookId)), BookImages({ null }, { }))
+                BookFormat.PDF -> PdfBook(file).let { OpenBook(title, pdf.content(it), BookImages({ null }, it::close), it) }
                 BookFormat.FB2 -> {
                     val folder = File(directory, "images-${System.nanoTime()}").apply { mkdirs() }
                     val pictures = HashMap<String, File>()
@@ -115,6 +125,7 @@ class BookOpener(
                 BookFormat.EPUB -> epub.content(file).length
                 BookFormat.FB2 -> fb2.content(file) { _, _ -> }.length
                 BookFormat.TXT -> txt.content(file, library.encoding(bookId)).length
+                BookFormat.PDF -> PdfBook(file).use { it.pageCount }
             }
         } catch (e: BookException) {
             throw IOException("The book cannot be parsed", e)

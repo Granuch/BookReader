@@ -65,6 +65,8 @@ import java.io.File
 @Composable
 fun TextPanel(
     text: TextSettings,
+    /** False for a PDF, whose letters cannot be changed. */
+    hasText: Boolean,
     ownFont: File?,
     @StringRes fontError: Int?,
     onChange: ((TextSettings) -> TextSettings) -> Unit,
@@ -75,7 +77,7 @@ fun TextPanel(
     Column(
         modifier
             .fillMaxWidth()
-            .fillMaxHeight(0.52f)
+            .then(if (hasText) Modifier.fillMaxHeight(0.52f) else Modifier)
             .background(MaterialTheme.colorScheme.background)
             // Taps between the controls must not reach the page underneath.
             .clickable(interactionSource = null, indication = null, onClick = {}),
@@ -89,20 +91,22 @@ fun TextPanel(
         ) {
             Themes(text.theme) { chosen -> onChange { it.copy(theme = chosen) } }
             Spacer(Modifier.height(10.dp))
-            Fonts(text, ownFont, onChange, onChooseFont)
-            if (fontError != null) {
+            if (hasText) Fonts(text, ownFont, onChange, onChooseFont)
+            if (hasText && fontError != null) {
                 Text(stringResource(fontError), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             HorizontalDivider()
             Column(Modifier.padding(horizontal = 20.dp)) {
                 Spacer(Modifier.height(6.dp))
-                Stepper(R.string.text_size, text.size.toString(), text.size, TextSettings.SIZES) { step -> onChange { it.copy(size = it.size + step) } }
-                Stepper(R.string.text_lines, "%.1f".format(text.lineHeight / 100f), text.lineHeight, TextSettings.LINE_HEIGHTS) { step ->
-                    onChange { it.copy(lineHeight = it.lineHeight + 10 * step) }
+                if (hasText) {
+                    Stepper(R.string.text_size, text.size.toString(), text.size, TextSettings.SIZES) { step -> onChange { it.copy(size = it.size + step) } }
+                    Stepper(R.string.text_lines, "%.1f".format(text.lineHeight / 100f), text.lineHeight, TextSettings.LINE_HEIGHTS) { step ->
+                        onChange { it.copy(lineHeight = it.lineHeight + 10 * step) }
+                    }
+                    Stepper(R.string.text_margins, text.margin.toString(), text.margin, TextSettings.MARGINS) { step -> onChange { it.copy(margin = it.margin + 4 * step) } }
+                    Toggle(R.string.text_justify, text.justify) { on -> onChange { it.copy(justify = on) } }
+                    Toggle(R.string.text_hyphens, text.hyphens) { on -> onChange { it.copy(hyphens = on) } }
                 }
-                Stepper(R.string.text_margins, text.margin.toString(), text.margin, TextSettings.MARGINS) { step -> onChange { it.copy(margin = it.margin + 4 * step) } }
-                Toggle(R.string.text_justify, text.justify) { on -> onChange { it.copy(justify = on) } }
-                Toggle(R.string.text_hyphens, text.hyphens) { on -> onChange { it.copy(hyphens = on) } }
                 Toggle(R.string.text_animation, text.animation) { on -> onChange { it.copy(animation = on) } }
                 Toggle(R.string.brightness_phone, brightness.level == null, brightness::followPhone)
                 Text(

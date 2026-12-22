@@ -1,5 +1,6 @@
 package io.github.granuch.tomesmith.library
 
+import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.book.folded
 import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.BrokenFile
@@ -83,6 +84,10 @@ fun LibraryState.sections(query: String = "", genres: GenreNames = GenreNames())
 fun letters(sections: List<Section>): List<Pair<String, Int>> = sections
     .mapIndexedNotNull { i, section -> section.name?.firstOrNull { it.isLetterOrDigit() }?.let { folded(it.toString()).uppercase() to i } }
     .distinctBy { it.first }
+
+/** For the thickness of the book in the library, in characters. A page of a PDF counts as a printed one. */
+val LibraryBook.thickness: Int?
+    get() = length?.let { if (format == BookFormat.PDF) (it * 1_800L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt() else it }
 
 /** The part of the book before the current position, from 0 to 1. A finished book is always full. */
 val LibraryBook.progress: Float

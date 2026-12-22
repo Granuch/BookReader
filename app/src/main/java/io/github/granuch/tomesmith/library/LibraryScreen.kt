@@ -274,7 +274,7 @@ private fun BookCell(book: LibraryBook, coverFile: (String) -> File, scan: ScanS
 /** A scan may have extracted a missing cover, so its end is a reason to try again. */
 @Composable
 internal fun Cover(book: LibraryBook, coverFile: (String) -> File, scan: ScanState, modifier: Modifier = Modifier) =
-    BookCover(book.coverFile?.let(coverFile), book.title, book.authors, book.id, book.progress, book.length, modifier, attempt = scan)
+    BookCover(book.coverFile?.let(coverFile), book.title, book.authors, book.id, book.progress, book.thickness, modifier, attempt = scan)
 
 @Composable
 internal fun Authors(book: LibraryBook, lines: Int = 1) {

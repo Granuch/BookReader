@@ -7,6 +7,7 @@ import io.github.granuch.tomesmith.book.BookException
 import io.github.granuch.tomesmith.book.EpubParser
 import io.github.granuch.tomesmith.book.Fb2Parser
 import io.github.granuch.tomesmith.book.TextEncoding
+import io.github.granuch.tomesmith.book.pdf
 import io.github.granuch.tomesmith.data.AppDatabase
 import io.github.granuch.tomesmith.data.BookCorrectionEntity
 import io.github.granuch.tomesmith.data.BookEncodingEntity
@@ -115,6 +116,22 @@ class BookOpenerTest {
         assertEquals("A broken file", TransferPlan(emptyList(), 1, missing = 1), transfer.prepare(listOf(ForeignProgress(sha1(), 5, 5, 9))) { _, _ -> })
         allowed = false
         assertEquals("The file is out of reach", TransferPlan(emptyList(), 1, missing = 1), transfer.prepare(listOf(ForeignProgress(hash, 5, 5, 9))) { _, _ -> })
+    }
+
+    @Test fun aPdfIsReadByPages() = runBlocking {
+        settings.setFolder("folder")
+        folder.put("1", "Map.pdf", pdf(300 to 400, 300 to 400, 300 to 400))
+        LibraryScanner(database.library(), indexer, File(directory, "tmp")).scan(folder)
+        val book = database.library().books().first().single()
+        assertEquals("Map", book.title)
+        assertTrue("The cover is the first page", File(File(directory, "covers"), book.coverFile!!).exists())
+        opener.open(book.id).use {
+            assertEquals(3, it.content.length)
+            assertEquals(3, it.pdf?.pageCount)
+        }
+        val hash = MessageDigest.getInstance("SHA-1").digest(folder.files.getValue("1").second).toHexString()
+        val plan = ProgressTransfer(database.library(), database.reading(), opener).prepare(listOf(ForeignProgress(hash, 2, 3, 9))) { _, _ -> }
+        assertEquals("Page 3 of 3 comes next", 2, plan.books.single().change.position.charOffset)
     }
 
     @Test fun theChosenEncodingOfATextIsUsed() = runBlocking {

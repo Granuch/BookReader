@@ -32,6 +32,11 @@ class FormatDetectorTest {
         assertNull(detect(zip("photo.jpg")))
     }
 
+    @Test fun findsPdfAlsoAfterAFewStrangeBytes() {
+        assertEquals(BookFormat.PDF, detect("%PDF-1.7\n".toByteArray()))
+        assertEquals(BookFormat.PDF, detect("\u0001\u0002 mail header\n%PDF-1.4\n".toByteArray()))
+    }
+
     @Test fun findsPlainTextInEveryEncoding() {
         val text = "Из города выехала бричка.\r\n".repeat(300)
         for (name in listOf("UTF-8", "windows-1251", "KOI8-R", "IBM866", "UTF-16", "UTF-16LE")) assertEquals(name, BookFormat.TXT, detect(text.toByteArray(charset(name))))

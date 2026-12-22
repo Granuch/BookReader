@@ -31,6 +31,8 @@ fun detectFormat(file: File): BookFormat? {
     // The name of the root element is plain Latin in every encoding; UTF-16 only adds zeros.
     val text = String(start.filter { it != 0.toByte() }.toByteArray(), Charsets.ISO_8859_1)
     return when {
+        // Some programs write a few bytes of their own before it.
+        "%PDF-" in text.take(1024) -> BookFormat.PDF
         "<FictionBook" in text || ":FictionBook" in text -> BookFormat.FB2
         // Web pages and other marked files would show their marks.
         text.trimStart().removePrefix("\u00EF\u00BB\u00BF").startsWith('<') -> null

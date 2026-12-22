@@ -12,8 +12,9 @@ class FakeFolder : BookFolder {
     /** The files can be read, but not deleted. */
     var locked = false
 
-    fun put(id: String, name: String, text: String, modifiedAt: Long = 1, path: String = "") {
-        val data = text.toByteArray()
+    fun put(id: String, name: String, text: String, modifiedAt: Long = 1, path: String = "") = put(id, name, text.toByteArray(), modifiedAt, path)
+
+    fun put(id: String, name: String, data: ByteArray, modifiedAt: Long = 1, path: String = "") {
         files[id] = FolderFile(id, path, name, data.size.toLong(), modifiedAt) to data
     }
 

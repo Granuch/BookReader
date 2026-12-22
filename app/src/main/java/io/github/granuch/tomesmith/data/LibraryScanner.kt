@@ -91,6 +91,7 @@ class LibraryScanner(
                 lower.endsWith(".fb2") || lower.endsWith(".fb2.zip") -> BookFormat.FB2
                 lower.endsWith(".epub") -> BookFormat.EPUB
                 lower.endsWith(".txt") -> BookFormat.TXT
+                lower.endsWith(".pdf") -> BookFormat.PDF
                 else -> null
             }
         }
