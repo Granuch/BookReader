@@ -2,14 +2,18 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
-## [0.5.0] - 2026-12-23
-
-Comics and manga, favorites, and help for books that say little about themselves.
+## [Unreleased]
 
 ### Library
 - Books whose file says nothing about them: when you look one up online, Tomesmith reads the title, the author and the ISBN in the book itself and puts them into the search. This happens on the phone.
 - When a book has no title page either, it can be found by a few words from its text. You see the words, can change them or take other ones, and they are sent to Google Books only when you tap “Search”. It needs your key for Google Books.
 - The annotation of a book can be corrected or written by hand, and Google Books fills it in when it was empty.
+
+## [0.5.0] - 2026-12-23
+
+Comics and manga, favorites, and help for books that say little about themselves.
+
+### Library
 - Books that say nothing about themselves get their title and author from the name of the file, for example “Anton Chekhov - The Steppe.epub”, and their first picture as the cover when it looks like one. Your corrections stay.
 - Favorites: the star on the page of a book puts it into a group of its own.
 - Choose another cover for a book: a picture from the phone or one that was found online. It is a part of the backup, and the file is not changed.
