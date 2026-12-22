@@ -10,6 +10,7 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 - Write a note of your own about a quote. A tap on the quote shows it again.
 - A tab with the quotes of all books. A tap opens the book there without moving the place where you are reading, and the quotes of a book can be shared as text. They stay when the book is deleted.
 - Look up or translate selected words in an app that is installed on the phone, copy them, or share them with the author and the title.
+- An experiment: scroll the book as one long text instead of turning pages. The switch is in the text settings.
 
 ### Statistics
 - Look at a day, a week, a month or a year, also earlier ones: the time, when during the day you read, the longest sessions and the books. A tap on a day or a month leads into it.

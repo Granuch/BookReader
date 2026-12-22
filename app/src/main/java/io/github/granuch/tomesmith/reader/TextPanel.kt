@@ -106,6 +106,7 @@ fun TextPanel(
                     Stepper(R.string.text_margins, text.margin.toString(), text.margin, TextSettings.MARGINS) { step -> onChange { it.copy(margin = it.margin + 4 * step) } }
                     Toggle(R.string.text_justify, text.justify) { on -> onChange { it.copy(justify = on) } }
                     Toggle(R.string.text_hyphens, text.hyphens) { on -> onChange { it.copy(hyphens = on) } }
+                    Toggle(R.string.text_scroll, text.scroll) { on -> onChange { it.copy(scroll = on) } }
                 }
                 Toggle(R.string.text_animation, text.animation) { on -> onChange { it.copy(animation = on) } }
                 Toggle(R.string.brightness_phone, brightness.level == null, brightness::followPhone)
