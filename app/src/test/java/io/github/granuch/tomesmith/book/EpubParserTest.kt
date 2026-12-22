@@ -68,6 +68,15 @@ class EpubParserTest {
         assertEquals(listOf("First" to 0, "Nested" to 1), content.chapters.map { it.title to it.depth })
     }
 
+    @Test fun aChapterWithALostMarkLeadsToItsFile() {
+        val ncx = "OEBPS/toc.ncx" to
+            """<ncx><navMap><navPoint><navLabel><text>Lost</text></navLabel><content src="text/b.xhtml#nowhere"/></navPoint>
+            <navPoint><navLabel><text>Old</text></navLabel><content src="text/b.xhtml#old"/></navPoint></navMap></ncx>"""
+        val second = "OEBPS/text/b.xhtml" to "<html><body><p>Before</p><p><a name=\"old\"></a>After</p></body></html>"
+        val content = parser.content(epub(container, opf(manifest = "<item id=\"ncx\" href=\"toc.ncx\" media-type=\"application/x-dtbncx+xml\"/>"), ncx, one, second, picture))
+        assertEquals(listOf(Chapter("Lost", 20, 0), Chapter("Old", 26, 0)), content.chapters)
+    }
+
     @Test fun usesHeadingsWithoutContents() {
         assertEquals(listOf("One", "Two"), parser.content(epub(container, opf(), one, two)).chapters.map { it.title })
     }

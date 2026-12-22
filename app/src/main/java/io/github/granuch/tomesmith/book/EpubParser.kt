@@ -96,8 +96,12 @@ private class EpubPackage(private val zip: ZipFile) {
                 body.select("h1, h2, h3").firstOrNull()?.let { out.markChapter(it.text(), 0) }
             }
             entries.filter { it.fragment == null }.forEach { out.markChapter(it.title, it.depth) }
-            HtmlWalker(out, item.path, entries.filter { it.fragment != null }.groupBy { it.fragment!! }).walk(body)
+            val start = out.position
+            val walker = HtmlWalker(out, item.path, entries.filter { it.fragment != null }.groupBy { it.fragment!! })
+            walker.walk(body)
             out.endBlock()
+            // The mark is missing or sits on something that is not shown: the file is close enough.
+            walker.missing().forEach { out.markChapter(it.title, it.depth, start) }
         }
         return out.build(emptyMap(), first("language"))
     }
@@ -203,6 +207,10 @@ private fun resolve(base: String, href: String): Pair<String, String?> {
 }
 
 private class HtmlWalker(private val out: ContentBuilder, private val path: String, private val anchors: Map<String, List<TocEntry>>) {
+    private val found = HashSet<String>()
+
+    fun missing(): List<TocEntry> = anchors.filterKeys { it !in found }.values.flatten()
+
     fun walk(element: Element, kind: Block = Block.PARAGRAPH) {
         for (node in element.childNodes()) visit(node, kind)
     }
@@ -213,7 +221,9 @@ private class HtmlWalker(private val out: ContentBuilder, private val path: Stri
         val tag = node.tagName().substringAfter(':').lowercase()
         if (tag in SKIPPED) return
         if (tag in BLOCKS) out.endBlock()
-        if (node.id().isNotEmpty()) anchors[node.id()]?.forEach { out.markChapter(it.title, it.depth) }
+        for (mark in setOf(node.id(), node.attr("name"))) {
+            if (mark in anchors && found.add(mark)) anchors.getValue(mark).forEach { out.markChapter(it.title, it.depth) }
+        }
         when (tag) {
             "br" -> out.lineBreak()
             "hr" -> out.gap()

@@ -28,6 +28,11 @@
     <string name="back_to_library">Back to the library</string>
     <string name="battery">Battery %1$d%%</string>
     <string name="percent">%1$d%%</string>
+    <string name="contents">Contents</string>
+    <string name="no_contents">This book has no table of contents.</string>
+    <string name="place_in_book">Place in the book</string>
+    <!-- Returns to where the reader was before a jump. -->
+    <string name="back_to_percent">Back to %1$d%%</string>
     <string name="chapter_of">%1$d of %2$d</string>
 
     <string name="import_failed">The other app did not hand over the file. Try to open it again.</string>

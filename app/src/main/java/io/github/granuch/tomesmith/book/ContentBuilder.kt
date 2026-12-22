@@ -46,9 +46,9 @@ class ContentBuilder(private val partLimit: Int = 40_000, private val mergeBelow
     /** Offset of the next character that will be added. */
     val position: Int get() = offset + blockLength
 
-    /** Adds an entry to the table of contents at the current place. */
-    fun markChapter(title: String, depth: Int) {
-        chapters += Chapter(collapse(title), position, depth)
+    /** Adds an entry to the table of contents, by default at the current place. */
+    fun markChapter(title: String, depth: Int, start: Int = position) {
+        chapters += Chapter(collapse(title), start, depth)
     }
 
     /** Starts a new section, which always begins on a new page. */
@@ -148,7 +148,7 @@ class ContentBuilder(private val partLimit: Int = 40_000, private val mergeBelow
     fun build(notes: Map<String, String>, language: String?): BookContent {
         endPart()
         if (!hasText) throw BookException(BookError.EMPTY, "The book has no text")
-        return BookContent(parts, chapters.filter { it.title.isNotEmpty() }, notes, language)
+        return BookContent(parts, chapters.filter { it.title.isNotEmpty() }.sortedBy { it.start }, notes, language)
     }
 
     private fun endPart() {

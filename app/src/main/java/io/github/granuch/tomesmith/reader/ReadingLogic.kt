@@ -6,15 +6,71 @@ import io.github.granuch.tomesmith.data.BookStatus
 /** The text on one screen: characters from [start] up to, but not including, [end]. */
 data class Page(val start: Int, val end: Int)
 
+/**
+ * Where the reader is. [offset] is the exact character: the start of the page after a turn, but after
+ * a jump or with another font it may be in the middle of [page], which is null until it is shown.
+ */
+data class Place(
+    val offset: Int = 0,
+    val page: Page? = null,
+    /** Where the last jump began, if there is something to return to. */
+    val returnTo: Int? = null,
+    /** Whether the jump was a moment ago, so that the way back should be at hand. */
+    val justJumped: Boolean = false,
+)
+
 /** Rounded down; 100 only when the end of the book is on the screen. */
-fun percentAt(page: Page, length: Int): Int = when {
-    page.end >= length -> 100
-    else -> (page.start * 100L / length).toInt().coerceIn(0, 99)
+fun percentAt(place: Place, length: Int): Int = when {
+    place.page != null && place.page.end >= length && place.offset >= place.page.start -> 100
+    else -> percentOf(place.offset, length)
 }
 
-/** The status of a book after [page] was shown. */
-fun statusAfter(page: Page, length: Int, status: BookStatus): BookStatus = when {
-    page.end >= length -> BookStatus.FINISHED
+/** How much of the book lies before the character [offset]. */
+fun percentOf(offset: Int, length: Int): Int = (offset * 100L / length).toInt().coerceIn(0, 99)
+
+/** The first character with this percentage; the last one of the book for 100. */
+fun offsetAt(percent: Int, length: Int): Int = ((percent * length.toLong() + 99) / 100).toInt().coerceIn(0, length - 1)
+
+/** Index of the chapter with the character [offset], or -1 before the first one. */
+fun chapterAt(chapters: List<Chapter>, offset: Int): Int = chapters.indexOfLast { it.start <= offset }
+
+/**
+ * Remembers where jumps began. Looking through several places in a row counts as one jump, so that a
+ * single step leads back to where the reading was interrupted.
+ */
+class JumpHistory(places: List<Int> = emptyList(), turns: Int = 0) {
+    private val list = ArrayList(places)
+
+    /** Pages turned since the last jump. */
+    var turns = turns
+        private set
+
+    val places: List<Int> get() = list
+    val justJumped: Boolean get() = turns < 5
+
+    fun jumped(from: Int) {
+        if ((list.isEmpty() || turns > 0) && list.lastOrNull() != from) list += from
+        if (list.size > 20) list.removeAt(0)
+        turns = 0
+    }
+
+    fun turned() {
+        turns++
+    }
+
+    fun back(): Int? {
+        // Another jump from the place reached now has to be remembered.
+        turns = 1
+        return list.removeLastOrNull()
+    }
+}
+
+/**
+ * The status of a book after [page] was shown. Only somebody who has [turned] to the last page has
+ * finished the book; a jump there is just a look.
+ */
+fun statusAfter(page: Page, length: Int, status: BookStatus, turned: Boolean): BookStatus = when {
+    page.end >= length && (turned || page.start == 0) -> BookStatus.FINISHED
     // Looking something up near the end is not reading again, but going back to the first half is.
     status == BookStatus.FINISHED && page.start >= length / 2 -> BookStatus.FINISHED
     else -> BookStatus.READING

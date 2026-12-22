@@ -1,0 +1,155 @@
+package io.github.granuch.tomesmith.reader
+
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.github.granuch.tomesmith.R
+import kotlin.math.roundToInt
+
+@Composable
+internal fun Menu(title: String, onText: () -> Unit, onBack: () -> Unit) {
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
+        Row(
+            modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MenuButton(R.drawable.ic_back, R.string.back_to_library, onBack)
+            Text(title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+            MenuButton(R.drawable.ic_text, R.string.text_settings, onText)
+        }
+        HorizontalDivider()
+    }
+}
+
+@Composable
+internal fun MenuButton(@DrawableRes icon: Int, @StringRes label: Int, onClick: () -> Unit) {
+    Box(Modifier.size(56.dp).clickable(onClick = onClick, role = Role.Button), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), stringResource(label), Modifier.size(24.dp))
+    }
+}
+
+/** Where the reader is, and all the ways to go somewhere else. */
+@Composable
+internal fun MenuBottom(
+    state: ReaderState.Ready,
+    place: Place,
+    onJump: (Int) -> Unit,
+    onJumpBack: () -> Unit,
+    onContents: () -> Unit,
+    modifier: Modifier,
+) {
+    val content = state.book.content
+    // The percentage under the finger while the slider is being moved.
+    var chosen by remember { mutableStateOf<Int?>(null) }
+    val offset = chosen?.let { offsetAt(it, content.length) } ?: place.offset
+    val percent = chosen ?: percentAt(place, content.length)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            // Taps between the controls must not turn the page underneath.
+            .clickable(interactionSource = null, indication = null, onClick = {}),
+    ) {
+        HorizontalDivider()
+        Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, top = 14.dp, end = 20.dp), Arrangement.spacedBy(16.dp)) {
+                Text(
+                    text = content.chapters.getOrNull(chapterAt(content.chapters, offset))?.title.orEmpty(),
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(stringResource(R.string.percent, percent), fontWeight = FontWeight.Bold)
+            }
+            PlaceSlider(
+                state = state,
+                offset = if (percent == 100) content.length else offset,
+                percent = percent,
+                onMove = { chosen = it },
+                onChoose = {
+                    chosen?.let { onJump(offsetAt(it, content.length)) }
+                    chosen = null
+                },
+            )
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), Arrangement.SpaceBetween) {
+                Row(
+                    modifier = Modifier.height(48.dp).clickable(onClick = onContents, role = Role.Button).padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(painterResource(R.drawable.ic_contents), null, Modifier.size(22.dp))
+                    Text(stringResource(R.string.contents), style = MaterialTheme.typography.labelLarge)
+                }
+                if (place.returnTo != null) {
+                    Box(
+                        modifier = Modifier.height(48.dp).clickable(onClick = onJumpBack, role = Role.Button).padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.back_to_percent, percentOf(place.returnTo, content.length)),
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlaceSlider(state: ReaderState.Ready, offset: Int, percent: Int, onMove: (Int) -> Unit, onChoose: () -> Unit) {
+    val label = stringResource(R.string.place_in_book)
+    // Whole percents.
+    val slider = remember { SliderState(percent.toFloat(), steps = 99, trackRange = 0f..100f) }
+    LaunchedEffect(percent) { slider.value = percent.toFloat() }
+    Slider(
+        state = slider,
+        onValueChange = {
+            slider.value = it
+            onMove(it.roundToInt())
+        },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).semantics { contentDescription = label },
+        onValueChangeFinished = onChoose,
+        thumb = { Box(Modifier.size(width = 4.dp, height = 24.dp).background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraSmall)) },
+        track = { ChapterBar(state, offset) },
+    )
+}

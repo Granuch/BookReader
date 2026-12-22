@@ -162,12 +162,12 @@ class BookOpenerTest {
         val job = Job()
         var time = 0L
         val recorder = ReadingRecorder(CoroutineScope(Dispatchers.Main + job), database.library(), database.reading()) { ++time }
-        withContext(Dispatchers.Main) { for (i in 0 until 20) recorder.pageShown(id, Page(i * 10, i * 10 + 10), i * 10, 300) }
+        withContext(Dispatchers.Main) { for (i in 0 until 20) recorder.pageShown(id, Page(i * 10, i * 10 + 10), i * 10, 300, true) }
         job.children.toList().joinAll()
         assertEquals(190, database.reading().position(id)?.charOffset)
         assertEquals(BookStatus.READING, database.library().book(id)?.status)
         assertEquals(id, database.reading().lastBook())
-        withContext(Dispatchers.Main) { recorder.pageShown(id, Page(290, 300), 290, 300) }
+        withContext(Dispatchers.Main) { recorder.pageShown(id, Page(290, 300), 290, 300, true) }
         job.children.toList().joinAll()
         assertEquals(BookStatus.FINISHED, database.library().book(id)?.status)
         assertNull(database.reading().lastBook())
@@ -180,15 +180,15 @@ class BookOpenerTest {
         val recorder = ReadingRecorder(CoroutineScope(Dispatchers.Main + job), database.library(), database.reading(), { time }, { time })
         withContext(Dispatchers.Main) {
             recorder.resumed()
-            recorder.pageShown(id, Page(0, 10), 0, 300)
+            recorder.pageShown(id, Page(0, 10), 0, 300, true)
             time += 10_000
             recorder.paused()
             time += 10_000
             recorder.resumed()
             time += 5_000
-            recorder.pageShown(id, Page(10, 20), 10, 300)
+            recorder.pageShown(id, Page(10, 20), 10, 300, true)
             time += 1_000
-            recorder.pageShown(id, Page(20, 30), 20, 300)
+            recorder.pageShown(id, Page(20, 30), 20, 300, true)
             time += 7_000
             recorder.closed()
         }
