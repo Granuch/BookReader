@@ -1,0 +1,39 @@
+package com.bookreader.app.book
+
+enum class BookFormat { FB2, EPUB }
+
+/** [sortName] is the form used for alphabetical lists, for example "Chekhov, Anton". */
+data class Author(val name: String, val sortName: String)
+
+data class SeriesRef(val name: String, val number: Double?)
+
+class BookMetadata(
+    val title: String?,
+    val authors: List<Author>,
+    val series: SeriesRef?,
+    val genres: List<String>,
+    val language: String?,
+    val annotation: String?,
+    val cover: ByteArray?,
+)
+
+/**
+ * A piece of the book small enough for one web page. [start] and [length] count the characters
+ * of the text, so a position in the book does not depend on the font or the screen.
+ */
+class BookPart(val html: String, val start: Int, val length: Int)
+
+data class Chapter(val title: String, val start: Int, val depth: Int)
+
+class BookContent(
+    val parts: List<BookPart>,
+    val chapters: List<Chapter>,
+    val notes: Map<String, String>,
+    val language: String?,
+) {
+    val length: Int = parts.lastOrNull()?.let { it.start + it.length } ?: 0
+}
+
+enum class BookError { DAMAGED, PROTECTED, EMPTY, TOO_LARGE }
+
+class BookException(val error: BookError, message: String, cause: Throwable? = null) : Exception(message, cause)
