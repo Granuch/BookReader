@@ -62,7 +62,7 @@ class BookScrollViewTest {
         build(emptyMap(), "ru")
     }
 
-    private fun style(size: Int = 19) = PageStyle("#000000", "#ffffff", "#0000ff", TextSettings(size = size, animation = false, scroll = true))
+    private fun style(size: Int = 19, animation: Boolean = false) = PageStyle("#000000", "#ffffff", "#0000ff", TextSettings(size = size, animation = animation, scroll = true))
 
     private fun open(offset: Int) = main {
         view = BookScrollView(activity)
@@ -116,6 +116,28 @@ class BookScrollViewTest {
         val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, x, y, 0)
         view.dispatchTouchEvent(event)
         event.recycle()
+    }
+
+    @Test fun thePlaceIsReportedAfterTheTextHasGlided() {
+        open(0)
+        val first = last()
+        main {
+            view.restyle(style(animation = true))
+            view.turn(1)
+        }
+        val (second, moved) = requireNotNull(shown.poll(5, TimeUnit.SECONDS)) { "Nobody noticed that the text has stopped" }
+        assertTrue("$first $second", moved && second.start in first.start + 1..first.end)
+        // A quick finger, and the text goes on without it.
+        val start = SystemClock.uptimeMillis()
+        val x = view.width / 2f
+        send(start, MotionEvent.ACTION_DOWN, x, view.height * 0.7f)
+        for (i in 1..5) {
+            SystemClock.sleep(12)
+            send(start, MotionEvent.ACTION_MOVE, x, view.height * (0.7f - 0.05f * i))
+        }
+        send(start, MotionEvent.ACTION_UP, x, view.height * 0.45f)
+        val (third, movedOn) = requireNotNull(shown.poll(5, TimeUnit.SECONDS)) { "Nobody noticed that the text has stopped" }
+        assertTrue("$second $third", movedOn && third.start > second.start)
     }
 
     @Test fun aFingerScrollsAndSelectsOnBothSidesOfAPartEnd() {

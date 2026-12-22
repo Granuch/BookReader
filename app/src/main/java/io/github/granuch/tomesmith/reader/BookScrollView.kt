@@ -47,7 +47,13 @@ class BookScrollView(context: Context) : BookView(context) {
     /** The finger has only stopped the text. */
     private var stopped = false
 
-    override val isMoving get() = !scroller.isFinished
+    /**
+     * The text moves by itself. The scroller cannot be asked: it is finished already while its last step is
+     * being drawn, and then nobody would notice that the text has come to rest.
+     */
+    private var gliding = false
+
+    override val isMoving get() = gliding
     override val readyParts: List<PartWeb> get() = parts.values.filter { it.height > 0 }
 
     override fun open(book: OpenBook, style: PageStyle, offset: Int) {
@@ -69,7 +75,7 @@ class BookScrollView(context: Context) : BookView(context) {
     }
 
     override fun goTo(offset: Int) {
-        scroller.forceFinished(true)
+        stopGliding()
         clearSelection()
         anchor = offset
         reports++
@@ -84,7 +90,7 @@ class BookScrollView(context: Context) : BookView(context) {
     }
 
     override fun release() {
-        scroller.forceFinished(true)
+        stopGliding()
         clear()
         super.release()
     }
@@ -108,7 +114,7 @@ class BookScrollView(context: Context) : BookView(context) {
 
     private fun rebuild(keepShown: Boolean) {
         if (book == null) return
-        scroller.forceFinished(true)
+        stopGliding()
         clearSelection()
         reports++
         screenChanged()
@@ -220,17 +226,27 @@ class BookScrollView(context: Context) : BookView(context) {
         }
         scrolled = 0
         scroller.startScroll(0, 0, 0, distance.roundToInt(), GLIDE_MS)
+        startGliding()
+    }
+
+    private fun startGliding() {
+        gliding = true
         postInvalidateOnAnimation()
     }
 
+    private fun stopGliding() {
+        gliding = false
+        scroller.forceFinished(true)
+    }
+
     override fun computeScroll() {
-        if (scroller.isFinished) return
+        if (!gliding) return
         val going = scroller.computeScrollOffset()
         val wanted = scroller.currY - scrolled
         scrolled = scroller.currY
         val went = move(wanted.toFloat())
         if (going && abs(went - wanted) < 1) return postInvalidateOnAnimation()
-        scroller.forceFinished(true)
+        stopGliding()
         rest(moved = true)
     }
 
@@ -290,7 +306,7 @@ class BookScrollView(context: Context) : BookView(context) {
             MotionEvent.ACTION_DOWN -> {
                 stopped = isMoving
                 if (stopped) {
-                    scroller.forceFinished(true)
+                    stopGliding()
                     rest(moved = true)
                 }
                 tracker = VelocityTracker.obtain()
@@ -344,7 +360,7 @@ class BookScrollView(context: Context) : BookView(context) {
         if (abs(speed) < minimumSpeed) return rest(moved = true)
         scrolled = 0
         scroller.fling(0, 0, 0, -speed.roundToInt(), 0, 0, Int.MIN_VALUE, Int.MAX_VALUE)
-        postInvalidateOnAnimation()
+        startGliding()
     }
 
     private inner class PartView(index: Int) : PartWeb(index) {
