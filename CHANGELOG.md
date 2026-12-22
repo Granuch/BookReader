@@ -13,7 +13,7 @@ The first version: a library and a reader for FB2 and EPUB books.
 
 ### Reading
 - Pages turn with a tap on the edges or a swipe.
-- Five fonts or a font file of your own, size, line spacing, margins, hyphenation, and four page themes: light, paper, grey and black.
+- Four fonts or a font file of your own, size, line spacing, margins, hyphenation, and four page themes: light, paper, grey and black.
 - A table of contents, a slider through the book, and one tap back to where you were.
 - Footnotes open over the page, and links inside a book work.
 - Search in the book, with every found place marked on the page.

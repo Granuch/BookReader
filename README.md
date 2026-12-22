@@ -1,19 +1,36 @@
 # Tomesmith
 
-A personal e-book reader for Android, written in Kotlin with Jetpack Compose.
+A free e-book reader for Android: a library that keeps itself in order, comfortable reading, and honest statistics about it. Without ads, accounts and internet access.
 
-The project is at an early stage. The app builds a library from the FB2 and EPUB files in a folder on the phone and shows it as a grid of covers. Books open page by page, and the app remembers the place and records the reading time. A table of contents and a slider lead to any place in the book, and one tap leads back. The font, its size, spacing, margins and colors can be changed while reading, and sliding a finger along the left edge sets the brightness. Footnotes open over the page, and links inside a book work. The search lists every place with the words around it and marks them on the page. Planned: PDF and TXT, and more detailed statistics.
+| Library | Footnotes | Contents | Search |
+|---|---|---|---|
+| ![The library as a grid of covers](docs/images/library.png) | ![A footnote over the page](docs/images/footnote.png) | ![The table of contents in the black theme](docs/images/contents.png) | ![Every found place with the words around it](docs/images/search.png) |
 
-A book can also be opened from a file manager or shared from another app. Tomesmith then keeps its own copy, which can be removed with a long press in the library.
+## What it does
 
-Once a day the app saves its database to a folder of your choice, keeps the last ten copies and can restore them.
+- **Library.** Choose the folder with your FB2 and EPUB books once. New, changed and deleted files are noticed by themselves, and nothing in the folder is ever changed. A book can also be opened from a file manager or shared from another app; Tomesmith then keeps its own copy, which a long press in the library removes.
+- **Reading.** Pages turn with a tap or a swipe. The font, its size, spacing, margins and colors can be changed, and sliding a finger along the left edge sets the brightness. A table of contents and a slider lead to any place in the book, and one tap leads back.
+- **Footnotes, links and search.** Footnotes open over the page. The search lists every place with the words around it and marks them on the page.
+- **Statistics.** Reading time for today, for the week and for every book, measured by the pages that were really read.
+- **Backup.** Once a day the progress, statistics and settings are saved to a folder of your choice; the last ten copies are kept and can be restored.
 
-## Requirements
+The project is young. Next come authors, series and shelves in the library, PDF and TXT, and more detailed statistics. What has changed in every version is in the [changelog](CHANGELOG.md).
 
-- Android 13 or later
-- To build: JDK 17 and the Android SDK (platform 37.1, build-tools 36.0.0)
+## Install
 
-## Build
+Download the APK from the [latest release](https://github.com/Granuch/Tomesmith/releases) and open it on the phone. Android asks once whether the browser or the file manager may install apps. Android 13 or later is needed.
+
+Updates install over the old version and keep everything. The app itself never goes online, so it does not look for updates; [Obtainium](https://github.com/ImranR98/Obtainium) can watch this page for you.
+
+To make sure that an APK was built from this code on GitHub:
+
+```sh
+gh attestation verify tomesmith-<version>.apk --repo Granuch/Tomesmith
+```
+
+## Build it yourself
+
+JDK 17 and the Android SDK (platform 37.1, build-tools 36.0.0)
 
 ```sh
 ./gradlew assembleDebug
@@ -42,6 +59,13 @@ The tests in `app/src/androidTest` need a device or an emulator and do not run i
 ```sh
 ./gradlew connectedDebugAndroidTest
 ```
+
+## Making a release
+
+1. In a pull request, set the version in `version.properties` and turn "Unreleased" in `CHANGELOG.md` into that version with the date.
+2. After the merge, put a tag with the same version on `master`, for example `v0.1.0`. A version like `0.2.0-beta.1` becomes a pre-release and takes its text from "Unreleased".
+3. The workflow `release.yml` builds the APK, waits for an approval before it signs, and leaves a draft release.
+4. Install the APK from the draft. If it is good, publish the draft. A bad release is never replaced: fix it and release the next version.
 
 ## Third-party assets
 
