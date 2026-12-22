@@ -73,6 +73,12 @@ class BookText(private val content: BookContent) {
             .map { places[it] to places[it + wanted.length - 1] + 1 }.minByOrNull { abs(it.first - near) }
     }
 
+    /** All paragraphs. A line that the book breaks itself, as on a title page, is a line here too. */
+    suspend fun lines(): List<String> = withContext(Dispatchers.Default) {
+        content.parts.flatMap { part -> eachBlock(part.html) { _, from, to -> plain(part.html.substring(from, to).replace("<br>", "\n")) } }
+            .flatMap { it.replace(SOFT_HYPHEN.toString(), "").lines() }.filter { it.isNotBlank() }
+    }
+
     /** The words that follow [start], as one line that ends with a whole word. */
     suspend fun excerpt(start: Int, limit: Int = 160): String {
         val words = text(start, start + limit).replace('\n', ' ').trim()
@@ -98,8 +104,11 @@ class BookText(private val content: BookContent) {
         const val AFTER = 80
 
         /** Relies on the form that [ContentBuilder] writes. */
-        fun blocks(html: String): List<Block> {
-            val found = ArrayList<Block>()
+        fun blocks(html: String): List<Block> = eachBlock(html) { start, from, to -> Block(start, plain(html, from, to)) }
+
+        /** Gives [read] the offset of every block and the place of its text in [html]. */
+        inline fun <T> eachBlock(html: String, read: (start: Int, from: Int, to: Int) -> T): List<T> {
+            val found = ArrayList<T>()
             var at = 0
             while (true) {
                 val mark = html.indexOf(MARK, at)
@@ -107,14 +116,14 @@ class BookText(private val content: BookContent) {
                 val quote = html.indexOf('"', mark + MARK.length)
                 val tag = html.substring(html.lastIndexOf('<', mark) + 1, mark).substringBefore(' ')
                 val end = html.indexOf("</$tag>", quote)
-                found += Block(html.substring(mark + MARK.length, quote).toInt(), plain(html, quote + 2, end))
+                found += read(html.substring(mark + MARK.length, quote).toInt(), quote + 2, end)
                 at = end
             }
         }
 
         const val MARK = " data-o=\""
 
-        fun plain(html: String, from: Int, to: Int): String {
+        fun plain(html: String, from: Int = 0, to: Int = html.length): String {
             val out = StringBuilder(to - from)
             var i = from
             while (i < to) {

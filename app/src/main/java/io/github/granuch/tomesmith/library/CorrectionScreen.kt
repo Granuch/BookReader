@@ -41,8 +41,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.granuch.tomesmith.R
+import io.github.granuch.tomesmith.book.BookClues
 import io.github.granuch.tomesmith.catalog.CatalogBook
 import io.github.granuch.tomesmith.catalog.CatalogPanel
 import io.github.granuch.tomesmith.catalog.CatalogState
@@ -61,7 +63,10 @@ fun CorrectionScreen(
     onCoverFromFile: () -> Unit,
     catalog: CatalogState,
     hasKey: Boolean,
-    onSearch: (String, String) -> Unit,
+    clues: BookClues?,
+    onLookInside: () -> Unit,
+    onSearch: (title: String, author: String, isbn: String) -> Unit,
+    onSearchText: (List<String>) -> Unit,
     onChoose: (CatalogBook) -> Unit,
     onCloseCatalog: () -> Unit,
     onSave: (BookFields) -> Unit,
@@ -73,7 +78,10 @@ fun CorrectionScreen(
     val authors = rememberTextFieldState(form.current.authors)
     val series = rememberTextFieldState(form.current.series)
     val number = rememberTextFieldState(form.current.number)
-    val entered = BookFields(title.text.toString(), authors.text.toString(), series.text.toString(), number.text.toString())
+    val annotation = rememberTextFieldState(form.current.annotation)
+    // What a catalogue has written there may be replaced by the next choice, but not the words of the user.
+    var foundAnnotation by rememberSaveable { mutableStateOf("") }
+    val entered = BookFields(title.text.toString(), authors.text.toString(), series.text.toString(), number.text.toString(), annotation.text.toString())
     val numberFits = series.text.isBlank() || isSeriesNumber(entered.number)
     if (searching) {
         val close = {
@@ -85,14 +93,23 @@ fun CorrectionScreen(
                 title = entered.title,
                 author = entered.authors.lineSequence().firstOrNull().orEmpty(),
                 hasKey = hasKey,
+                clues = clues,
                 state = catalog,
+                onLookInside = onLookInside,
                 onSearch = onSearch,
+                onSearchText = onSearchText,
                 onChoose = { book ->
                     title.setTextAndPlaceCursorAtEnd(book.title)
                     if (book.authors.isNotEmpty()) authors.setTextAndPlaceCursorAtEnd(book.authors.joinToString("\n"))
+                    if (annotation.text.isBlank() || annotation.text.toString() == foundAnnotation) {
+                        foundAnnotation = book.annotation.orEmpty()
+                        // A catalogue that says nothing about the book must not leave the words about another one.
+                        annotation.setTextAndPlaceCursorAtEnd(foundAnnotation)
+                    }
                     searching = false
                     onChoose(book)
                 },
+                onClear = onCloseCatalog,
                 onClose = close,
             )
         }
@@ -113,6 +130,7 @@ fun CorrectionScreen(
                 error = if (numberFits) null else stringResource(R.string.field_number_wrong),
                 keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
             )
+            Field(annotation, R.string.book_annotation, form.file.annotation, lines = TextFieldLineLimits.MultiLine(1, 8))
             if (entered != form.file) {
                 TextButton(
                     onClick = {
@@ -120,6 +138,7 @@ fun CorrectionScreen(
                         authors.setTextAndPlaceCursorAtEnd(form.file.authors)
                         series.setTextAndPlaceCursorAtEnd(form.file.series)
                         number.setTextAndPlaceCursorAtEnd(form.file.number)
+                        annotation.setTextAndPlaceCursorAtEnd(form.file.annotation)
                     },
                     contentPadding = PaddingValues(0.dp),
                 ) { Text(stringResource(R.string.correct_reset)) }
@@ -194,7 +213,7 @@ private fun Field(
         modifier = Modifier.fillMaxWidth(),
         enabled = enabled,
         label = { Text(stringResource(label)) },
-        supportingText = note?.let { { Text(it, style = MaterialTheme.typography.bodySmall) } },
+        supportingText = note?.let { { Text(it, maxLines = 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall) } },
         isError = error != null,
         lineLimits = lines,
         keyboardOptions = keyboard,

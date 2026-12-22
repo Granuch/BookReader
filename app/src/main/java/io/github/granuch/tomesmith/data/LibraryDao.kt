@@ -61,7 +61,7 @@ data class VersionFacts(
 )
 
 /** What the file itself says, without the corrections. [authors] has one name in every line. */
-data class FileMetadata(val title: String, val authors: String?, val series: String?, val seriesNumber: Double?)
+data class FileMetadata(val title: String, val authors: String?, val series: String?, val seriesNumber: Double?, val annotation: String? = null)
 
 /** The corrections made by hand go before what the file says. */
 private const val BOOK_COLUMNS = """
@@ -115,7 +115,7 @@ interface LibraryDao {
 
     @Query(
         """
-        SELECT b.title, b.seriesNumber, (SELECT s.name FROM series s WHERE s.id = b.seriesId) AS series,
+        SELECT b.title, b.seriesNumber, b.annotation, (SELECT s.name FROM series s WHERE s.id = b.seriesId) AS series,
             (SELECT group_concat(name, char(10)) FROM (
                 SELECT a.name AS name FROM book_author ba JOIN author a ON a.id = ba.authorId
                 WHERE ba.bookId = b.id ORDER BY ba.position)) AS authors
@@ -126,6 +126,10 @@ interface LibraryDao {
 
     @Query("SELECT * FROM book_correction WHERE bookId = :bookId")
     suspend fun correction(bookId: Long): BookCorrectionEntity?
+
+    /** What the book is about, with the correction. */
+    @Query("SELECT NULLIF(COALESCE((SELECT c.annotation FROM book_correction c WHERE c.bookId = b.id), b.annotation), '') FROM book b WHERE b.id = :bookId")
+    fun annotationChanges(bookId: Long): Flow<String?>
 
     @Upsert
     suspend fun saveCorrection(correction: BookCorrectionEntity)

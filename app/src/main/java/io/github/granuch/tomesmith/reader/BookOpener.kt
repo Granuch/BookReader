@@ -1,8 +1,10 @@
 package io.github.granuch.tomesmith.reader
 
+import io.github.granuch.tomesmith.book.BookClues
 import io.github.granuch.tomesmith.book.BookContent
 import io.github.granuch.tomesmith.book.BookException
 import io.github.granuch.tomesmith.book.BookFormat
+import io.github.granuch.tomesmith.book.BookText
 import io.github.granuch.tomesmith.book.ComicBook
 import io.github.granuch.tomesmith.book.ComicParser
 import io.github.granuch.tomesmith.book.EpubImages
@@ -13,6 +15,8 @@ import io.github.granuch.tomesmith.book.PdfBook
 import io.github.granuch.tomesmith.book.PdfParser
 import io.github.granuch.tomesmith.book.ReadingDirection
 import io.github.granuch.tomesmith.book.TxtParser
+import io.github.granuch.tomesmith.book.findClues
+import io.github.granuch.tomesmith.book.someLines
 import io.github.granuch.tomesmith.data.BookEntity
 import io.github.granuch.tomesmith.data.BookFileEntity
 import io.github.granuch.tomesmith.data.BookIndexer
@@ -133,6 +137,15 @@ class BookOpener(
 
     /** The text of a book that is not shown. Throws [IOException] when the file cannot be read. */
     suspend fun content(bookId: Long): BookContent = withFile(bookId, ::parse)
+
+    /** What the text says about the book itself. A comic and a scanned PDF say nothing. Throws like [content]. */
+    suspend fun clues(bookId: Long): BookClues = withFile(bookId) { book, file ->
+        when (book.format) {
+            BookFormat.CBZ -> BookClues()
+            BookFormat.PDF -> PdfBook(file).use { findClues(it.someLines(), book.identifier) }
+            else -> findClues(BookText(parse(book, file)).lines(), book.identifier)
+        }
+    }
 
     private suspend fun parse(book: BookEntity, file: File): BookContent = when (book.format) {
         BookFormat.EPUB -> epub.content(file)

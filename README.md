@@ -34,7 +34,7 @@ Android 13 or later
 
 ## Your data stays yours
 
-Everything is stored on the phone. Tomesmith never goes online by itself: it listens in your Wi-Fi only while you receive books, asks GitHub for a new version only when you tap the button, and sends the title of a book to a catalogue only when you look it up. Books are never changed, and nothing is deleted unless you do it.
+Everything is stored on the phone. Tomesmith never goes online by itself: it listens in your Wi-Fi only while you receive books, asks GitHub for a new version only when you tap the button, and sends the title of a book, or a few words from it, to a catalogue only when you look it up. Books are never changed, and nothing is deleted unless you do it.
 
 ## Install
 

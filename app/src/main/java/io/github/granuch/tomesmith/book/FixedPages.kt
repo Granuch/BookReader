@@ -46,6 +46,48 @@ class PageLetter(val text: String, val left: Float, val top: Float, val right: F
     fun isAt(other: PageLetter) = left == other.left && top == other.top && right == other.right && bottom == other.bottom
 }
 
+/** The lines of the first pages, of some in the middle and of the last one: reading all of them would take minutes. */
+internal fun FixedPages.someLines(): List<String> {
+    val middle = (1..MIDDLE_PAGES).map { pageCount / 4 + it * pageCount / 2 / (MIDDLE_PAGES + 1) }
+    return ((0 until FIRST_PAGES) + middle + (pageCount - 1)).filter { it in 0 until pageCount }.distinct().sorted().flatMap { page ->
+        try {
+            linesOf(letters(page))
+        } catch (e: IOException) {
+            Log.w("FixedPages", "A page is damaged, the others may still be fine", e)
+            emptyList()
+        }
+    }
+}
+
+/** A letter below the one before it begins a line. Lines that go on are joined, so that sentences stay whole. */
+internal fun linesOf(letters: List<PageLetter?>): List<String> {
+    val lines = ArrayList<StringBuilder>()
+    var last: PageLetter? = null
+    var space = false
+    for (letter in letters) {
+        if (letter == null) {
+            space = true
+            continue
+        }
+        val before = last
+        if (before == null || letter.top >= before.bottom || letter.bottom <= before.top) {
+            // A small gap to a full line means the same paragraph.
+            val goesOn = before != null && lines.last().length > FULL_LINE && letter.top >= before.bottom && letter.top - before.bottom < 1.5f * (before.bottom - before.top).coerceAtLeast(letter.bottom - letter.top)
+            if (goesOn) { if (!before.endsLine) lines.last().append(' ') } else lines += StringBuilder()
+        } else if (space) {
+            lines.last().append(' ')
+        }
+        if (!letter.endsLine) lines.last().append(letter.text)
+        last = letter
+        space = false
+    }
+    return lines.map { it.toString() }
+}
+
+private const val FIRST_PAGES = 6
+private const val MIDDLE_PAGES = 6
+private const val FULL_LINE = 45
+
 /** Without text: only the number of pages counts. */
 internal fun FixedPages.content(chapters: List<Chapter> = emptyList(), language: String? = null) =
     BookContent(List(pageCount) { BookPart("", it, 1) }, chapters, emptyMap(), emptyMap(), language)

@@ -1,12 +1,22 @@
 package io.github.granuch.tomesmith.catalog
 
+import io.github.granuch.tomesmith.book.folded
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
 /** A book as a catalogue knows it. [thumbnail] and [picture] are the addresses of its cover, small and large. */
-data class CatalogBook(val title: String, val authors: List<String>, val year: Int?, val thumbnail: String?, val picture: String?, val source: String)
+data class CatalogBook(
+    val title: String,
+    val authors: List<String>,
+    val year: Int?,
+    val thumbnail: String?,
+    val picture: String?,
+    val source: String,
+    /** What the book is about, one paragraph in every line. */
+    val annotation: String? = null,
+)
 
 /** The key of the user was refused, so trying again does not help. */
 class CatalogKeyException(message: String) : IOException(message)
@@ -21,6 +31,22 @@ interface Catalog {
 
     /** Throws [IOException] when there is no answer that makes sense. */
     fun search(title: String, author: String): List<CatalogBook>
+
+    /** The book with this number. Throws like [search]. */
+    fun byIsbn(isbn: String): List<CatalogBook>
+}
+
+/**
+ * Orders the [answers] to several passages of one text. Collections contain the same words, but every one of
+ * them has another title, while the title of the book itself is a part of many of theirs. So a title that comes
+ * up most often goes first, and long lists of titles go last.
+ */
+internal fun ranked(answers: List<List<CatalogBook>>): List<CatalogBook> {
+    val longest = answers.maxOfOrNull { it.size } ?: 0
+    val books = (0 until longest).flatMap { i -> answers.mapNotNull { it.getOrNull(i) } }.distinctBy { folded(it.title) to it.authors.map(::folded) }
+    val titles = books.map { folded(it.title) }
+    fun votes(book: CatalogBook) = folded(book.title).let { title -> if (title.length < 3) 0 else titles.count { title in it } }
+    return books.sortedWith(compareBy<CatalogBook> { it.title.length > 60 || ';' in it.title || it.title.count { c -> c == ',' } > 2 }.thenByDescending(::votes))
 }
 
 /** Loads an address with these headers and gives up after so many bytes. */

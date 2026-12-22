@@ -1,6 +1,7 @@
 package io.github.granuch.tomesmith.catalog
 
 import java.io.IOException
+import java.text.Normalizer
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -9,10 +10,29 @@ import org.json.JSONObject
 class OpenLibrary(private val fetch: Fetch = ::download) : Catalog {
     override val name = "Open Library"
 
+    /**
+     * Every word has to fit here, so a full name or a subtitle often finds nothing. Then fewer of the same words
+     * are tried: the family name alone, the title up to its first full stop, and the title alone.
+     */
     override fun search(title: String, author: String): List<CatalogBook> {
-        val words = listOf("title" to title.trim(), "author" to author.trim()).filter { it.second.isNotEmpty() }
-        if (words.isEmpty()) return emptyList()
-        val query = query(*words.toTypedArray(), "fields" to FIELDS, "limit" to "10")
+        val name = author.trim()
+        val short = title.split(TITLE_END).first().trim().ifEmpty { title.trim() }
+        val attempts = listOf(title.trim() to name, title.trim() to familyName(name), short to familyName(name), short to "")
+        for ((words, person) in attempts.distinct()) {
+            val fields = listOf("title" to words, "author" to person).filter { it.second.isNotEmpty() }
+            if (fields.isEmpty()) continue
+            ask(*fields.toTypedArray()).let { if (it.isNotEmpty()) return it }
+        }
+        return emptyList()
+    }
+
+    private fun familyName(author: String): String =
+        if (',' in author) author.substringBefore(',').trim() else author.split(' ', '.').lastOrNull { it.length > 2 && !PATRONYMIC.containsMatchIn(it) } ?: author
+
+    override fun byIsbn(isbn: String): List<CatalogBook> = ask("isbn" to isbn)
+
+    private fun ask(vararg words: Pair<String, String>): List<CatalogBook> {
+        val query = query(*words, "fields" to FIELDS, "limit" to "10")
         return parse(fetch("https://openlibrary.org/search.json?$query", emptyMap(), ANSWER_BYTES).decodeToString())
     }
 
@@ -28,8 +48,8 @@ class OpenLibrary(private val fetch: Fetch = ::download) : Catalog {
         val cover = edition?.number("cover_i") ?: book.number("cover_i")
         fun address(size: String) = cover?.let { "https://covers.openlibrary.org/b/id/$it-$size.jpg?default=false" }
         return CatalogBook(
-            title = edition?.text("title") ?: book.text("title") ?: return null,
-            authors = book.optJSONArray("author_name")?.texts().orEmpty(),
+            title = withoutStress(edition?.text("title") ?: book.text("title") ?: return null),
+            authors = book.optJSONArray("author_name")?.texts().orEmpty().map(::withoutStress),
             year = book.optInt("first_publish_year").takeIf { it > 0 },
             thumbnail = address("M"),
             picture = address("L"),
@@ -37,10 +57,16 @@ class OpenLibrary(private val fetch: Fetch = ::download) : Catalog {
         )
     }
 
+    /** Some Russian names come with the marks of a dictionary. Accents that belong to a letter stay. */
+    private fun withoutStress(text: String) = Normalizer.normalize(text, Normalizer.Form.NFC).replace("\u0301", "")
+
     // A missing picture is -1 in some records.
     private fun JSONObject.number(name: String) = optLong(name).takeIf { it > 0 }
 
     private companion object {
+        val TITLE_END = Regex("[.:;(]")
+        val PATRONYMIC = Regex("(вич|вна|івна|ївна)$")
+
         // The edition is the one that fits the words: it has the title and the cover in the same language.
         const val FIELDS = "title,author_name,first_publish_year,cover_i,editions,editions.title,editions.cover_i"
     }

@@ -277,7 +277,8 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                 entry<CorrectionRoute> { route ->
                     val model = viewModel { CorrectionViewModel(route.bookId, container.library, container.ownCovers) }
                     val form by model.form.collectAsStateWithLifecycle()
-                    val catalog = viewModel { CatalogViewModel(container.settings.googleKey) }
+                    val catalog = viewModel { CatalogViewModel(container.settings.googleKey, { container.opener.clues(route.bookId) }) }
+                    val clues by catalog.clues.collectAsStateWithLifecycle()
                     val catalogState by catalog.state.collectAsStateWithLifecycle()
                     val googleKey by container.settings.googleKey.collectAsStateWithLifecycle(null)
                     val cover by model.cover.collectAsStateWithLifecycle()
@@ -297,7 +298,10 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             onCoverFromFile = model::coverFromFile,
                             catalog = catalogState,
                             hasKey = googleKey != null,
+                            clues = clues,
+                            onLookInside = catalog::lookInside,
                             onSearch = catalog::search,
+                            onSearchText = catalog::searchText,
                             // The words are in the form at once, and the picture comes when it has arrived.
                             onChoose = { book -> if (book.picture == null) catalog.close() else catalog.choose(book, model::chooseCover) },
                             onCloseCatalog = catalog::close,

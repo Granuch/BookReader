@@ -3,6 +3,7 @@ package io.github.granuch.tomesmith.catalog
 import java.io.IOException
 import org.json.JSONException
 import org.json.JSONObject
+import org.jsoup.Jsoup
 
 /**
  * The catalogue of Google. It knows more books than Open Library, above all in Russian and Ukrainian and single
@@ -15,8 +16,16 @@ class GoogleBooks(private val key: String, private val fetch: Fetch = ::download
     override fun search(title: String, author: String): List<CatalogBook> {
         // The quotation marks keep several words together, so there must be none inside.
         val words = listOf("intitle" to title, "inauthor" to author).mapNotNull { (field, text) -> text.replace('"', ' ').trim().ifEmpty { null }?.let { "$field:\"$it\"" } }
-        if (words.isEmpty()) return emptyList()
-        val query = query("q" to words.joinToString(" "), "maxResults" to "10", "printType" to "books", "fields" to FIELDS)
+        return if (words.isEmpty()) emptyList() else ask(words.joinToString(" "))
+    }
+
+    override fun byIsbn(isbn: String): List<CatalogBook> = ask("isbn:$isbn")
+
+    /** Looks for these words inside of the books. */
+    fun byPassage(words: String): List<CatalogBook> = words.replace('"', ' ').trim().let { if (it.isEmpty()) emptyList() else ask("\"$it\"") }
+
+    private fun ask(words: String): List<CatalogBook> {
+        val query = query("q" to words, "maxResults" to "10", "printType" to "books", "fields" to FIELDS)
         // In a header, because addresses end up in more places than headers do.
         return parse(fetch("https://www.googleapis.com/books/v1/volumes?$query", mapOf("X-goog-api-key" to key), ANSWER_BYTES).decodeToString())
     }
@@ -39,6 +48,8 @@ class GoogleBooks(private val key: String, private val fetch: Fetch = ::download
             thumbnail = picture,
             picture = picture?.let { "$it&fife=w600-h900" },
             source = name,
+            // Mostly plain text, but some publishers send HTML.
+            annotation = book.text("description")?.replace(LINE_END, "\n")?.lines()?.map { Jsoup.parse(it).text().trim() }?.filter { it.isNotEmpty() }?.joinToString("\n")?.ifEmpty { null },
         )
     }
 
@@ -47,6 +58,7 @@ class GoogleBooks(private val key: String, private val fetch: Fetch = ::download
         address.replaceFirst("http://", "https://").replace("&edge=curl", "").takeIf { it.startsWith("https://books.google.") }
 
     private companion object {
-        const val FIELDS = "items(volumeInfo(title,subtitle,authors,publishedDate,imageLinks/thumbnail))"
+        const val FIELDS = "items(volumeInfo(title,subtitle,authors,publishedDate,imageLinks/thumbnail,description))"
+        val LINE_END = Regex("<br[^>]*>|</p>", RegexOption.IGNORE_CASE)
     }
 }

@@ -32,6 +32,26 @@ class MigrationTest {
         database.close()
     }
 
+    @Test fun theTenthVersionKeepsFavoritesAndCoversAndLearnsAnnotations() = runBlocking {
+        val file = File(directory, "library.db")
+        OldDatabase.create(file, version = 10)
+        val database = AppDatabase.open(context, file.path)
+        val library = database.library()
+        assertEquals(true to "own-b.webp", library.shownBook(7).first()!!.let { it.favorite to it.coverFile })
+        assertEquals(listOf<Byte>(1, 2), library.ownPicture(7)?.toList())
+        assertEquals("The old correction says nothing about it", BookCorrectionEntity(7, title = "Исправлено"), library.correction(7))
+        assertEquals("О поездке", library.annotationChanges(7).first())
+        library.saveCorrection(BookCorrectionEntity(7, annotation = "Другое"))
+        assertEquals("Другое", library.annotationChanges(7).first())
+        library.saveCorrection(BookCorrectionEntity(7, annotation = ""))
+        assertEquals(null, library.annotationChanges(7).first())
+        library.removeFavorite(7)
+        library.removeOwnCover(7)
+        library.removeCorrection(7)
+        OldDatabase.check(database, shelves = "5")
+        database.close()
+    }
+
     @Test fun theNinthVersionKeepsTheQuotesOnPagesAndLearnsFavorites() = runBlocking {
         val file = File(directory, "library.db")
         OldDatabase.create(file, version = 9)

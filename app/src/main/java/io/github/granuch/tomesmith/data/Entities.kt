@@ -125,6 +125,7 @@ data class BookCorrectionEntity(
     val series: String? = null,
     /** Belongs to [series]: without a corrected series it means nothing. */
     val seriesNumber: Double? = null,
+    val annotation: String? = null,
 )
 
 /** [charOffset] is counted in characters of the text. */
