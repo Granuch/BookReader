@@ -1,11 +1,17 @@
 package io.github.granuch.tomesmith.data
 
+import io.github.granuch.tomesmith.book.Author
 import io.github.granuch.tomesmith.book.BookFormat
+import io.github.granuch.tomesmith.book.BookMetadata
 import io.github.granuch.tomesmith.book.ComicParser
 import io.github.granuch.tomesmith.book.EpubParser
 import io.github.granuch.tomesmith.book.Fb2Parser
 import io.github.granuch.tomesmith.book.PdfParser
 import io.github.granuch.tomesmith.book.TxtParser
+import io.github.granuch.tomesmith.book.folded
+import io.github.granuch.tomesmith.book.isPlaceholder
+import io.github.granuch.tomesmith.book.readFileName
+import io.github.granuch.tomesmith.book.sortNameOf
 import java.io.File
 import java.io.InputStream
 import java.security.MessageDigest
@@ -22,13 +28,13 @@ class BookIndexer(
 ) {
     /** Reads [content], whose hash is [hash], and links it with [file]. Returns the id of the book. */
     suspend fun add(content: File, hash: String, format: BookFormat, file: BookFileEntity, time: Long): Long {
-        val metadata = when (format) {
+        val metadata = completed(when (format) {
             BookFormat.FB2 -> fb2.metadata(content)
             BookFormat.EPUB -> epub.metadata(content)
             BookFormat.TXT -> txt.metadata(content)
             BookFormat.PDF -> pdf.metadata(content)
             BookFormat.CBZ -> comics.metadata(content)
-        }
+        }, file.name)
         val book = BookEntity(
             contentHash = hash,
             format = format,
@@ -37,12 +43,33 @@ class BookIndexer(
             annotation = metadata.annotation,
             seriesId = null,
             seriesNumber = metadata.series?.number,
-            coverFile = metadata.cover?.let { covers.save(hash, it) },
+            coverFile = metadata.cover?.let { covers.save(hash, it, metadata.coverGuessed) },
             addedAt = time,
             metadataVersion = METADATA_VERSION,
             identifier = metadata.identifier,
         )
         return library.saveBook(book, metadata, file)
+    }
+
+    /** Fills what is missing from the name of the file. What the book says itself is never replaced. */
+    private fun completed(metadata: BookMetadata, fileName: String): BookMetadata {
+        val title = metadata.title?.takeUnless(::isPlaceholder)
+        val authors = metadata.authors.filterNot { isPlaceholder(it.name) }
+        if (title != null && authors.isNotEmpty()) return metadata
+        val named = readFileName(fileName)
+        // An author from the name of the file has to belong to the same title.
+        val author = named?.author?.takeIf { title == null || folded(title) == folded(named.title) }
+        return BookMetadata(
+            title = title ?: named?.title ?: metadata.title,
+            authors = authors.ifEmpty { listOfNotNull(author?.let { Author(it, sortNameOf(it)) }) },
+            series = metadata.series,
+            genres = metadata.genres,
+            language = metadata.language,
+            annotation = metadata.annotation,
+            cover = metadata.cover,
+            identifier = metadata.identifier,
+            coverGuessed = metadata.coverGuessed,
+        )
     }
 
     /** Books that have to be read again: with old metadata, or without the picture of their cover. */
@@ -54,7 +81,7 @@ class BookIndexer(
 
     companion object {
         /** Increase it when the parsers learn to extract more, and every book will be read again. */
-        const val METADATA_VERSION = 2
+        const val METADATA_VERSION = 3
 
         fun copyWithHash(input: InputStream, target: File): String {
             val digest = MessageDigest.getInstance("SHA-256")

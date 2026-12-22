@@ -1,5 +1,6 @@
 package io.github.granuch.tomesmith.data
 
+import android.graphics.Bitmap
 import android.util.Xml
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -7,12 +8,14 @@ import io.github.granuch.tomesmith.book.BookError
 import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.book.EpubParser
 import io.github.granuch.tomesmith.book.Fb2Parser
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -200,6 +203,45 @@ class LibraryScannerTest {
         library.removeCorrection(id)
         assertEquals("Стeпь", books().single().title)
         assertEquals("Стeпь", library.title(id))
+    }
+
+    private fun bare(title: String, text: String = "Text") = "<FictionBook><description><title-info>$title</title-info></description><body><section><p>$text</p></section></body></FictionBook>"
+
+    @Test fun theNameOfTheFileFillsWhatTheBookDoesNotSay() {
+        folder.put("1", "Антон Чехов - Степь.fb2", bare(""))
+        folder.put("2", "Jules Verne - The Mill.fb2", bare("<author><nickname>Unknown</nickname></author><book-title>Unknown</book-title>"))
+        folder.put("3", "Anna Example - Letters.fb2", bare("<book-title>LETTERS</book-title>"))
+        folder.put("4", "Anna Example - Something.fb2", bare("<book-title>Another Title</book-title>", "Other"))
+        folder.put("5", "12345678.fb2", bare("<book-title>Unknown</book-title>", "Third"))
+        folder.put("6", "Wrong Name - Wrong.fb2", fb2("Степь"))
+        scan()
+        assertEquals(
+            setOf("Степь" to "Антон Чехов", "The Mill" to "Jules Verne", "LETTERS" to "Anna Example", "Another Title" to null, "Unknown" to null, "Степь" to "Антон Чехов, Второй"),
+            books().map { it.title to it.authors }.toSet(),
+        )
+        assertEquals("Verne, Jules", books().single { it.title == "The Mill" }.authorSort)
+    }
+
+    /** What an update of the app learns has to reach the books that are there already, but not over the user. */
+    @Test fun booksThatAreThereAlreadyLearnTheirNames() = runBlocking {
+        folder.put("1", "Anton Chekhov - The Steppe.fb2", bare("<book-title>Unknown</book-title>"))
+        folder.put("2", "Jules Verne - The Mill.fb2", bare("<book-title>Unknown</book-title>", "Other"))
+        scan()
+        val library = database.library()
+        val (steppe, mill) = books().sortedBy { it.authorSort }
+        for (book in listOf(steppe, mill)) library.updateMetadata(book.id, "Unknown", null, null, null, null, null, version = 2, identifier = null)
+        library.saveCorrection(BookCorrectionEntity(mill.id, title = "Mine"))
+        scan()
+        assertEquals(listOf("The Steppe", "Mine"), books().sortedBy { it.authorSort }.map { it.title })
+    }
+
+    private fun picture(width: Int, height: Int) = ByteArrayOutputStream().also { Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+
+    @Test fun aGuessedCoverHasToLookLikeOne() {
+        val covers = CoverStore(File(directory, "guessed"))
+        assertNotNull(covers.save("a", picture(600, 900), guessed = true))
+        for ((width, height) in listOf(60 to 90, 900 to 600, 600 to 600, 300 to 1200)) assertNull("$width x $height", covers.save("b", picture(width, height), guessed = true))
+        assertNotNull("A real one may look as it likes", covers.save("c", picture(60, 60)))
     }
 
     @Test fun aCorrectionCanSayThatThereIsNoAuthorAndNoSeries() = runBlocking {

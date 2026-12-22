@@ -47,6 +47,14 @@ class Fb2ParserTest {
         assertArrayEquals(picture, data.cover)
     }
 
+    @Test fun thePictureBeforeTheTextMayBeTheCover() {
+        val data = Base64.getEncoder().encodeToString(picture)
+        fun cover(body: String) = parser.metadata(file("<FictionBook xmlns:l=\"http://www.w3.org/1999/xlink\"><description><title-info><book-title>T</book-title></title-info></description><body>$body</body><binary id=\"p\">$data</binary></FictionBook>"))
+            .let { (it.cover != null) to it.coverGuessed }
+        assertEquals(true to true, cover("<image l:href=\"#p\"/><section><p>Text</p></section>"))
+        assertEquals("A picture of the story", false to false, cover("<section><p>${"word ".repeat(400)}</p><image l:href=\"#p\"/></section>"))
+    }
+
     @Test fun findsTheNumberOfTheDocument() {
         val info = "<document-info><author><nickname>me</nickname><id>author</id></author><id>ABC-1</id><version>2</version></document-info>"
         val data = parser.metadata(file(book("<section><p>A</p></section>", description = "<book-title>T</book-title></title-info>$info<title-info>")))
