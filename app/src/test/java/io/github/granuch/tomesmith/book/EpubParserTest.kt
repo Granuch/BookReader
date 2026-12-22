@@ -82,7 +82,7 @@ class EpubParserTest {
 
     @Test fun findsFootnotesInAnotherFile() {
         val content = linked(
-            "<p id=\"r1\">Word<sup><a href=\"b.xhtml#n1\">1</a></sup> and<a id=\"r2\" href=\"b.xhtml#n2\">[2]</a> end</p>",
+            "<p id=\"r1\">Word<sup><a href=\"b.xhtml#n1\">1</a></sup> and <a id=\"r2\" href=\"b.xhtml#n2\">[2]</a> end</p>",
             "<h2>Notes</h2><p id=\"n1\"><a href=\"a%20one.xhtml#r1\">1</a>. First <i>note</i>.</p><div id=\"n2\"><p><a href=\"a%20one.xhtml#r2\">[2]</a> Second</p><p>goes on. <a href=\"a%20one.xhtml#r2\">↩</a></p></div>",
         )
         assertEquals(mapOf("OEBPS/text/b.xhtml#n1" to "First note.", "OEBPS/text/b.xhtml#n2" to "Second\ngoes on."), content.notes)
