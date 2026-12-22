@@ -5,6 +5,13 @@ enum class BookFormat { FB2, EPUB }
 /** [sortName] is the form used for alphabetical lists, for example "Chekhov, Anton". */
 data class Author(val name: String, val sortName: String)
 
+/** A guess for a name whose parts are not known: the last word is the family name. */
+fun sortNameOf(name: String): String {
+    if (',' in name) return name
+    val words = name.split(' ')
+    return if (words.size < 2) name else words.last() + ", " + words.dropLast(1).joinToString(" ")
+}
+
 data class SeriesRef(val name: String, val number: Double?)
 
 class BookMetadata(

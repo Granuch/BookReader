@@ -27,6 +27,7 @@
     <string name="group_all">All</string>
     <string name="group_authors">Authors</string>
     <string name="group_series">Series</string>
+    <string name="group_genres">Genres</string>
     <string name="group_status">Status</string>
     <string name="order_recent">Read last</string>
     <string name="order_added">Added last</string>
@@ -34,6 +35,7 @@
     <string name="order_author">Author</string>
     <string name="author_unknown">Unknown author</string>
     <string name="series_none">Not in a series</string>
+    <string name="genre_none">No genre</string>
     <!-- For example "Discworld, 5". -->
     <string name="series_number">%1$s, %2$s</string>
     <string name="status_planned">Planned</string>
@@ -41,6 +43,37 @@
     <string name="status_dropped">Dropped</string>
 
     <string name="continue_reading">Continue</string>
+    <string name="read_book">Read</string>
+
+    <string name="book_about">About the book</string>
+    <string name="book_correct">Correct the book data</string>
+    <string name="book_status">Status</string>
+    <string name="book_annotation">Annotation</string>
+    <string name="book_facts">Details</string>
+    <string name="fact_genres">Genres</string>
+    <string name="fact_language">Language</string>
+    <string name="fact_added">Added</string>
+    <string name="fact_file">File</string>
+    <string name="file_own">A copy kept by Tomesmith</string>
+    <!-- Format and size of a file, for example "EPUB, 1.4 MB". -->
+    <string name="file_mb">%1$s, %2$.1f MB</string>
+    <string name="file_kb">%1$s, %2$d KB</string>
+    <string name="remove_from_library">Remove from the library</string>
+
+    <string name="correct_title">Correct the data</string>
+    <string name="correct_about">The file itself stays as it is.</string>
+    <string name="field_title">Title</string>
+    <string name="field_authors">Authors, each on a new line</string>
+    <string name="field_series">Series</string>
+    <string name="field_number">Number in the series</string>
+    <string name="field_number_wrong">Only a number, for example 3 or 2.5</string>
+    <!-- The original value under a corrected field. -->
+    <string name="field_in_file">In the file: %1$s</string>
+    <string name="field_in_file_none">In the file: nothing</string>
+    <string name="correct_reset">Take everything from the file</string>
+    <string name="save">Save</string>
+    <string name="discard_title">Leave without saving?</string>
+    <string name="discard">Leave</string>
 
     <string name="open_failed">The book did not open</string>
     <string name="open_failed_file">The file cannot be read. It may have been moved or deleted, or the book folder has to be chosen again.</string>

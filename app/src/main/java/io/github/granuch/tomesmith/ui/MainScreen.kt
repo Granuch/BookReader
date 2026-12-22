@@ -56,6 +56,10 @@ import io.github.granuch.tomesmith.backup.BackupState
 import io.github.granuch.tomesmith.backup.RestoreDialog
 import io.github.granuch.tomesmith.backup.RestoreViewModel
 import io.github.granuch.tomesmith.data.folderName
+import io.github.granuch.tomesmith.library.BookScreen
+import io.github.granuch.tomesmith.library.BookViewModel
+import io.github.granuch.tomesmith.library.CorrectionScreen
+import io.github.granuch.tomesmith.library.CorrectionViewModel
 import io.github.granuch.tomesmith.library.ImportDialog
 import io.github.granuch.tomesmith.library.ImportState
 import io.github.granuch.tomesmith.library.ImportViewModel
@@ -81,6 +85,12 @@ private data object SettingsRoute : NavKey
 
 @Serializable
 private data class ReaderRoute(val bookId: Long) : NavKey
+
+@Serializable
+private data class BookRoute(val bookId: Long) : NavKey
+
+@Serializable
+private data class CorrectionRoute(val bookId: Long) : NavKey
 
 private class Tab(val route: NavKey, @get:DrawableRes val icon: Int, @get:StringRes val label: Int)
 
@@ -116,7 +126,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
 
     Scaffold(
         bottomBar = {
-            if (backStack.last() !is ReaderRoute) TabBar(selected = backStack.last()) { route ->
+            if (Tabs.any { it.route == backStack.last() }) TabBar(selected = backStack.last()) { route ->
                 while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
                 if (route != LibraryRoute) backStack.add(route)
             }
@@ -132,7 +142,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
             predictivePopTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
             entryProvider = entryProvider {
                 entry<LibraryRoute> {
-                    val model = viewModel { LibraryViewModel(container.library, container.settings, container.updater, container.ownBooks) }
+                    val model = viewModel { LibraryViewModel(container.library, container.settings, container.updater) }
                     LifecycleStartEffect(model) {
                         model.refresh()
                         onStopOrDispose { }
@@ -145,14 +155,38 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             backupFailed = backupState == BackupState.FAILED,
                             coverFile = container.covers::file,
                             onOpen = { id -> backStack.add(ReaderRoute(id)) },
-                            onRemove = model::remove,
-                            onStatus = model::setStatus,
+                            onAbout = { id -> backStack.add(BookRoute(id)) },
                             onView = model::setView,
                             onChooseFolder = chooseFolder,
                             onRefresh = model::refresh,
                             onBackUp = container.backups::backUpNow,
                             contentPadding = padding,
                         )
+                    }
+                }
+                entry<BookRoute> { route ->
+                    val model = viewModel { BookViewModel(route.bookId, container.library, container.ownBooks) }
+                    val details by model.state.collectAsStateWithLifecycle()
+                    val scan by container.updater.state.collectAsStateWithLifecycle()
+                    details?.let {
+                        BookScreen(
+                            details = it,
+                            coverFile = container.covers::file,
+                            scan = scan,
+                            onOpen = { id -> backStack.add(ReaderRoute(id)) },
+                            onStatus = model::setStatus,
+                            onCorrect = { backStack.add(CorrectionRoute(route.bookId)) },
+                            onRemove = { model.remove { backStack.remove(route) } },
+                            onBack = { backStack.remove(route) },
+                            contentPadding = padding,
+                        )
+                    }
+                }
+                entry<CorrectionRoute> { route ->
+                    val model = viewModel { CorrectionViewModel(route.bookId, container.library) }
+                    val form by model.form.collectAsStateWithLifecycle()
+                    form?.let {
+                        CorrectionScreen(it, onSave = { entered -> model.save(entered) { backStack.remove(route) } }, onBack = { backStack.remove(route) }, padding)
                     }
                 }
                 entry<ReaderRoute> { route ->

@@ -31,10 +31,13 @@ fun libraryState(folder: String?, books: List<LibraryBook>, broken: List<BrokenF
  * Books under one heading. [name] is null for all books together, and for those without an author or
  * a series, which come last.
  */
-data class Section(val name: String?, val status: BookStatus?, val books: List<LibraryBook>)
+data class Section(val name: String?, val status: BookStatus?, val books: List<LibraryBook>) {
+    /** Different for every section on the screen, and the same after the books have changed. */
+    val key: String get() = "$status/${name?.let(::folded)}"
+}
 
-/** The books in the chosen form. Every word of [query] has to occur in the title, the authors or the series. */
-fun LibraryState.sections(query: String = ""): List<Section> {
+/** The books in the chosen form. A book with several genres is under each of them. Every word of [query] has to occur in the title, the authors or the series. */
+fun LibraryState.sections(query: String = "", genres: GenreNames = GenreNames()): List<Section> {
     val words = folded(query).split(' ').filter { it.isNotEmpty() }
     // The current book is shown above all others already.
     val shown = when {
@@ -43,22 +46,25 @@ fun LibraryState.sections(query: String = ""): List<Section> {
         else -> books
     }
     val collator = Collator.getInstance()
-    val names = Comparator<String> { a, b -> collator.compare(folded(a), folded(b)) }
-    val byTitle = compareBy(names, LibraryBook::title)
+    val alphabet = Comparator<String> { a, b -> collator.compare(folded(a), folded(b)) }
+    val byTitle = compareBy(alphabet, LibraryBook::title)
     val order = when (view.order) {
         BookOrder.RECENT -> compareByDescending<LibraryBook> { it.lastReadAt ?: 0L }.thenByDescending { it.addedAt }.then(byTitle)
         BookOrder.ADDED -> compareByDescending<LibraryBook> { it.addedAt }.then(byTitle)
         BookOrder.TITLE -> byTitle
-        BookOrder.AUTHOR -> compareBy<LibraryBook> { it.authorSort == null }.thenBy(names) { it.authorSort.orEmpty() }.then(byTitle)
+        BookOrder.AUTHOR -> compareBy<LibraryBook> { it.authorSort == null }.thenBy(alphabet) { it.authorSort.orEmpty() }.then(byTitle)
     }
     // Files often spell the same name in slightly different ways.
-    fun named(name: (LibraryBook) -> String?, inside: Comparator<LibraryBook>) = shown.groupBy { name(it)?.let(::folded) }.values.map { name(it.first()) to it }
-        .sortedWith(compareBy<Pair<String?, List<LibraryBook>>> { it.first == null }.thenBy(names) { it.first.orEmpty() })
+    fun named(names: (LibraryBook) -> List<String>, inside: Comparator<LibraryBook>) = shown
+        .flatMap { book -> names(book).ifEmpty { listOf(null) }.map { it to book } }
+        .groupBy { (name, _) -> name?.let(::folded) }.values.map { it.first().first to it.map { (_, book) -> book } }
+        .sortedWith(compareBy<Pair<String?, List<LibraryBook>>> { it.first == null }.thenBy(alphabet) { it.first.orEmpty() })
         .map { (title, books) -> Section(title, null, books.sortedWith(inside)) }
     return when (view.group) {
         LibraryGroup.ALL -> if (shown.isEmpty()) emptyList() else listOf(Section(null, null, shown.sortedWith(order)))
-        LibraryGroup.AUTHORS -> named(LibraryBook::authorSort, byTitle)
-        LibraryGroup.SERIES -> named(LibraryBook::series, compareBy<LibraryBook> { it.seriesNumber ?: Double.MAX_VALUE }.then(byTitle))
+        LibraryGroup.AUTHORS -> named({ listOfNotNull(it.authorSort) }, byTitle)
+        LibraryGroup.SERIES -> named({ listOfNotNull(it.series) }, compareBy<LibraryBook> { it.seriesNumber ?: Double.MAX_VALUE }.then(byTitle))
+        LibraryGroup.GENRES -> named(genres::of, byTitle)
         LibraryGroup.STATUS -> listOf(BookStatus.READING, BookStatus.PLANNED, BookStatus.FINISHED, BookStatus.DROPPED)
             .map { status -> Section(null, status, shown.filter { it.status == status }.sortedWith(order)) }.filter { it.books.isNotEmpty() }
     }

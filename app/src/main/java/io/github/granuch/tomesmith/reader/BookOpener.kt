@@ -64,6 +64,7 @@ class BookOpener(
     suspend fun open(bookId: Long): OpenBook = mutex.withLock {
         withContext(Dispatchers.IO) {
             val book = library.book(bookId) ?: throw FileNotFoundException("No such book")
+            val title = library.title(bookId) ?: book.title
             val kept = library.filesOf(bookId).firstNotNullOfOrNull { own.file(it.documentId) }?.takeIf(File::exists)
             val file = kept ?: File(directory, book.contentHash)
             // Only one book is kept, together with nothing else: pictures are unpacked again every time.
@@ -73,13 +74,13 @@ class BookOpener(
                 BookFormat.EPUB -> {
                     val content = epub.content(file)
                     val images = EpubImages(file)
-                    OpenBook(book.title, content, BookImages(images::read, images::close))
+                    OpenBook(title, content, BookImages(images::read, images::close))
                 }
                 BookFormat.FB2 -> {
                     val folder = File(directory, "images-${System.nanoTime()}").apply { mkdirs() }
                     val pictures = HashMap<String, File>()
                     val content = fb2.content(file) { id, data -> pictures[id] = File(folder, pictures.size.toString()).apply { writeBytes(data) } }
-                    OpenBook(book.title, content, BookImages({ pictures[it]?.takeIf(File::exists)?.readBytes() }, { folder.deleteRecursively() }))
+                    OpenBook(title, content, BookImages({ pictures[it]?.takeIf(File::exists)?.readBytes() }, { folder.deleteRecursively() }))
                 }
             }
         }

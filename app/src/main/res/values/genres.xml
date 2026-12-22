@@ -1,0 +1,329 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The genre codes of FB2 files, each with its name for people. Only the part after the sign | is translated. -->
+    <string-array name="genres">
+        <item>sf|Science fiction</item>
+        <item>sf_etc|Science fiction</item>
+        <item>sf_history|Alternative history</item>
+        <item>sf_action|Action science fiction</item>
+        <item>sf_epic|Epic science fiction</item>
+        <item>sf_heroic|Heroic fantasy</item>
+        <item>sf_detective|Science fiction mystery</item>
+        <item>sf_cyberpunk|Cyberpunk</item>
+        <item>sf_space|Space fiction</item>
+        <item>sf_space_opera|Space opera</item>
+        <item>sf_social|Social science fiction</item>
+        <item>sf_horror|Horror</item>
+        <item>sf_humor|Humorous science fiction</item>
+        <item>sf_irony|Humorous science fiction</item>
+        <item>sf_fantasy|Fantasy</item>
+        <item>sf_fantasy_city|Urban fantasy</item>
+        <item>sf_fantasy_irony|Humorous fantasy</item>
+        <item>sf_mystic|Mystic fiction</item>
+        <item>sf_postapocalyptic|Post-apocalyptic fiction</item>
+        <item>sf_stimpank|Steampunk</item>
+        <item>sf_technofantasy|Technofantasy</item>
+        <item>sf_litrpg|LitRPG</item>
+        <item>sf_realrpg|RealRPG</item>
+        <item>sf_erotic|Erotic science fiction</item>
+        <item>sf_all|Science fiction</item>
+        <item>gothic_novel|Gothic fiction</item>
+        <item>nsf|Science fiction</item>
+        <item>popadanec|Time travel and other worlds</item>
+        <item>popadancy|Time travel and other worlds</item>
+        <item>boyar_anime|Boyar anime</item>
+        <item>russian_fantasy|Slavic fantasy</item>
+        <item>modern_tale|Modern tales</item>
+        <item>fairy_fantasy|Mythological fantasy</item>
+        <item>hronoopera|Time travel</item>
+        <item>magician_book|Magic academies and wizards</item>
+        <item>dragon_fantasy|Dragons</item>
+        <item>detective|Detective fiction</item>
+        <item>det_all|Detective fiction</item>
+        <item>det_classic|Classic detective fiction</item>
+        <item>det_police|Police stories</item>
+        <item>det_action|Action</item>
+        <item>det_irony|Humorous detective fiction</item>
+        <item>det_history|Historical detective fiction</item>
+        <item>det_espionage|Spy fiction</item>
+        <item>det_crime|Crime fiction</item>
+        <item>det_political|Political detective fiction</item>
+        <item>det_maniac|Stories about maniacs</item>
+        <item>det_hard|Hard-boiled fiction</item>
+        <item>det_cozy|Cozy mysteries</item>
+        <item>det_su|Soviet detective fiction</item>
+        <item>det_rus|Russian detective fiction</item>
+        <item>det_foreign|Foreign detective fiction</item>
+        <item>thriller|Thrillers</item>
+        <item>thriller_legal|Legal thrillers</item>
+        <item>thriller_medical|Medical thrillers</item>
+        <item>thriller_techno|Technothrillers</item>
+        <item>prose|Prose</item>
+        <item>prose_all|Prose</item>
+        <item>prose_root|Prose</item>
+        <item>prose_classic|Classic prose</item>
+        <item>prose_history|Historical fiction</item>
+        <item>prose_contemporary|Contemporary prose</item>
+        <item>prose_counter|Counterculture</item>
+        <item>prose_rus_classic|Russian classics</item>
+        <item>prose_su_classics|Soviet classics</item>
+        <item>prose_military|War fiction</item>
+        <item>prose_magic|Magic realism</item>
+        <item>prose_abs|Phantasmagoria and absurd prose</item>
+        <item>prose_neformatny|Experimental prose</item>
+        <item>prose_epic|Epic prose</item>
+        <item>prose_sentimental|Sentimental prose</item>
+        <item>prose_game|Books based on games</item>
+        <item>foreign_prose|Foreign prose</item>
+        <item>foreign_contemporary|Contemporary foreign prose</item>
+        <item>foreign_antique|Foreign ancient literature</item>
+        <item>foreign_fantasy|Foreign fantasy</item>
+        <item>foreign_sf|Foreign science fiction</item>
+        <item>foreign_detective|Foreign detective fiction</item>
+        <item>foreign_children|Foreign books for children</item>
+        <item>foreign_adventure|Foreign adventure</item>
+        <item>foreign_love|Foreign romance</item>
+        <item>foreign_language|Foreign languages</item>
+        <item>literature_18|18th century literature</item>
+        <item>literature_19|19th century literature</item>
+        <item>literature_20|20th century literature</item>
+        <item>short_story|Short stories</item>
+        <item>story|Short stories</item>
+        <item>great_story|Novellas</item>
+        <item>novel|Novels</item>
+        <item>roman|Novels</item>
+        <item>essay|Essays</item>
+        <item>essays|Essays</item>
+        <item>sagas|Family sagas</item>
+        <item>love|Romance</item>
+        <item>love_all|Romance</item>
+        <item>love_contemporary|Contemporary romance</item>
+        <item>love_history|Historical romance</item>
+        <item>love_detective|Romantic suspense</item>
+        <item>love_short|Short romance</item>
+        <item>love_erotica|Erotica</item>
+        <item>love_sf|Fantasy romance</item>
+        <item>love_fantasy|Fantasy romance</item>
+        <item>love_hard|Erotica</item>
+        <item>love_lgbt|LGBT fiction</item>
+        <item>erotica|Erotica</item>
+        <item>adventure|Adventure</item>
+        <item>adv_all|Adventure</item>
+        <item>adv_western|Westerns</item>
+        <item>adv_history|Historical adventure</item>
+        <item>adv_indian|Stories about Native Americans</item>
+        <item>adv_maritime|Sea adventure</item>
+        <item>adv_geo|Travel and geography</item>
+        <item>adv_animal|Nature and animals</item>
+        <item>adv_modern|Modern adventure</item>
+        <item>adv_story|Adventure stories</item>
+        <item>children|For children</item>
+        <item>child_all|For children</item>
+        <item>child_tale|Fairy tales</item>
+        <item>child_tale_rus|Russian fairy tales</item>
+        <item>child_tale_foreign_writers|Fairy tales</item>
+        <item>child_tale_russian_writers|Russian fairy tales</item>
+        <item>child_verse|Poems for children</item>
+        <item>child_prose|Prose for children</item>
+        <item>child_sf|Science fiction for children</item>
+        <item>child_det|Detective stories for children</item>
+        <item>child_adv|Adventure for children</item>
+        <item>child_education|Education for children</item>
+        <item>child_classical|Children’s classics</item>
+        <item>child_folklore|Folklore for children</item>
+        <item>child_characters|Fan fiction for children</item>
+        <item>teens_literature|For teenagers</item>
+        <item>ya|Young adult</item>
+        <item>foreign_teens|For teenagers</item>
+        <item>poetry|Poetry</item>
+        <item>poetry_all|Poetry</item>
+        <item>poetry_classical|Classic poetry</item>
+        <item>poetry_modern|Modern poetry</item>
+        <item>poetry_rus_classical|Russian classic poetry</item>
+        <item>poetry_rus_modern|Modern Russian poetry</item>
+        <item>poetry_for_classical|Foreign classic poetry</item>
+        <item>poetry_for_modern|Modern foreign poetry</item>
+        <item>poetry_east|Eastern poetry</item>
+        <item>poem|Poems</item>
+        <item>in_verse|Stories in verse</item>
+        <item>lyrics|Lyric poetry</item>
+        <item>epic_poetry|Epic poetry</item>
+        <item>song_poetry|Song lyrics</item>
+        <item>experimental_poetry|Experimental poetry</item>
+        <item>fable|Fables</item>
+        <item>palindromes|Visual poetry</item>
+        <item>dramaturgy|Drama</item>
+        <item>drama|Drama</item>
+        <item>comedy|Comedies</item>
+        <item>tragedy|Tragedies</item>
+        <item>mystery|Mystery plays</item>
+        <item>vaudeville|Vaudeville</item>
+        <item>scenarios|Screenplays</item>
+        <item>screenplays|Screenplays</item>
+        <item>drama_antique|Ancient drama</item>
+        <item>antique|Ancient literature</item>
+        <item>antique_ant|Ancient literature</item>
+        <item>antique_european|Old European literature</item>
+        <item>antique_russian|Old Russian literature</item>
+        <item>antique_east|Old Eastern literature</item>
+        <item>antique_myths|Myths and legends</item>
+        <item>epic|Epics</item>
+        <item>folklore|Folklore</item>
+        <item>folk_tale|Folk tales</item>
+        <item>folk_songs|Folk songs</item>
+        <item>proverbs|Proverbs and sayings</item>
+        <item>limerick|Folk rhymes</item>
+        <item>riddles|Riddles</item>
+        <item>science|Science</item>
+        <item>sci_all|Science</item>
+        <item>sci_popular|Popular science</item>
+        <item>sci_history|History</item>
+        <item>military_history|Military history</item>
+        <item>sci_psychology|Psychology</item>
+        <item>psy_generic|Psychology</item>
+        <item>psy_theraphy|Psychotherapy</item>
+        <item>psy_personal|Personal growth</item>
+        <item>psy_childs|Child psychology</item>
+        <item>psy_sex_and_family|Family and relationships</item>
+        <item>psy_social|Social psychology</item>
+        <item>sci_culture|Culture</item>
+        <item>sci_religion|Religious studies</item>
+        <item>sci_philosophy|Philosophy</item>
+        <item>sci_politics|Politics</item>
+        <item>sci_business|Business</item>
+        <item>sci_juris|Law</item>
+        <item>sci_linguistic|Linguistics</item>
+        <item>sci_philology|Literary studies</item>
+        <item>sci_medicine|Medicine</item>
+        <item>sci_medicine_alternative|Alternative medicine</item>
+        <item>sci_phys|Physics</item>
+        <item>sci_math|Mathematics</item>
+        <item>sci_chem|Chemistry</item>
+        <item>sci_biology|Biology</item>
+        <item>sci_biophys|Biophysics</item>
+        <item>sci_biochem|Biochemistry</item>
+        <item>sci_physchem|Physical chemistry</item>
+        <item>sci_anachem|Analytical chemistry</item>
+        <item>sci_orgchem|Organic chemistry</item>
+        <item>sci_economy|Economics</item>
+        <item>sci_state|State and law</item>
+        <item>sci_ecology|Ecology</item>
+        <item>sci_geo|Geology and geography</item>
+        <item>sci_cosmos|Astronomy</item>
+        <item>sci_social_studies|Social studies</item>
+        <item>sci_pedagogy|Education</item>
+        <item>sci_textbook|Textbooks</item>
+        <item>sci_theories|Alternative science</item>
+        <item>sci_zoo|Zoology</item>
+        <item>sci_botany|Botany</item>
+        <item>sci_veterinary|Veterinary medicine</item>
+        <item>sci_oriental|Oriental studies</item>
+        <item>sci_abstract|Summaries</item>
+        <item>sci_crib|Study notes</item>
+        <item>sci_tech|Technology</item>
+        <item>sci_transport|Cars and transport</item>
+        <item>sci_radio|Electronics</item>
+        <item>sci_build|Construction</item>
+        <item>sci_metal|Metallurgy</item>
+        <item>architecture_book|Architecture</item>
+        <item>computers|Computers</item>
+        <item>comp_all|Computers</item>
+        <item>comp_www|Internet</item>
+        <item>comp_programming|Programming</item>
+        <item>comp_hard|Computer hardware</item>
+        <item>comp_soft|Software</item>
+        <item>comp_db|Databases</item>
+        <item>comp_osnet|Operating systems and networks</item>
+        <item>comp_dsp|Digital signal processing</item>
+        <item>reference|Reference</item>
+        <item>ref_all|Reference</item>
+        <item>ref_encyc|Encyclopedias</item>
+        <item>ref_dict|Dictionaries</item>
+        <item>ref_ref|Reference</item>
+        <item>ref_guide|Guides</item>
+        <item>geo_guides|Travel guides</item>
+        <item>nonfiction|Nonfiction</item>
+        <item>nonf_all|Nonfiction</item>
+        <item>nonf_biography|Biographies and memoirs</item>
+        <item>nonf_publicism|Journalism</item>
+        <item>nonf_criticism|Criticism</item>
+        <item>nonf_military|Military nonfiction</item>
+        <item>travel_notes|Travel notes</item>
+        <item>documentary|Documentary</item>
+        <item>design|Art and design</item>
+        <item>art|Art and design</item>
+        <item>visual_arts|Visual arts</item>
+        <item>painting|Painting</item>
+        <item>cine|Cinema</item>
+        <item>music|Music</item>
+        <item>theatre|Theater</item>
+        <item>notes|Sheet music</item>
+        <item>religion|Religion</item>
+        <item>religion_all|Religion</item>
+        <item>religion_rel|Religion</item>
+        <item>religion_esoterics|Esotericism</item>
+        <item>religion_self|Self-improvement</item>
+        <item>religion_orthodoxy|Orthodox Christianity</item>
+        <item>religion_catholicism|Catholicism</item>
+        <item>religion_protestantism|Protestantism</item>
+        <item>religion_christianity|Christianity</item>
+        <item>religion_islam|Islam</item>
+        <item>religion_judaism|Judaism</item>
+        <item>religion_budda|Buddhism</item>
+        <item>religion_hinduism|Hinduism</item>
+        <item>religion_paganism|Paganism</item>
+        <item>astrology|Astrology</item>
+        <item>palmistry|Palmistry</item>
+        <item>humor|Humor</item>
+        <item>humor_all|Humor</item>
+        <item>humor_anecdote|Jokes</item>
+        <item>humor_prose|Humorous prose</item>
+        <item>humor_verse|Humorous verse</item>
+        <item>humor_satire|Satire</item>
+        <item>humor_fantasy|Humorous fantasy</item>
+        <item>home|Home and family</item>
+        <item>home_all|Home and family</item>
+        <item>home_cooking|Cooking</item>
+        <item>home_pets|Pets</item>
+        <item>home_crafts|Crafts and hobbies</item>
+        <item>home_entertain|Entertainment</item>
+        <item>home_health|Health</item>
+        <item>home_garden|Gardening</item>
+        <item>home_diy|Do it yourself</item>
+        <item>home_sport|Sport</item>
+        <item>home_sex|Family and relationships</item>
+        <item>home_collecting|Collecting</item>
+        <item>auto_regulations|Traffic rules</item>
+        <item>family|Family and relationships</item>
+        <item>military|Military</item>
+        <item>military_all|Military</item>
+        <item>military_special|Military science</item>
+        <item>military_weapon|Weapons</item>
+        <item>military_arts|Martial arts</item>
+        <item>economics|Economics</item>
+        <item>economics_ref|Business reference</item>
+        <item>popular_business|Popular business</item>
+        <item>management|Management</item>
+        <item>marketing|Marketing and advertising</item>
+        <item>org_behavior|Corporate culture</item>
+        <item>banking|Banking</item>
+        <item>accounting|Accounting</item>
+        <item>small_business|Small business</item>
+        <item>trade|Trade</item>
+        <item>industries|Industries</item>
+        <item>job_hunting|Careers</item>
+        <item>stock|Investments</item>
+        <item>real_estate|Real estate</item>
+        <item>personal_finance|Personal finance</item>
+        <item>global_economy|World economy</item>
+        <item>paper_work|Office work</item>
+        <item>foreign_business|Foreign business books</item>
+        <item>periodic|Magazines and newspapers</item>
+        <item>comics|Comics</item>
+        <item>fanfiction|Fan fiction</item>
+        <item>network_literature|Web fiction</item>
+        <item>unfinished|Unfinished</item>
+        <item>beginning_authors|New authors</item>
+        <item>other|Other</item>
+    </string-array>
+</resources>

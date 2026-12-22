@@ -73,6 +73,9 @@ android {
         }
     }
 
+    // The migration tests build old databases from the schemas.
+    sourceSets.getByName("androidTest").assets.directories.add("schemas")
+
     buildFeatures {
         compose = true
     }

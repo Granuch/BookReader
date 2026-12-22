@@ -46,6 +46,21 @@ class LibraryStateTest {
         assertEquals("3 2.5", listOf(3.0, 2.5).joinToString(" ", transform = ::seriesNumber))
     }
 
+    @Test fun aBookIsUnderEveryGenreAndUnknownCodesStayReadable() {
+        val names = GenreNames(listOf("sf|Science fiction", "sf_etc|Science fiction", "love|Romance"))
+        val books = listOf(
+            named(1, "B").copy(genres = "sf\nLove"), named(2, "A").copy(genres = "sf_etc\nsf"), named(3, "C").copy(genres = "new_code"), named(4, "D"),
+            named(5, "E").copy(genres = "science Fiction"),
+        )
+        val sections = libraryState("folder", books, emptyList(), ScanState.IDLE, LibraryView(LibraryGroup.GENRES)).sections(genres = names)
+        assertEquals(
+            listOf("New code" to listOf(3L), "Romance" to listOf(1L), "Science fiction" to listOf(2L, 1L, 5L), null to listOf(4L)),
+            sections.map { it.name to it.books.map(LibraryBook::id) },
+        )
+        // The list on the screen fails when two of its items have the same key.
+        assertEquals(sections.size, sections.map(Section::key).toSet().size)
+    }
+
     @Test fun statusesAndOrders() {
         assertEquals(listOf("PLANNED" to listOf(5L, 1L, 3L, 6L), "FINISHED" to listOf(2L), "DROPPED" to listOf(4L)), shown(LibraryView(LibraryGroup.STATUS, BookOrder.TITLE)))
         assertEquals(listOf(3L, 1L), shown(LibraryView(order = BookOrder.ADDED)).single().second.take(2))

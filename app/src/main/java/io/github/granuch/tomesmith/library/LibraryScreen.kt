@@ -2,7 +2,6 @@ package io.github.granuch.tomesmith.library
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,8 +71,7 @@ fun LibraryScreen(
     backupFailed: Boolean,
     coverFile: (String) -> File,
     onOpen: (Long) -> Unit,
-    onRemove: (Long) -> Unit,
-    onStatus: (Long, BookStatus) -> Unit,
+    onAbout: (Long) -> Unit,
     onView: ((LibraryView) -> LibraryView) -> Unit,
     onChooseFolder: () -> Unit,
     onRefresh: () -> Unit,
@@ -85,17 +84,14 @@ fun LibraryScreen(
         }
         return
     }
-    var held by rememberSaveable { mutableStateOf<Long?>(null) }
-    state.books.find { it.id == held }?.let { book ->
-        BookActions(book, onStatus = { onStatus(book.id, it) }, onRemove = { onRemove(book.id) }, onClose = { held = null })
-    }
-    val onHold = { book: LibraryBook -> held = book.id }
     val words = rememberTextFieldState()
     var searching by rememberSaveable { mutableStateOf(false) }
     val query = if (searching) words.text.toString() else ""
     BackHandler(enabled = searching) { searching = false }
     val view = state.view
-    val sections = remember(state, query) { state.sections(query) }
+    val genreLines = stringArrayResource(R.array.genres)
+    val genres = remember(genreLines) { GenreNames(genreLines.asList()) }
+    val sections = remember(state, query, genres) { state.sections(query, genres) }
     val letters = remember(sections, view.group) { if (view.group == LibraryGroup.AUTHORS && sections.size >= 8) letters(sections) else emptyList() }
     val showCurrent = view.group == LibraryGroup.ALL && query.isBlank() && state.current != null
     val direction = LocalLayoutDirection.current
@@ -129,14 +125,15 @@ fun LibraryScreen(
                     item(key = "top", span = { GridItemSpan(maxLineSpan) }) {
                         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             if (backupFailed) Notice(stringResource(R.string.backup_failed_notice), stringResource(R.string.try_again), onBackUp)
-                            Top(state, showCurrent, coverFile, onOpen, onHold, onChooseFolder, onRefresh)
+                            Top(state, showCurrent, coverFile, onOpen, onAbout, onChooseFolder, onRefresh)
                             if (query.isNotBlank() && sections.isEmpty()) Text(stringResource(R.string.library_nothing), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    sections.forEachIndexed { i, section ->
-                        if (view.group != LibraryGroup.ALL) item(key = "section $i", span = { GridItemSpan(maxLineSpan) }, contentType = "section") { SectionHeader(section, view.group) }
-                        items(section.books, key = { it.id }, contentType = { "book" }) {
-                            if (view.list) BookLine(it, view.group, coverFile, state.scan, onOpen, onHold) else BookCell(it, coverFile, state.scan, onOpen, onHold)
+                    for (section in sections) {
+                        if (view.group != LibraryGroup.ALL) item(key = section.key, span = { GridItemSpan(maxLineSpan) }, contentType = "section") { SectionHeader(section, view.group) }
+                        // With several genres one book is on the screen several times.
+                        items(section.books, key = { "${it.id} ${section.key}" }, contentType = { "book" }) {
+                            if (view.list) BookLine(it, view.group, coverFile, state.scan, onOpen, onAbout) else BookCell(it, coverFile, state.scan, onOpen, onAbout)
                         }
                     }
                 }
@@ -160,7 +157,7 @@ private fun Top(
     showCurrent: Boolean,
     coverFile: (String) -> File,
     onOpen: (Long) -> Unit,
-    onHold: (LibraryBook) -> Unit,
+    onHold: (Long) -> Unit,
     onChooseFolder: () -> Unit,
     onRefresh: () -> Unit,
 ) {
@@ -225,28 +222,44 @@ private fun headerNote(state: LibraryState): String? {
 }
 
 @Composable
-private fun CurrentBook(book: LibraryBook, coverFile: (String) -> File, scan: ScanState, onOpen: (Long) -> Unit, onHold: (LibraryBook) -> Unit) {
+private fun CurrentBook(book: LibraryBook, coverFile: (String) -> File, scan: ScanState, onOpen: (Long) -> Unit, onHold: (Long) -> Unit) {
     Column {
-        Row(Modifier.height(IntrinsicSize.Min)) {
-            Cover(book, coverFile, scan, Modifier.width(126.dp).combinedClickable(onLongClick = { onHold(book) }, onClick = { onOpen(book.id) }))
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(book.title, maxLines = 4, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
-                Authors(book)
-                Spacer(Modifier.height(14.dp))
-                Text(stringResource(R.string.percent_read, book.percent), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.weight(1f).heightIn(min = 10.dp))
-                ActionButton(stringResource(R.string.continue_reading), { onOpen(book.id) }, Modifier.fillMaxWidth().padding(end = 8.dp))
-            }
-        }
+        BookHead(book, coverFile, scan, onOpen, Modifier.bookClicks(book.id, onOpen, onHold))
         Spacer(Modifier.height(20.dp))
         HorizontalDivider()
     }
 }
 
+/** A large cover with the main facts and the button that opens the book. */
 @Composable
-private fun BookCell(book: LibraryBook, coverFile: (String) -> File, scan: ScanState, onOpen: (Long) -> Unit, onHold: (LibraryBook) -> Unit) {
-    Column(Modifier.combinedClickable(onLongClick = { onHold(book) }, onClick = { onOpen(book.id) })) {
+internal fun BookHead(
+    book: LibraryBook,
+    coverFile: (String) -> File,
+    scan: ScanState,
+    onOpen: (Long) -> Unit,
+    coverModifier: Modifier = Modifier,
+    titleLines: Int = 4,
+    details: @Composable () -> Unit = {},
+) {
+    Row(Modifier.height(IntrinsicSize.Min)) {
+        Cover(book, coverFile, scan, Modifier.width(126.dp).then(coverModifier))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(book.title, maxLines = titleLines, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
+            Authors(book, if (titleLines > 4) 6 else 1)
+            details()
+            Spacer(Modifier.height(14.dp))
+            if (book.progress > 0f) Text(stringResource(R.string.percent_read, book.percent), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.weight(1f).heightIn(min = 10.dp))
+            val action = if (book.status == BookStatus.READING) R.string.continue_reading else R.string.read_book
+            ActionButton(stringResource(action), { onOpen(book.id) }, Modifier.fillMaxWidth().padding(end = 8.dp))
+        }
+    }
+}
+
+@Composable
+private fun BookCell(book: LibraryBook, coverFile: (String) -> File, scan: ScanState, onOpen: (Long) -> Unit, onHold: (Long) -> Unit) {
+    Column(Modifier.bookClicks(book.id, onOpen, onHold)) {
         Cover(book, coverFile, scan)
         Spacer(Modifier.height(7.dp))
         Column(Modifier.padding(end = 6.dp)) {
@@ -262,13 +275,13 @@ internal fun Cover(book: LibraryBook, coverFile: (String) -> File, scan: ScanSta
     BookCover(book.coverFile?.let(coverFile), book.title, book.authors, book.id, book.progress, book.length, modifier, attempt = scan)
 
 @Composable
-internal fun Authors(book: LibraryBook) {
+internal fun Authors(book: LibraryBook, lines: Int = 1) {
     if (book.authors == null) return
     Text(
         text = book.authors,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         overflow = TextOverflow.Ellipsis,
-        maxLines = 1,
+        maxLines = lines,
         style = MaterialTheme.typography.bodySmall,
     )
 }
