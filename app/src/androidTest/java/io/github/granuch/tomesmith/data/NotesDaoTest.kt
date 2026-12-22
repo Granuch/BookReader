@@ -68,4 +68,12 @@ class NotesDaoTest {
         notes.removeQuote(id)
         assertEquals(listOf(20 to "Second", 30 to null), all())
     }
+
+    @Test fun quotesOnOnePageAreToldApartByTheirLetters() = runBlocking {
+        fun onPage(start: Int, note: String? = null) = QuoteEntity(bookId = 7, startOffset = 3, endOffset = 4, text = "words", note = note, createdAt = 1, startLetter = start, endLetter = start + 5)
+        for (start in listOf(90, 10, 40, 10)) notes.save(onPage(start))
+        notes.save(onPage(40, "Mine"))
+        assertEquals("In the order of the page", listOf(10 to null, 40 to "Mine", 90 to null), notes.quotes(7).first().map { it.startLetter to it.note })
+        assertEquals(listOf(10, 40, 90), notes.allQuotes().first().map { it.startLetter })
+    }
 }

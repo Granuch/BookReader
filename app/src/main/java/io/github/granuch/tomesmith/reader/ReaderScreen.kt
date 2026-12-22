@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.text.format.DateFormat
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.StringRes
@@ -45,6 +46,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -192,23 +194,30 @@ private fun OpenedBook(
         }
     }
     var selection by remember { mutableStateOf<Selection?>(null) }
-    BackHandler(enabled = selection != null) { (pager as? BookView)?.clearSelection() }
+    BackHandler(enabled = selection != null) { pager?.clearSelection() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     /** The words that were selected when a panel was opened over them, and their place. */
     var selected by rememberSaveable { mutableStateOf("") }
-    var wordsStart by rememberSaveable { mutableIntStateOf(0) }
-    var wordsEnd by rememberSaveable { mutableIntStateOf(0) }
+    var selectedPlace by rememberSaveable(stateSaver = PlaceSaver) { mutableStateOf(QuotePlace(0, 0)) }
     /** The quote that was tapped; null while a new one is made. */
     var quoteId by rememberSaveable { mutableStateOf<Long?>(null) }
     val quote = notes.quotes.find { it.id == quoteId }
-    val withSelected: ((TextRange, String) -> Unit) -> Unit = { action ->
-        selection?.range?.let { range ->
+    val withSelected: ((QuotePlace, String) -> Unit) -> Unit = { action ->
+        selection?.let { now ->
             scope.launch {
-                action(range, state.text.text(range.start, range.end))
-                (pager as? BookView)?.clearSelection()
+                action(now.place, now.words ?: state.text.text(now.range.start, now.range.end))
+                pager?.clearSelection()
             }
         }
+    }
+    val onQuote: (Long) -> Unit = { id ->
+        quoteId = id
+        overlay = Overlay.QUOTE
+    }
+    val onSelection: (Selection?) -> Unit = { now ->
+        selection = now
+        if (now != null) overlay = Overlay.NONE
     }
     val share: (String) -> Unit = { share(context, sharedQuote(it, state.book.title, notes.author)) }
     BackHandler(enabled = overlay != Overlay.NONE && overlay != Overlay.MENU) {
@@ -219,6 +228,7 @@ private fun OpenedBook(
     val bookmarked = hasBookmark(notes.bookmarks, place.page)
     val colors = MaterialTheme.colorScheme
     val style = PageStyle(css(colors.pageText), css(colors.background), css(colors.primary), text)
+    val pageMarks = remember(notes.quotes) { notes.quotes.mapNotNull { quote -> quote.place.letters?.let { PageMark(quote.id, quote.startOffset, it, quote.text, quote.note != null) } } }
     val marks = remember(notes.quotes) { notes.quotes.map { QuoteMark(it.id, TextRange(it.startOffset, it.endOffset), it.note != null) } }
     val latestOnPage by rememberUpdatedState(onPage)
     val latestOnRest by rememberUpdatedState(onRest)
@@ -231,7 +241,7 @@ private fun OpenedBook(
             ClockAndBattery(bookmarked)
             val pages = state.book.pages
             if (pages != null) {
-                val pagesLook = PagesLook(colors.background.toArgb(), colors.pageText.toArgb(), text.animation, rightToLeft)
+                val pagesLook = PagesLook(colors.background.toArgb(), colors.pageText.toArgb(), text.animation, rightToLeft, colors.primary.toArgb())
                 val broken = stringResource(R.string.page_broken)
                 AndroidView(
                     factory = { context ->
@@ -250,7 +260,14 @@ private fun OpenedBook(
                     },
                     update = {
                         it.onCenterTap = { overlay = if (overlay == Overlay.NONE) Overlay.MENU else Overlay.NONE }
+                        it.onQuote = onQuote
+                        it.onSelection = onSelection
+                        it.onNoWords = {
+                            // Nobody expects words to select in a drawing.
+                            if (!pages.isArt) Toast.makeText(context, if (pages.hasLetters) R.string.pdf_no_words else R.string.pdf_words_android, Toast.LENGTH_LONG).show()
+                        }
                         it.restyle(pagesLook)
+                        it.markQuotes(pageMarks)
                     },
                 )
             } else key(text.scroll) {
@@ -289,14 +306,8 @@ private fun OpenedBook(
                                 state.book.content.places[target]?.let(jump)
                             }
                         }
-                        it.onQuote = { id ->
-                            quoteId = id
-                            overlay = Overlay.QUOTE
-                        }
-                        it.onSelection = { now ->
-                            selection = now
-                            if (now != null) overlay = Overlay.NONE
-                        }
+                        it.onQuote = onQuote
+                        it.onSelection = onSelection
                         it.restyle(style)
                         it.markQuotes(marks)
                         it.mark(if (overlay == Overlay.FOUND) found?.hits.orEmpty() else emptyList(), selectedHit)
@@ -323,17 +334,13 @@ private fun OpenedBook(
             SelectionBar(
                 top = now.below,
                 actions = listOf(
-                    PanelAction(R.drawable.ic_quote, R.string.quote) {
-                        actions.saveQuote(now.range, state.text, null)
-                        (pager as? BookView)?.clearSelection()
-                    },
+                    PanelAction(R.drawable.ic_quote, R.string.quote) { withSelected { place, words -> actions.saveQuote(place, words, null) } },
                     PanelAction(R.drawable.ic_note, R.string.note) {
-                        withSelected { range, words ->
+                        withSelected { place, words ->
                             selected = words
-                            wordsStart = range.start
-                            wordsEnd = range.end
+                            selectedPlace = place
                             // The same words may be a quote already.
-                            quoteId = notes.quotes.find { it.startOffset == range.start && it.endOffset == range.end }?.id
+                            quoteId = notes.quotes.find { it.place == place }?.id
                             overlay = Overlay.EDITOR
                         }
                     },
@@ -390,7 +397,7 @@ private fun OpenedBook(
                     note = quote?.note,
                     onSave = {
                         overlay = Overlay.NONE
-                        if (quote != null) actions.setNote(quote.id, it) else actions.saveQuote(TextRange(wordsStart, wordsEnd), state.text, it)
+                        if (quote != null) actions.setNote(quote.id, it) else actions.saveQuote(selectedPlace, selected, it)
                     },
                     onClose = { overlay = Overlay.NONE },
                 )
@@ -601,5 +608,10 @@ private fun KeepScreenOn(page: Page?) {
         onDispose { view.keepScreenOn = false }
     }
 }
+
+private val PlaceSaver = listSaver<QuotePlace, Int>(
+    save = { listOf(it.start, it.end) + it.letters?.let { letters -> listOf(letters.start, letters.end) }.orEmpty() },
+    restore = { QuotePlace(it[0], it[1], if (it.size > 2) TextRange(it[2], it[3]) else null) },
+)
 
 private fun css(color: Color): String = "#%06x".format(color.toArgb() and 0xFFFFFF)

@@ -22,13 +22,20 @@ data class BookNotes(
     val lookUpApp: String? = null,
 )
 
+/** Where words are: characters of the text, or a page of a PDF and its [letters]. */
+data class QuotePlace(val start: Int, val end: Int, val letters: TextRange? = null)
+
+val Selection.place: QuotePlace get() = if (page == null) QuotePlace(range.start, range.end) else QuotePlace(page, page + 1, range)
+
+val QuoteEntity.place: QuotePlace get() = QuotePlace(startOffset, endOffset, if (startLetter == null || endLetter == null) null else TextRange(startLetter, endLetter))
+
 interface NoteActions {
     /** Puts a bookmark on [page] or takes it away. [text] is null for a book without text. */
     fun toggleBookmark(page: Page, text: BookText?)
 
     fun removeBookmark(id: Long)
 
-    fun saveQuote(range: TextRange, text: BookText, note: String?)
+    fun saveQuote(place: QuotePlace, words: String, note: String?)
 
     /** An empty note is the same as none. */
     fun setNote(id: Long, note: String)
@@ -53,12 +60,15 @@ class NotesViewModel(private val bookId: Long, private val notes: NotesDao, libr
         viewModelScope.launch { notes.removeBookmark(id) }
     }
 
-    override fun saveQuote(range: TextRange, text: BookText, note: String?) {
-        viewModelScope.launch {
-            val words = text.text(range.start, range.end).trim()
-            // A selected picture has no words to keep.
-            if (words.isNotEmpty()) notes.save(QuoteEntity(bookId = bookId, startOffset = range.start, endOffset = range.end, text = words, note = note?.trim()?.ifEmpty { null }, createdAt = System.currentTimeMillis()))
-        }
+    override fun saveQuote(place: QuotePlace, words: String, note: String?) {
+        val text = words.trim()
+        // A selected picture has no words to keep.
+        if (text.isEmpty()) return
+        val quote = QuoteEntity(
+            bookId = bookId, startOffset = place.start, endOffset = place.end, text = text, note = note?.trim()?.ifEmpty { null },
+            createdAt = System.currentTimeMillis(), startLetter = place.letters?.start, endLetter = place.letters?.end,
+        )
+        viewModelScope.launch { notes.save(quote) }
     }
 
     override fun setNote(id: Long, note: String) {

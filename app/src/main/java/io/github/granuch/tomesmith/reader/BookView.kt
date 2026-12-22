@@ -3,10 +3,8 @@ package io.github.granuch.tomesmith.reader
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Paint
 import android.graphics.RectF
 import android.util.Log
-import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import android.webkit.RenderProcessGoneDetail
@@ -20,12 +18,6 @@ import io.github.granuch.tomesmith.book.SearchHit
 import java.io.InputStream
 import kotlin.math.hypot
 import org.json.JSONArray
-
-/** A quote of the user in the text. */
-data class QuoteMark(val id: Long, val range: TextRange, val noted: Boolean)
-
-/** [settled] is false while a finger is still changing it. [below] says that it lies in the lower part of the page. */
-data class Selection(val range: TextRange, val settled: Boolean, val below: Boolean)
 
 /**
  * What turning pages and scrolling have in common: the web pages with the parts of the book, the marks in
@@ -42,8 +34,10 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
     /** Called with the quote that was tapped. */
     var onQuote: (Long) -> Unit = {}
 
+    private val selection = SelectionTool(this)
+
     /** Called when text was selected, when a finger begins to change the selection, and with null when it is gone. */
-    var onSelection: (Selection?) -> Unit = {}
+    var onSelection: (Selection?) -> Unit by selection::onChange
 
     /** Called when the text cannot be shown. No page is reported then, so the saved place stays. */
     var onFailure: () -> Unit = {}
@@ -97,7 +91,7 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
     /** Another piece of the text is on the screen. */
     protected fun screenChanged() {
         links = emptyList()
-        letters = null
+        selection.letters = null
         // The selection goes on where the finger is.
         if (selecting) withLetters { drag() }
     }
@@ -158,24 +152,13 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
     /** A tap beside the selection only takes it away. */
     private var dismissing = false
 
-    private val selector = TextSelector()
-
-    /** The letters of the current page; null until somebody needs them. */
-    private var letters: PageLetters? = null
-
-    /** Whether the finger is changing the selection, and what lies between it and the end it holds. */
-    protected var selecting = false
-        private set
-    private var gripX = 0f
-    private var gripY = 0f
-    private var fingerX = 0f
-    private var fingerY = 0f
-    private val selectionPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    /** Whether the finger is changing the selection. */
+    protected val selecting: Boolean get() = selection.selecting
     private val hold = Runnable { beginSelection() }
 
     /** The finger waits at the end of the page, so the selection goes on over the next one. */
     private val turnWhileSelecting = Runnable {
-        val step = selector.wantedTurn
+        val step = selection.wantedTurn
         if (selecting && step != 0) if (canTurn(step)) turn(step) else if (isComing(step)) waitForTurn()
     }
 
@@ -191,15 +174,14 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
         moved = false
         downX = event.x
         downY = event.y
-        dismissing = selector.range != null && !grab(event.x, event.y)
+        dismissing = selection.range != null && !selection.grab(event.x, event.y)
         if (!selecting) postDelayed(hold, ViewConfiguration.getLongPressTimeout().toLong())
     }
 
     /** Whether the movement changes the selection and nothing else. */
     protected fun touchSelects(event: MotionEvent): Boolean {
         if (!selecting) return false
-        fingerX = event.x
-        fingerY = event.y
+        selection.follow(event.x, event.y)
         // A trembling finger must not move the end of the word.
         if (hypot(event.x - downX, event.y - downY) > touchSlop) moved = true
         if (moved) drag()
@@ -250,7 +232,7 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
     }
 
     private fun tapInTheMiddle(x: Float, y: Float) {
-        val letter = if (quotes.isEmpty()) null else letters?.letterUnder(x, y)
+        val letter = if (quotes.isEmpty()) null else selection.letters?.letterUnder(x, y)
         // Of several quotes that share a word, the shortest one could not be reached otherwise.
         val quote = quotes.filter { letter != null && letter >= it.range.start && letter < it.range.end }.minByOrNull { it.range.end - it.range.start }
         if (quote != null) onQuote(quote.id) else onCenterTap()
@@ -265,10 +247,10 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
     protected abstract fun askLetters(answer: (PageLetters) -> Unit)
 
     protected fun withLetters(action: (PageLetters) -> Unit) {
-        letters?.let { return action(it) }
+        selection.letters?.let { return action(it) }
         askLetters { found ->
-            val kept = letters ?: found
-            letters = kept
+            val kept = selection.letters ?: found
+            selection.letters = kept
             // A page may consist of a picture.
             if (!kept.isEmpty) action(kept)
             invalidate()
@@ -280,95 +262,33 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
         withLetters {
             // The finger may be gone or moving by now.
             if (!touching || moved) return@withLetters
-            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-            selecting = true
-            gripX = 0f
-            gripY = 0f
-            selector.begin(it, downX, downY)
-            changed(settled = false)
+            selection.begin(downX, downY)
         }
-    }
-
-    /** Takes hold of an end of the selection that is close enough to the finger. */
-    private fun grab(x: Float, y: Float): Boolean {
-        val (end, spot) = handles().map { (end, area) -> end to handleCenter(end, area) }
-            .minByOrNull { (_, spot) -> hypot(spot.first - x, spot.second - y) } ?: return false
-        if (hypot(spot.first - x, spot.second - y) > GRIP * density) return false
-        val area = handles().first { it.first == end }.second
-        selector.grab(end)
-        selecting = true
-        gripX = (if (end) area.right else area.left) - x
-        gripY = (area.top + area.bottom) / 2 - y
-        fingerX = x
-        fingerY = y
-        changed(settled = false)
-        return true
     }
 
     private fun drag() {
-        val letters = letters ?: return
-        val before = selector.range
-        val turn = selector.wantedTurn
-        selector.drag(letters, fingerX + gripX, fingerY + gripY)
-        if (selector.range != before) performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
-        if (selector.wantedTurn != turn) {
+        val turn = selection.wantedTurn
+        selection.drag()
+        if (selection.wantedTurn != turn) {
             removeCallbacks(turnWhileSelecting)
-            if (selector.wantedTurn != 0) waitForTurn()
+            if (selection.wantedTurn != 0) waitForTurn()
         }
-        invalidate()
     }
 
     private fun endSelecting() {
-        selecting = false
         removeCallbacks(turnWhileSelecting)
-        changed(settled = true)
+        selection.end()
     }
 
-    private fun changed(settled: Boolean) {
-        invalidate()
-        val range = selector.range ?: return onSelection(null)
-        val areas = letters?.areas(range).orEmpty()
-        onSelection(Selection(range, settled, below = areas.isNotEmpty() && areas.first().top > height - areas.last().bottom))
-    }
-
-    fun clearSelection() {
+    override fun clearSelection() {
         removeCallbacks(hold)
         removeCallbacks(turnWhileSelecting)
-        selecting = false
-        if (selector.range == null) return
-        selector.clear()
-        invalidate()
-        onSelection(null)
-    }
-
-    /** The ends of the selection that lie on this page: whether it is the last one, and its line. */
-    private fun handles(): List<Pair<Boolean, Area>> {
-        val letters = letters?.takeIf { !it.isEmpty } ?: return emptyList()
-        val range = selector.range ?: return emptyList()
-        val areas = letters.areas(range)
-        if (areas.isEmpty()) return emptyList()
-        return listOfNotNull((false to areas.first()).takeIf { range.start >= letters.start }, (true to areas.last()).takeIf { range.end <= letters.end })
-    }
-
-    /** Below the line, or above it when there is no room. */
-    private fun handleCenter(end: Boolean, area: Area): Pair<Float, Float> {
-        val radius = HANDLE * density
-        return (if (end) area.right else area.left) to if (area.bottom + 2 * radius <= height) area.bottom + radius else area.top - radius
+        selection.clear()
     }
 
     override fun dispatchDraw(canvas: Canvas) {
         super.dispatchDraw(canvas)
-        val range = selector.range ?: return
-        val letters = letters?.takeIf { !it.isEmpty && !isMoving } ?: return
-        selectionPaint.color = style!!.accent.toColorInt()
-        selectionPaint.alpha = 70
-        for (area in letters.areas(range)) canvas.drawRect(area.left, area.top, area.right, area.bottom, selectionPaint)
-        selectionPaint.alpha = 255
-        for ((end, area) in handles()) {
-            val (x, y) = handleCenter(end, area)
-            canvas.drawRect(x - density, minOf(area.top, y), x + density, maxOf(area.bottom, y), selectionPaint)
-            canvas.drawCircle(x, y, HANDLE * density, selectionPaint)
-        }
+        style?.takeIf { !isMoving }?.let { selection.draw(canvas, it.accent.toColorInt()) }
     }
 
     /** Every part has text, so a page without any is an error page, and the script answers with null. */
@@ -481,10 +401,6 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
 
     private companion object {
         const val TAG = "BookView"
-
-        /** The size of the round ends of a selection, and how far from them a finger still takes hold, in dp. */
-        const val HANDLE = 9f
-        const val GRIP = 32f
 
         /** How long a finger waits at the end of the page before the selection goes on over the next one. */
         const val TURN_AFTER_MS = 700L

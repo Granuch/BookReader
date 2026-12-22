@@ -139,6 +139,9 @@
     <string name="quotes">Quotes</string>
     <string name="no_quotes">No quotes yet. Hold a finger on a word, pull the round ends as far as you like, and choose “Quote”.</string>
     <string name="no_quotes_pages">The pages of this book are pictures, so there are no words to select. Bookmarks work.</string>
+    <!-- When a finger was held on a page of a PDF. -->
+    <string name="pdf_no_words">There are no words to select here. Scanned pages are only pictures.</string>
+    <string name="pdf_words_android">Words in a PDF can be selected on Android 15 and later. Bookmarks work on every phone.</string>
     <string name="quotes_share">Share all quotes of this book</string>
     <string name="quotes_book_gone">This book is not on the phone any more.</string>
     <plurals name="quotes_count">

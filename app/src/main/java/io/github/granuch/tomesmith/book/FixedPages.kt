@@ -22,11 +22,28 @@ interface FixedPages : Closeable {
     /** Drawn by an artist: the colors are never changed, and a page is always shown whole at first. */
     val isArt: Boolean
 
+    /** Whether this version of Android can tell the letters of a page. */
+    val hasLetters: Boolean get() = false
+
+    /**
+     * The letters of a page as the file counts them. Null stands for what has no ink, such as a space. A page
+     * that was scanned has none at all.
+     */
+    fun letters(page: Int): List<PageLetter?> = emptyList()
+
     /** In any unit, as long as [draw] uses the same one. Throws [IOException] for a damaged page. */
     fun size(page: Int): SizeF
 
     /** Draws a page on white paper. [place] leads from the unit of [size] to the pixels of [target]. */
     fun draw(page: Int, target: Bitmap, place: Matrix)
+}
+
+/**
+ * A letter of a finished page and where its ink is, in the unit of [FixedPages.size]. [endsLine] is true for a
+ * hyphen that divides a word at the end of a line.
+ */
+class PageLetter(val text: String, val left: Float, val top: Float, val right: Float, val bottom: Float, val endsLine: Boolean = false) {
+    fun isAt(other: PageLetter) = left == other.left && top == other.top && right == other.right && bottom == other.bottom
 }
 
 /** Without text: only the number of pages counts. */
