@@ -203,6 +203,23 @@
     <string name="please_wait">One moment…</string>
     <string name="cancel">Cancel</string>
     <string name="close">Close</string>
+    <string name="settings_transfer">Progress from FBReader</string>
+    <string name="transfer_about">Tomesmith can look up how far you are in each of your books in FBReader. It only reads there, and it shows what would change first.</string>
+    <string name="transfer_search">Look up progress</string>
+    <string name="transfer_searching">Book %1$d of %2$d…</string>
+    <string name="transfer_failed">FBReader did not answer. Open it once, then try again.</string>
+    <string name="transfer_nothing">There is nothing to take over: no book is further in FBReader than here.</string>
+    <plurals name="transfer_found">
+        <item quantity="one">%d book is further in FBReader</item>
+        <item quantity="other">%d books are further in FBReader</item>
+    </plurals>
+    <!-- The progress now and after the transfer. -->
+    <string name="transfer_change">%1$d%% → %2$d%%</string>
+    <string name="transfer_confirm">Take over</string>
+    <plurals name="transfer_done">
+        <item quantity="one">The progress of %d book was taken over.</item>
+        <item quantity="other">The progress of %d books was taken over.</item>
+    </plurals>
     <string name="settings_about">About Tomesmith</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_license">Free software under the GNU General Public License, version 3. News and source code:</string>

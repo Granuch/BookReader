@@ -1,10 +1,12 @@
 package io.github.granuch.tomesmith.reader
 
 import io.github.granuch.tomesmith.book.BookContent
+import io.github.granuch.tomesmith.book.BookException
 import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.book.EpubImages
 import io.github.granuch.tomesmith.book.EpubParser
 import io.github.granuch.tomesmith.book.Fb2Parser
+import io.github.granuch.tomesmith.data.BookFileEntity
 import io.github.granuch.tomesmith.data.BookIndexer
 import io.github.granuch.tomesmith.data.FolderAccess
 import io.github.granuch.tomesmith.data.LibraryDao
@@ -15,6 +17,11 @@ import java.io.Closeable
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.security.DigestInputStream
+import java.security.MessageDigest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -86,6 +93,37 @@ class BookOpener(
         }
     }
 
+    /**
+     * Shows the SHA-1 of the file to [wanted]. When that knows the book, its answer is returned together
+     * with the length of the text. Throws [IOException] when the file cannot be read.
+     */
+    suspend fun <T : Any> measure(bookId: Long, wanted: (sha1: String) -> T?): Pair<T, Int>? = withContext(Dispatchers.IO) {
+        val book = library.book(bookId) ?: throw FileNotFoundException("No such book")
+        val files = library.filesOf(bookId)
+        val kept = files.firstNotNullOfOrNull { own.file(it.documentId) }?.takeIf(File::exists)
+        // Not in the folder of the open book, because everything else is deleted there.
+        val copy = if (kept == null) File.createTempFile("measure", null) else null
+        try {
+            val file = kept ?: copy!!.also { target -> source(files).use { input -> target.outputStream().use(input::copyTo) } }
+            val digest = MessageDigest.getInstance("SHA-1")
+            file.inputStream().use { input -> DigestInputStream(input, digest).copyTo(OutputStream.nullOutputStream()) }
+            val answer = wanted(digest.digest().toHexString()) ?: return@withContext null
+            answer to when (book.format) {
+                BookFormat.EPUB -> epub.content(file).length
+                BookFormat.FB2 -> fb2.content(file) { _, _ -> }.length
+            }
+        } catch (e: BookException) {
+            throw IOException("The book cannot be parsed", e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RuntimeException) {
+            // One strange file must not stop the search in all the others.
+            throw IOException("A parser failed", e)
+        } finally {
+            copy?.delete()
+        }
+    }
+
     /** Whether the book can be opened now, without asking the user for anything. */
     suspend fun isAvailable(bookId: Long): Boolean = withContext(Dispatchers.IO) {
         val book = library.book(bookId) ?: return@withContext false
@@ -94,13 +132,18 @@ class BookOpener(
             files.any { !it.isOwn } && settings.folder.first()?.let(access::has) == true
     }
 
-    private suspend fun copy(bookId: Long, hash: String, target: File) {
-        val source = library.filesOf(bookId).firstOrNull { !it.isOwn } ?: throw FileNotFoundException("The book has no file")
+    private suspend fun source(files: List<BookFileEntity>): InputStream {
+        val file = files.firstOrNull { !it.isOwn } ?: throw FileNotFoundException("The book has no file")
         val folder = settings.folder.first()?.takeIf(access::has) ?: throw FileNotFoundException("No access to the folder")
+        return access.open(folder).open(file.documentId)
+    }
+
+    private suspend fun copy(bookId: Long, hash: String, target: File) {
+        val input = source(library.filesOf(bookId))
         directory.mkdirs()
         val copy = File.createTempFile("copy", null, directory)
         try {
-            val copied = access.open(folder).open(source.documentId).use { BookIndexer.copyWithHash(it, copy) }
+            val copied = input.use { BookIndexer.copyWithHash(it, copy) }
             if (copied != hash) throw BookChangedException()
             if (!copy.renameTo(target)) throw IOException("Cannot save a copy of the book")
         } finally {

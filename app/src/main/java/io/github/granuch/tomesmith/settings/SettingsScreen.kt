@@ -44,6 +44,8 @@ fun SettingsScreen(
     onChooseFolder: () -> Unit,
     contentPadding: PaddingValues,
     backup: @Composable () -> Unit,
+    /** Null when there is no other reader to take the progress from. */
+    transfer: (@Composable () -> Unit)?,
 ) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(contentPadding).padding(horizontal = 20.dp)) {
         ScreenHeader(stringResource(R.string.tab_settings))
@@ -75,6 +77,12 @@ fun SettingsScreen(
         backup()
         Spacer(Modifier.height(24.dp))
         HorizontalDivider()
+        if (transfer != null) {
+            SectionTitle(stringResource(R.string.settings_transfer))
+            transfer()
+            Spacer(Modifier.height(24.dp))
+            HorizontalDivider()
+        }
         SectionTitle(stringResource(R.string.settings_about))
         About()
         Spacer(Modifier.height(20.dp))

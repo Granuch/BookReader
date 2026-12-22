@@ -30,8 +30,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -55,6 +57,7 @@ import io.github.granuch.tomesmith.backup.BackupSettings
 import io.github.granuch.tomesmith.backup.BackupState
 import io.github.granuch.tomesmith.backup.RestoreDialog
 import io.github.granuch.tomesmith.backup.RestoreViewModel
+import io.github.granuch.tomesmith.data.FbReader
 import io.github.granuch.tomesmith.data.folderName
 import io.github.granuch.tomesmith.library.BookScreen
 import io.github.granuch.tomesmith.library.BookViewModel
@@ -71,6 +74,9 @@ import io.github.granuch.tomesmith.reader.ReaderScreen
 import io.github.granuch.tomesmith.reader.ReaderViewModel
 import io.github.granuch.tomesmith.reader.TextViewModel
 import io.github.granuch.tomesmith.settings.SettingsScreen
+import io.github.granuch.tomesmith.settings.TransferDialog
+import io.github.granuch.tomesmith.settings.TransferSection
+import io.github.granuch.tomesmith.settings.TransferViewModel
 import io.github.granuch.tomesmith.stats.StatisticsScreen
 import io.github.granuch.tomesmith.stats.StatisticsViewModel
 import kotlinx.coroutines.launch
@@ -252,6 +258,10 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     val backupState by container.backups.state.collectAsStateWithLifecycle()
                     val restore = viewModel { RestoreViewModel(container.backups, container::restart) }
                     val step by restore.step.collectAsStateWithLifecycle()
+                    val context = LocalContext.current
+                    val hasFbReader = remember { FbReader.isInstalled(context.packageManager) }
+                    val transfer = viewModel { TransferViewModel(FbReader.open(context.contentResolver), container.transfer) }
+                    val transferState by transfer.state.collectAsStateWithLifecycle()
                     theme?.let {
                         SettingsScreen(
                             theme = it,
@@ -267,7 +277,9 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                                     onRestore = restore::begin,
                                 )
                             },
+                            transfer = if (hasFbReader) ({ TransferSection(transfer::search) }) else null,
                         )
+                        TransferDialog(transferState, transfer::confirm, transfer::close)
                         RestoreDialog(step, restore::choose, restore::confirm, restore::close)
                     }
                 }

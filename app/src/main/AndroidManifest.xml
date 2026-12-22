@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- To read the progress from FBReader when the user asks for it. -->
+    <queries>
+        <provider android:authorities="com.fbreader.library" />
+    </queries>
+
     <application
         android:name=".TomesmithApp"
         android:allowBackup="false"
