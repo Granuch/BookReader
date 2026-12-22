@@ -1,15 +1,19 @@
 package com.bookreader.app.reader
 
+import android.os.SystemClock
 import com.bookreader.app.data.LibraryDao
+import com.bookreader.app.data.PageVisitEntity
 import com.bookreader.app.data.ReadingDao
 import com.bookreader.app.data.ReadingPositionEntity
+import com.bookreader.app.data.ReadingSessionEntity
+import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Saves the progress of reading. It lives as long as the app, so that the last page is saved even
+ * Saves the progress and the time of reading. It lives as long as the app, so that the last page is saved even
  * when the reader is already closed. All calls have to come from the main thread.
  */
 class ReadingRecorder(
@@ -17,7 +21,10 @@ class ReadingRecorder(
     private val library: LibraryDao,
     private val reading: ReadingDao,
     private val now: () -> Long = System::currentTimeMillis,
+    elapsed: () -> Long = SystemClock::elapsedRealtime,
 ) {
+    private val timer = PageTimer(elapsed, now)
+
     // The lock is fair, so pages are saved in the order in which they were shown.
     private val mutex = Mutex()
 
@@ -28,12 +35,40 @@ class ReadingRecorder(
      */
     fun pageShown(bookId: Long, page: Page, offset: Int, length: Int) {
         val time = now()
+        save(timer.show(bookId, page))
         scope.launch {
             mutex.withLock {
                 reading.savePosition(ReadingPositionEntity(bookId, offset, length, time))
                 val status = library.book(bookId)?.status ?: return@withLock
                 val next = statusAfter(page, length, status)
                 if (next != status) library.setStatus(bookId, next)
+            }
+        }
+    }
+
+    /** The reader is on the screen and the screen is on. */
+    fun resumed() = timer.resume()
+
+    /** Saves the time at once, because Android may stop the app from now on without a warning. */
+    fun paused() = save(timer.pause())
+
+    fun closed() = save(timer.close())
+
+    // Used only under the lock.
+    private var savedSession: Pair<Long, Long>? = null
+    private var savedVisit: Pair<Long, Long>? = null
+
+    private fun save(visit: Visit?) {
+        if (visit == null) return
+        val zone = ZoneId.systemDefault().id
+        scope.launch {
+            mutex.withLock {
+                val sessionId = savedSession?.takeIf { it.first == visit.session }?.second
+                    ?: reading.startSession(ReadingSessionEntity(bookId = visit.bookId, startedAt = visit.sessionStartedAt, zone = zone))
+                        .also { savedSession = visit.session to it }
+                val old = savedVisit?.takeIf { it.first == visit.number }?.second ?: 0
+                val row = PageVisitEntity(old, sessionId, visit.openedAt, visit.shownMs, visit.countedMs, visit.page.start, visit.page.end)
+                if (old == 0L) savedVisit = visit.number to reading.addVisit(row) else reading.updateVisit(row)
             }
         }
     }
