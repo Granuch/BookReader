@@ -1,10 +1,12 @@
 package io.github.granuch.tomesmith.reader
 
 import android.graphics.Color
+import android.os.Build
 import android.util.Xml
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.granuch.tomesmith.book.BookClues
 import io.github.granuch.tomesmith.book.BookException
 import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.book.EpubParser
@@ -14,6 +16,7 @@ import io.github.granuch.tomesmith.book.TextEncoding
 import io.github.granuch.tomesmith.book.comic
 import io.github.granuch.tomesmith.book.page
 import io.github.granuch.tomesmith.book.pdf
+import io.github.granuch.tomesmith.book.textPdf
 import io.github.granuch.tomesmith.data.AppDatabase
 import io.github.granuch.tomesmith.data.BookCorrectionEntity
 import io.github.granuch.tomesmith.data.BookEncodingEntity
@@ -104,6 +107,20 @@ class BookOpenerTest {
         val id = addBook()
         database.library().saveCorrection(BookCorrectionEntity(id, title = "Better"))
         opener.open(id).use { assertEquals("Better", it.title) }
+    }
+
+    @Test fun theTextTellsWhatTheBookIs() = runBlocking {
+        settings.setFolder("folder")
+        folder.put("1", "Unknown - Adm123.fb2", book("А. П. Чехов</p><p>Степь</p><p>ISBN 978-0-14-143951-8</p><p>I</p><p>Text"))
+        folder.put("2", "Unknown - Adm124.pdf", textPdf(listOf("The Steppe", "by Anton Chekhov"), listOf("Text")))
+        folder.put("3", "Unknown - Adm125.cbz", comic("1.png" to page(100, 150, Color.RED)))
+        LibraryScanner(database.library(), indexer, File(directory, "tmp")).scan(folder)
+        val ids = database.library().files().associate { it.documentId to it.bookId!! }
+        assertEquals(BookClues("Степь", "А. П. Чехов", "9780141439518"), opener.clues(ids.getValue("1")))
+        // Older versions of Android cannot tell the letters of a page.
+        val expected = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) BookClues("The Steppe", "Anton Chekhov") else BookClues()
+        assertEquals(expected, opener.clues(ids.getValue("2")))
+        assertEquals(BookClues(), opener.clues(ids.getValue("3")))
     }
 
     @Test fun progressOfAnotherReaderIsTakenOver() = runBlocking {

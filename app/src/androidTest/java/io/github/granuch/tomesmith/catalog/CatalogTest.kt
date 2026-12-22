@@ -64,6 +64,20 @@ class CatalogTest {
         assertEquals("Without words nobody is asked", 2, asked.size)
     }
 
+    @Test fun openLibraryIsAskedWithFewerWordsWhenItFindsNothing() {
+        fun words() = asked.map { (address, _) -> address.getQueryParameter("title") to address.getQueryParameter("author") }.also { asked.clear() }
+        answer = """{"docs":[]}"""
+        open.search("Обломов. Роман", "Иван Александрович Гончаров")
+        assertEquals(listOf("Обломов. Роман" to "Иван Александрович Гончаров", "Обломов. Роман" to "Гончаров", "Обломов" to "Гончаров", "Обломов" to null), words())
+        open.search("Степь", "Чехов, Антон")
+        assertEquals(listOf("Степь" to "Чехов, Антон", "Степь" to "Чехов", "Степь" to null), words())
+        open.search("", "А. П. Чехов")
+        assertEquals(listOf(null to "А. П. Чехов", null to "Чехов"), words())
+        answer = """{"docs":[{"title":"Обломов","author_name":["Ива\u0301н Гончаро\u0301в","Emile\u0301 Zola"]}]}"""
+        assertEquals(listOf("Иван Гончаров", "Emil\u00E9 Zola"), open.search("Обломов", "Иван Гончаров").single().authors)
+        assertEquals("What was found at once is enough", 1, words().size)
+    }
+
     @Test fun numbersAndPassagesAreAskedForInTheirOwnWay() {
         google.byIsbn("9780141439518")
         assertEquals("isbn:9780141439518", asked.last().first.getQueryParameter("q"))
