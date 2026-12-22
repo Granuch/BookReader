@@ -1,13 +1,18 @@
 package io.github.granuch.tomesmith.reader
 
+import android.graphics.Color
 import android.util.Xml
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.granuch.tomesmith.book.BookException
+import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.book.EpubParser
 import io.github.granuch.tomesmith.book.Fb2Parser
+import io.github.granuch.tomesmith.book.ReadingDirection
 import io.github.granuch.tomesmith.book.TextEncoding
+import io.github.granuch.tomesmith.book.comic
+import io.github.granuch.tomesmith.book.page
 import io.github.granuch.tomesmith.book.pdf
 import io.github.granuch.tomesmith.data.AppDatabase
 import io.github.granuch.tomesmith.data.BookCorrectionEntity
@@ -22,6 +27,7 @@ import io.github.granuch.tomesmith.data.ForeignProgress
 import io.github.granuch.tomesmith.data.LibraryScanner
 import io.github.granuch.tomesmith.data.OwnBooks
 import io.github.granuch.tomesmith.data.ReadingPositionEntity
+import io.github.granuch.tomesmith.data.ScanResult
 import io.github.granuch.tomesmith.library.ProgressTransfer
 import io.github.granuch.tomesmith.library.TransferPlan
 import io.github.granuch.tomesmith.settings.SettingsStore
@@ -31,6 +37,8 @@ import java.security.MessageDigest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
@@ -128,11 +136,44 @@ class BookOpenerTest {
         assertTrue("The cover is the first page", File(File(directory, "covers"), book.coverFile!!).exists())
         opener.open(book.id).use {
             assertEquals(3, it.content.length)
-            assertEquals(3, it.pdf?.pageCount)
+            assertEquals(3, it.pages?.pageCount)
         }
         val hash = MessageDigest.getInstance("SHA-1").digest(folder.files.getValue("1").second).toHexString()
         val plan = ProgressTransfer(database.library(), database.reading(), opener).prepare(listOf(ForeignProgress(hash, 2, 3, 9))) { _, _ -> }
         assertEquals("Page 3 of 3 comes next", 2, plan.books.single().change.position.charOffset)
+    }
+
+    @Test fun aComicIsReadByPagesAndInItsDirection() = runBlocking {
+        settings.setFolder("folder")
+        val pages = Array(3) { "Chapter ${it / 2 + 1}/$it.png" to page(30, 40, Color.RED) }
+        folder.put("1", "Road v1.cbz", comic(*pages))
+        folder.put("2", "b.CBZ", comic(*pages, "ComicInfo.xml" to "<ComicInfo><Series>River</Series><Number>2</Number><Writer>Anna Example</Writer><Manga>YesAndRightToLeft</Manga></ComicInfo>".toByteArray()))
+        folder.put("3", "empty.cbz", comic("read me.txt" to byteArrayOf(1)))
+        assertEquals(ScanResult(2, 0, 1), LibraryScanner(database.library(), indexer, File(directory, "tmp")).scan(folder))
+        val (manga, comic) = database.library().books().first().sortedBy { it.title }
+        assertEquals(listOf("River 2", "Anna Example", "River", 2.0, BookFormat.CBZ), listOf(manga.title, manga.authors, manga.series, manga.seriesNumber, manga.format))
+        assertEquals("Road v1" to null, comic.title to comic.authors)
+        assertTrue("The cover is the first page", File(File(directory, "covers"), comic.coverFile!!).exists())
+        opener.open(comic.id).use {
+            assertEquals(listOf(3, 3), listOf(it.content.length, it.pages?.pageCount))
+            assertEquals(listOf("Chapter 1" to 0, "Chapter 2" to 2), it.content.chapters.map { chapter -> chapter.title to chapter.start })
+            assertEquals(ReadingDirection.LEFT_TO_RIGHT, it.direction)
+        }
+        assertEquals("The file says so", ReadingDirection.RIGHT_TO_LEFT, opener.open(manga.id).use { it.direction })
+
+        val scope = CoroutineScope(Job() + Dispatchers.Main)
+        val recorder = ReadingRecorder(scope, database.library(), database.reading())
+        withContext(Dispatchers.Main) {
+            val reader = ReaderViewModel(manga.id, opener, database.library(), database.reading(), recorder, {}, SavedStateHandle())
+            reader.state.first { it is ReaderState.Ready }
+            assertEquals(ReadingDirection.RIGHT_TO_LEFT, reader.direction.value)
+            reader.setDirection(ReadingDirection.LEFT_TO_RIGHT)
+        }
+        while (database.library().direction(manga.id) == null) delay(10)
+        // Reading the file again must not bring back what the user has changed.
+        LibraryScanner(database.library(), indexer, File(directory, "tmp")).scan(folder.apply { put("2", "b.CBZ", files.getValue("2").second, modifiedAt = 5) })
+        assertEquals("The user goes first", ReadingDirection.LEFT_TO_RIGHT, opener.open(manga.id).use { it.direction })
+        scope.cancel()
     }
 
     @Test fun theChosenEncodingOfATextIsUsed() = runBlocking {
@@ -245,7 +286,7 @@ class BookOpenerTest {
         val content = opener.open(id).also { it.close() }.content
         val end = content.length - 1
         lateinit var model: ReaderViewModel
-        fun open(visited: Int?) = ReaderViewModel(id, opener, database.reading(), recorder, {}, SavedStateHandle(), visited)
+        fun open(visited: Int?) = ReaderViewModel(id, opener, database.library(), database.reading(), recorder, {}, SavedStateHandle(), visited)
         suspend fun show(page: Page, turned: Boolean): Int? {
             withContext(Dispatchers.Main) {
                 model.state.first { it is ReaderState.Ready }

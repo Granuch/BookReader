@@ -6,14 +6,20 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.granuch.tomesmith.book.ComicBook
+import io.github.granuch.tomesmith.book.FixedPages
 import io.github.granuch.tomesmith.book.PdfBook
+import io.github.granuch.tomesmith.book.comic
+import io.github.granuch.tomesmith.book.page
 import io.github.granuch.tomesmith.book.pdf
 import java.io.File
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -22,17 +28,17 @@ import org.junit.runner.RunWith
 
 /** Real pages on a real display, moved by real touches. */
 @RunWith(AndroidJUnit4::class)
-class PdfPagerViewTest {
+class FixedPagerViewTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val activity = instrumentation.startActivitySync(
         Intent(instrumentation.targetContext, ComponentActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     ) as ComponentActivity
     private val file = File.createTempFile("pdf-test", null, instrumentation.targetContext.cacheDir).apply { writeBytes(pdf(*Array(6) { 300 to 400 })) }
-    private val book = PdfBook(file)
+    private var book: FixedPages = PdfBook(file)
     private val shown = LinkedBlockingQueue<Pair<Int, Boolean>>()
     private val slides = LinkedBlockingQueue<Float>()
     private var centerTaps = 0
-    private lateinit var pager: PdfPagerView
+    private lateinit var pager: FixedPagerView
 
     @After fun close() {
         main {
@@ -49,16 +55,17 @@ class PdfPagerViewTest {
 
     private fun nothing() = assertEquals(null, shown.poll(500, TimeUnit.MILLISECONDS))
 
-    private fun open(offset: Int = 0, look: PdfLook = PdfLook(Color.WHITE, Color.BLACK, true)) {
+    private fun open(offset: Int = 0, look: PagesLook = PagesLook(Color.WHITE, Color.BLACK, true), sideways: Boolean = false) {
         main {
-            pager = PdfPagerView(activity)
+            pager = FixedPagerView(activity)
             pager.onPage = { page, turned ->
                 assertEquals(page.start + 1, page.end)
                 shown += page.start to turned
             }
             pager.onCenterTap = { centerTaps++ }
             pager.onEdgeSlide = { if (it != null) slides += it }
-            activity.setContentView(pager)
+            // A part of the screen has the shape of a phone held sideways.
+            if (sideways) activity.setContentView(FrameLayout(activity).apply { addView(pager, FrameLayout.LayoutParams(800, 400)) }) else activity.setContentView(pager)
             pager.open(book, look, offset)
         }
         assertEquals(offset to false, next())
@@ -202,20 +209,118 @@ class PdfPagerViewTest {
 
     @Test fun onDarkPaperRedStaysRed() {
         val paper = Color.rgb(20, 22, 28)
-        open(look = PdfLook(paper, Color.rgb(180, 186, 196), true))
+        open(look = PagesLook(paper, Color.rgb(180, 186, 196), true))
         redWidth()
         val picture = picture()
         val middle = picture.getPixel(picture.width / 2, picture.height / 2)
         for (channel in listOf(Color::red, Color::green, Color::blue)) assertEquals(channel(paper).toDouble(), channel(middle).toDouble(), 3.0)
     }
 
+    @Test fun inAMangaTheNextPageIsOnTheLeft() {
+        open(look = PagesLook(Color.WHITE, Color.BLACK, true, rightToLeft = true))
+        touch(0.1f to 0.5f)
+        assertEquals(1 to true, next())
+        touch(0.2f to 0.5f, 0.8f to 0.5f)
+        assertEquals(2 to true, next())
+        touch(0.8f to 0.5f, 0.2f to 0.5f)
+        assertEquals(1 to true, next())
+        touch(0.9f to 0.5f)
+        assertEquals(0 to true, next())
+        touch(0.9f to 0.5f)
+        touch(0.8f to 0.5f, 0.2f to 0.5f)
+        nothing()
+        main {
+            pager.restyle(PagesLook(Color.WHITE, Color.BLACK, true))
+            pager.goTo(2)
+        }
+        next()
+        touch(0.9f to 0.5f)
+        assertEquals("The user has changed the direction", 3 to true, next())
+    }
+
+    private fun openComic(vararg pages: ByteArray, look: PagesLook, sideways: Boolean = false) {
+        if (::pager.isInitialized) main { pager.release() }
+        book.close()
+        file.writeBytes(comic(*Array(pages.size) { "$it.png" to pages[it] }))
+        book = ComicBook(file)
+        open(look = look, sideways = sideways)
+    }
+
+    /** Waits until [expected] is drawn at this part of the view. */
+    private fun awaitColor(message: String, expected: Int, x: Float, y: Float) {
+        var color = 0
+        repeat(60) {
+            color = picture().let { it.getPixel((it.width * x).toInt(), (it.height * y).toInt()) }
+            if (listOf(Color::red, Color::green, Color::blue).all { abs(it(color) - it(expected)) <= 6 }) return
+            Thread.sleep(50)
+        }
+        error("$message: ${Integer.toHexString(color)} instead of ${Integer.toHexString(expected)}")
+    }
+
+    private val dark = PagesLook(Color.rgb(20, 22, 28), Color.rgb(180, 186, 196), true)
+
+    @Test fun aComicKeepsItsColorsOnDarkPaper() {
+        val cream = Color.rgb(250, 240, 220)
+        openComic(page(300, 300, cream), look = dark)
+        awaitColor("The paper of the comic", cream, 0.3f, 0.45f)
+        awaitColor("Around it", dark.paper, 0.3f, 0.05f)
+        doubleTap()
+        // The sharp picture of the enlarged page as well.
+        Thread.sleep(500)
+        awaitColor("Enlarged", cream, 0.4f, 0.4f)
+        awaitColor("Enlarged, the lower half", Color.GREEN, 0.9f, 0.6f)
+    }
+
+    @Test fun theNextPageComesFromItsSide() {
+        for (rightToLeft in listOf(false, true)) {
+            openComic(page(300, 300, Color.RED), page(300, 300, Color.BLUE), page(300, 300, Color.YELLOW), look = PagesLook(Color.WHITE, Color.BLACK, true, rightToLeft))
+            main { pager.goTo(1) }
+            next()
+            awaitColor("The middle page", Color.BLUE, 0.3f, 0.45f)
+            val (left, right) = if (rightToLeft) Color.YELLOW to Color.RED else Color.RED to Color.YELLOW
+            drag(0.2f, 0.9f)
+            awaitColor("From the left, right to left: $rightToLeft", left, 0.05f, 0.45f)
+            drag(0.95f, 0.2f)
+            // The first tenth of every page is black.
+            awaitColor("From the right, right to left: $rightToLeft", right, 0.6f, 0.45f)
+        }
+    }
+
+    /** Pulls the page and does not let go. The page is where it was before when the next touch begins. */
+    private fun drag(from: Float, to: Float) = main {
+        fun send(action: Int, x: Float) = MotionEvent.obtain(1, 2, action, pager.width * x, pager.height * 0.7f, 0).let { pager.dispatchTouchEvent(it); it.recycle() }
+        send(MotionEvent.ACTION_CANCEL, from)
+        send(MotionEvent.ACTION_DOWN, from)
+        send(MotionEvent.ACTION_MOVE, from + (to - from) / 10)
+        send(MotionEvent.ACTION_MOVE, to)
+    }
+
+    @Test fun aDamagedPageDoesNotStopTheNextOne() {
+        openComic("no picture".toByteArray(), page(300, 300, Color.RED), look = dark)
+        main { pager.brokenPage = "Broken" }
+        Thread.sleep(300)
+        val picture = picture()
+        val written = (0 until picture.width).any { x -> (picture.height / 2 - 60 until picture.height / 2).any { y -> picture.getPixel(x, y) != dark.paper } }
+        assertTrue("The user is told", written)
+        touch(0.9f to 0.5f)
+        assertEquals(1 to true, next())
+        awaitColor("The next page", Color.RED, 0.3f, 0.45f)
+    }
+
+    @Test fun sidewaysAComicIsShownWhole() {
+        openComic(page(300, 400, Color.RED), look = PagesLook(Color.WHITE, Color.BLACK, true), sideways = true)
+        // 300 wide in the middle of 800, so its black frame begins at 250.
+        awaitColor("The frame of the page", Color.BLACK, 0.33f, 0.98f)
+        awaitColor("Beside the page", Color.WHITE, 0.2f, 0.5f)
+    }
+
     @Test fun placesStayOnTheScreen() {
         val area = android.graphics.RectF(0f, 100f, 1000f, 1900f)
-        val zoomed = PdfPlace(1f, 0f, 0f).zoomed(2f, 500f, 1000f)
+        val zoomed = PagePlace(1f, 0f, 0f).zoomed(2f, 500f, 1000f)
         assertEquals("What is under the fingers stays there", 500f, 500f * zoomed.zoom + zoomed.x)
         val far = zoomed.copy(x = 5000f, y = -9000f).within(area, 1000, 2000)
         assertEquals(0f, far.apply(area).left)
         assertEquals(2000f, far.apply(area).bottom)
-        assertEquals("A small page stands in the middle", 100f, PdfPlace(1f, 7f, -50f).within(area, 1000, 2000).apply(area).top)
+        assertEquals("A small page stands in the middle", 100f, PagePlace(1f, 7f, -50f).within(area, 1000, 2000).apply(area).top)
     }
 }

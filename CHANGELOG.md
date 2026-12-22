@@ -2,6 +2,18 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Library
+- Comics and manga: CBZ files, with their title, series, author and description when the file has them.
+
+### Reading
+- The pages of a comic keep their colors in every theme, can be enlarged like those of a PDF, and are shown whole when the phone is held sideways. The folders inside of the file are its chapters.
+- In a manga the next page is on the left, for taps, swipes and the progress bar. The file says so, or you switch it on in the text settings of the comic; the same switch works for a PDF.
+
+### Statistics
+- Pages of comics have a speed of their own, so they do not disturb the forecast for a PDF or a text.
+
 ## [0.4.0] - 2026-12-22
 
 Books reach the phone over the Wi-Fi, without a cable and without another program.

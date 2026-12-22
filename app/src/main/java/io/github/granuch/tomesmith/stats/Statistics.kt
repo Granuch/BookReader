@@ -1,6 +1,5 @@
 package io.github.granuch.tomesmith.stats
 
-import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.data.BookPace
 import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.LibraryBook
@@ -75,7 +74,7 @@ class History(times: List<ReadTime>, books: List<LibraryBook>, sessions: List<Se
         .sortedByDescending { it.lastReadAt }
         .take(5)
         .map { book ->
-            val left = speedOf(book.id, book.format == BookFormat.PDF, paces)?.timeFor(book.length!! - (book.charOffset ?: 0))
+            val left = speedOf(book.id, book.format, paces)?.timeFor(book.length!! - (book.charOffset ?: 0))
             val days = moments.filter { it.bookId == book.id }.groupBy { it.date }.mapValues { (_, all) -> all.sumOf(Moment::readMs) }
             CurrentBook(book, left, left?.let { finishDay(it, days, today) })
         }

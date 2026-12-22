@@ -14,12 +14,12 @@ data class ReadTime(
     val zone: String,
     val startedAt: Long,
     val readMs: Long,
-    /** For the speed: how much was read, in characters or in pages of a PDF, and the whole time it took; see [ReadingDao.paces]. */
+    /** For the speed: how much was read, in the unit of the book, and the whole time it took; see [ReadingDao.paces]. */
     val length: Long = 0,
     val paceMs: Long = 0,
 )
 
-/** How much of a book was read, in characters or in pages of a PDF, and how long it took. */
+/** How much of a book was read, in its own unit, and how long it took. */
 data class BookPace(val bookId: Long, val format: BookFormat, val length: Long, val readMs: Long)
 
 data class SessionTime(val id: Long, val bookId: Long, val zone: String, val startedAt: Long, val readMs: Long)

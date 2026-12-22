@@ -29,7 +29,16 @@ class FormatDetectorTest {
         assertEquals(BookFormat.EPUB, detect(zip("mimetype", "META-INF/container.xml", "OPS/a.xhtml")))
         assertEquals(BookFormat.EPUB, detect(zip("content.opf")))
         assertEquals(BookFormat.FB2, detect(zip("Книга.FB2")))
-        assertNull(detect(zip("photo.jpg")))
+        assertEquals("Only pictures", BookFormat.CBZ, detect(zip("Том 1/", "Том 1/01.JPG", "ComicInfo.xml")))
+        assertNull("Pictures of a program", detect(zip("res/icon.png", "classes.dex")))
+        assertNull(detect(zip("read me.txt")))
+    }
+
+    @Test fun namesInAnOldEncodingAreNoReasonToRefuseAnArchive() {
+        val archive = ByteArrayOutputStream().also { out ->
+            ZipOutputStream(out, charset("IBM866")).use { zip -> listOf("Глава 1/1.jpg", "Глава 1/2.jpg").forEach { zip.putNextEntry(ZipEntry(it)); zip.write(1); zip.closeEntry() } }
+        }.toByteArray()
+        assertEquals(BookFormat.CBZ, detect(archive))
     }
 
     @Test fun findsPdfAlsoAfterAFewStrangeBytes() {

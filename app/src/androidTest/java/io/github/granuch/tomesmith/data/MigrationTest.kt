@@ -2,6 +2,7 @@ package io.github.granuch.tomesmith.data
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.granuch.tomesmith.book.ReadingDirection
 import io.github.granuch.tomesmith.book.TextEncoding
 import java.io.File
 import kotlinx.coroutines.flow.first
@@ -28,6 +29,20 @@ class MigrationTest {
         OldDatabase.check(database)
         database.library().saveCorrection(BookCorrectionEntity(7, title = "Степь. История одной поездки"))
         assertEquals("Степь. История одной поездки", database.library().books().first().single().title)
+        database.close()
+    }
+
+    @Test fun theSeventhVersionKeepsTheQuotesAndLearnsDirections() = runBlocking {
+        val file = File(directory, "library.db")
+        OldDatabase.create(file, version = 7)
+        val database = AppDatabase.open(context, file.path)
+        assertEquals(listOf(QuoteEntity(4, 7, 120, 126, "Бричка", "Чья она?", 14)), database.notes().quotes(7).first())
+        assertEquals(listOf(BookmarkEntity(3, 7, 120, "Бричка", 13)), database.notes().bookmarks(7).first())
+        assertEquals(null, database.library().direction(7))
+        database.library().saveDirection(BookDirectionEntity(7, ReadingDirection.RIGHT_TO_LEFT))
+        assertEquals(ReadingDirection.RIGHT_TO_LEFT, database.library().direction(7))
+        database.library().removeCorrection(7)
+        OldDatabase.check(database, shelves = "5")
         database.close()
     }
 

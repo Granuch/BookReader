@@ -23,7 +23,7 @@ Android 13 or later
 ## What it does
 
 <table>
-<tr><td><b>Reads</b></td><td>FB2, FB2.ZIP, EPUB, PDF and TXT</td></tr>
+<tr><td><b>Reads</b></td><td>FB2, FB2.ZIP, EPUB, PDF, TXT, and comics in CBZ, a manga from right to left</td></tr>
 <tr><td><b>Keeps order</b></td><td>Authors, series, genres, status and shelves of your own. Wrong titles and authors can be corrected without changing the file</td></tr>
 <tr><td><b>Feels like a book</b></td><td>Fonts, spacing, margins and four page colors. Footnotes open over the page, and one tap leads back after a jump</td></tr>
 <tr><td><b>Remembers</b></td><td>Bookmarks, quotes and your own notes. Words can be looked up in the dictionary on your phone</td></tr>

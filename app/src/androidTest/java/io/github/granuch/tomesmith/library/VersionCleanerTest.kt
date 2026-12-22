@@ -5,8 +5,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.granuch.tomesmith.book.EpubParser
 import io.github.granuch.tomesmith.book.Fb2Parser
+import io.github.granuch.tomesmith.book.ReadingDirection
 import io.github.granuch.tomesmith.data.AppDatabase
 import io.github.granuch.tomesmith.data.BookCorrectionEntity
+import io.github.granuch.tomesmith.data.BookDirectionEntity
 import io.github.granuch.tomesmith.data.BookFolder
 import io.github.granuch.tomesmith.data.BookIndexer
 import io.github.granuch.tomesmith.data.BookRemover
@@ -84,6 +86,8 @@ class VersionCleanerTest {
         library.setStatus(second, BookStatus.READING)
         val shelf = library.saveShelf(null, "Drafts", listOf(first), setOf(first))
         library.saveCorrection(BookCorrectionEntity(second, title = "The Long Road"))
+        library.saveDirection(BookDirectionEntity(second, ReadingDirection.RIGHT_TO_LEFT))
+        library.saveDirection(BookDirectionEntity(first, ReadingDirection.LEFT_TO_RIGHT))
 
         assertEquals(Removal.DONE, cleaner.clean(newest, listOf(second, first)))
         assertEquals(setOf("3", "4"), folder.files.keys)
@@ -91,6 +95,7 @@ class VersionCleanerTest {
         assertEquals("The version read last counts", ReadingPositionEntity(newest, 80, 200, 9), reading.position(newest))
         assertEquals(BookStatus.READING, book.status)
         assertEquals("The Long Road", book.title)
+        assertEquals("The newer version comes first", ReadingDirection.RIGHT_TO_LEFT, library.direction(newest))
         assertEquals(true, book.isOn(shelf))
         assertEquals(emptyList<Any>(), versions(library.versionFacts().first()))
     }

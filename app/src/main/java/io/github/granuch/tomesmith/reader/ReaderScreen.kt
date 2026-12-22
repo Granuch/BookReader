@@ -66,6 +66,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import io.github.granuch.tomesmith.R
+import io.github.granuch.tomesmith.book.ReadingDirection
 import io.github.granuch.tomesmith.book.SearchResult
 import io.github.granuch.tomesmith.settings.TextSettings
 import io.github.granuch.tomesmith.stats.Speed
@@ -92,6 +93,7 @@ fun ReaderScreen(
     place: Place,
     speed: Speed?,
     look: Look,
+    direction: ReadingDirection,
     @StringRes fontError: Int?,
     fonts: FontStore,
     onPage: (Page, Boolean) -> Unit,
@@ -102,6 +104,7 @@ fun ReaderScreen(
     onFailure: () -> Unit,
     onText: ((TextSettings) -> TextSettings) -> Unit,
     onBrightness: (Float?) -> Unit,
+    onDirection: (ReadingDirection) -> Unit,
     onChooseFont: () -> Unit,
     notes: BookNotes,
     actions: NoteActions,
@@ -110,7 +113,7 @@ fun ReaderScreen(
     when (state) {
         ReaderState.Loading -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         is ReaderState.Failed -> Failure(state, onBack)
-        is ReaderState.Ready -> OpenedBook(state, place, speed, look, fontError, fonts, onPage, onRest, onRead, onJump, onJumpBack, onFailure, onText, onBrightness, onChooseFont, notes, actions, onBack)
+        is ReaderState.Ready -> OpenedBook(state, place, speed, look, direction, fontError, fonts, onPage, onRest, onRead, onJump, onJumpBack, onFailure, onText, onBrightness, onDirection, onChooseFont, notes, actions, onBack)
     }
 }
 
@@ -138,6 +141,7 @@ private fun OpenedBook(
     place: Place,
     speed: Speed?,
     look: Look,
+    direction: ReadingDirection,
     @StringRes fontError: Int?,
     fonts: FontStore,
     onPage: (Page, Boolean) -> Unit,
@@ -148,12 +152,14 @@ private fun OpenedBook(
     onFailure: () -> Unit,
     onText: ((TextSettings) -> TextSettings) -> Unit,
     onBrightness: (Float?) -> Unit,
+    onDirection: (ReadingDirection) -> Unit,
     onChooseFont: () -> Unit,
     notes: BookNotes,
     actions: NoteActions,
     onBack: () -> Unit,
 ) {
     val text = look.text
+    val rightToLeft = direction == ReadingDirection.RIGHT_TO_LEFT
     var overlay by rememberSaveable { mutableStateOf(Overlay.NONE) }
     val resolver = LocalContext.current.contentResolver
     val brightness = remember { BrightnessControl(look.brightness, { phoneBrightness(resolver) }, onBrightness) }
@@ -223,17 +229,17 @@ private fun OpenedBook(
         // menu does not lay out the pages again.
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
             ClockAndBattery(bookmarked)
-            val pdf = state.book.pdf
-            if (pdf != null) {
-                val pdfLook = PdfLook(colors.background.toArgb(), colors.pageText.toArgb(), text.animation)
-                val broken = stringResource(R.string.pdf_page_broken)
+            val pages = state.book.pages
+            if (pages != null) {
+                val pagesLook = PagesLook(colors.background.toArgb(), colors.pageText.toArgb(), text.animation, rightToLeft)
+                val broken = stringResource(R.string.page_broken)
                 AndroidView(
                     factory = { context ->
-                        PdfPagerView(context).apply {
+                        FixedPagerView(context).apply {
                             this.onPage = { shown, turned -> latestOnPage(shown, turned) }
                             this.onEdgeSlide = brightness::slide
                             brokenPage = broken
-                            open(pdf, pdfLook, place.offset)
+                            open(pages, pagesLook, place.offset)
                             pager = this
                         }
                     },
@@ -244,7 +250,7 @@ private fun OpenedBook(
                     },
                     update = {
                         it.onCenterTap = { overlay = if (overlay == Overlay.NONE) Overlay.MENU else Overlay.NONE }
-                        it.restyle(pdfLook)
+                        it.restyle(pagesLook)
                     },
                 )
             } else key(text.scroll) {
@@ -298,7 +304,7 @@ private fun OpenedBook(
                 )
             }
             Box {
-                Progress(state, place, speed, jumpBack)
+                Progress(state, place, rightToLeft, speed, jumpBack)
                 if (overlay == Overlay.FOUND) {
                     FoundBar(
                         selected = selectedHit,
@@ -406,14 +412,15 @@ private fun OpenedBook(
                 Menu(
                     title = state.book.title,
                     bookmarked = bookmarked,
-                    onBookmark = { place.page?.let { actions.toggleBookmark(it, if (state.book.pdf == null) state.text else null) } },
-                    onSearch = if (state.book.pdf == null) ({ overlay = Overlay.SEARCH }) else null,
+                    onBookmark = { place.page?.let { actions.toggleBookmark(it, if (state.book.pages == null) state.text else null) } },
+                    onSearch = if (state.book.pages == null) ({ overlay = Overlay.SEARCH }) else null,
                     onText = { overlay = Overlay.TEXT },
                     onBack = onBack,
                 )
                 MenuBottom(
                     state = state,
                     place = place,
+                    rightToLeft = rightToLeft,
                     onJump = jump,
                     onJumpBack = jumpBack,
                     onContents = { overlay = Overlay.CONTENTS },
@@ -437,7 +444,7 @@ private fun OpenedBook(
                 },
                 onClose = { overlay = Overlay.NONE },
             )
-            Overlay.TEXT -> TextPanel(text, state.book.pdf == null, ownFont, fontError, onText, onChooseFont, brightness, Modifier.align(Alignment.BottomCenter))
+            Overlay.TEXT -> TextPanel(text, rightToLeft.takeIf { state.book.pages != null }, onDirection, ownFont, fontError, onText, onChooseFont, brightness, Modifier.align(Alignment.BottomCenter))
         }
     }
 }
@@ -490,20 +497,20 @@ private fun ClockAndBattery(bookmarked: Boolean) {
 
 /** The line below the page. Right after a jump it also offers the way back. */
 @Composable
-private fun Progress(state: ReaderState.Ready, place: Place, speed: Speed?, onJumpBack: () -> Unit) {
+private fun Progress(state: ReaderState.Ready, place: Place, rightToLeft: Boolean, speed: Speed?, onJumpBack: () -> Unit) {
     val length = state.book.content.length
     // The empty texts keep the height while the first page is not there yet.
     val shown = place.page != null
     Box {
         Column(Modifier.fillMaxWidth().padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 14.dp)) {
-            ChapterBar(state, if (!shown) 0 else if (percentAt(place, length) == 100) length else place.offset)
+            ChapterBar(state, if (!shown) 0 else if (percentAt(place, length) == 100) length else place.offset, rightToLeft)
             Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 val style = MaterialTheme.typography.labelMedium
                 Text(
                     text = when {
                         !shown -> ""
-                        state.book.pdf != null -> stringResource(R.string.page_of, place.offset + 1, length)
+                        state.book.pages != null -> stringResource(R.string.page_of, place.offset + 1, length)
                         state.segments.size < 2 -> ""
                         else -> stringResource(R.string.chapter_of, segmentAt(state.segments, place.offset) + 1, state.segments.size)
                     },
@@ -537,9 +544,9 @@ private fun Progress(state: ReaderState.Ready, place: Place, speed: Speed?, onJu
     }
 }
 
-/** Divided into chapters, so it shows both the place in the book and in the chapter. */
+/** Divided into chapters, so it shows both the place in the book and in the chapter. It fills up to the side where the next page is. */
 @Composable
-internal fun ChapterBar(state: ReaderState.Ready, offset: Int, modifier: Modifier = Modifier) {
+internal fun ChapterBar(state: ReaderState.Ready, offset: Int, rightToLeft: Boolean, modifier: Modifier = Modifier) {
     val length = state.book.content.length
     val read = MaterialTheme.colorScheme.primary
     val unread = MaterialTheme.colorScheme.pages
@@ -550,8 +557,9 @@ internal fun ChapterBar(state: ReaderState.Ready, offset: Int, modifier: Modifie
             val left = size.width * start / length
             val right = if (i == state.segments.lastIndex) size.width else size.width * state.segments[i + 1] / length - gap
             if (right <= left) return@forEachIndexed
-            drawRect(unread, Offset(left, 0f), Size(right - left, size.height))
-            if (shown > left) drawRect(read, Offset(left, 0f), Size(minOf(shown, right) - left, size.height))
+            fun draw(color: Color, to: Float) = drawRect(color, Offset(if (rightToLeft) size.width - to else left, 0f), Size(to - left, size.height))
+            draw(unread, right)
+            if (shown > left) draw(read, minOf(shown, right))
         }
     }
 }
