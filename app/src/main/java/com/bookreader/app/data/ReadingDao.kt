@@ -13,11 +13,11 @@ interface ReadingDao {
     @Upsert
     suspend fun savePosition(position: ReadingPositionEntity)
 
-    /** The book to open on launch: the one read last, if its file is still there. */
+    /** The book to open on launch: the one read last, if its file is still there and it is not over. */
     @Query(
         """
-        SELECT p.bookId FROM reading_position p
-        WHERE EXISTS (SELECT 1 FROM book_file f WHERE f.bookId = p.bookId)
+        SELECT p.bookId FROM reading_position p JOIN book b ON b.id = p.bookId
+        WHERE b.status NOT IN ('FINISHED', 'DROPPED') AND EXISTS (SELECT 1 FROM book_file f WHERE f.bookId = p.bookId)
         ORDER BY p.updatedAt DESC LIMIT 1
         """,
     )

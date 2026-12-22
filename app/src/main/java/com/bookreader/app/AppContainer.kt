@@ -11,6 +11,8 @@ import com.bookreader.app.data.CoverStore
 import com.bookreader.app.data.LibraryScanner
 import com.bookreader.app.data.SafFolderAccess
 import com.bookreader.app.library.LibraryUpdater
+import com.bookreader.app.reader.BookOpener
+import com.bookreader.app.reader.ReadingRecorder
 import com.bookreader.app.settings.AppTheme
 import com.bookreader.app.settings.SettingsStore
 import java.io.File
@@ -37,15 +39,17 @@ class AppContainer(private val context: Context) {
 
     private val database = AppDatabase.open(context)
     val library = database.library()
+    val reading = database.reading()
     val settings = SettingsStore.open(File(context.filesDir, "settings.preferences_pb"))
     val covers = CoverStore(File(context.filesDir, "covers"))
 
-    val updater = LibraryUpdater(
-        scope = scope,
-        settings = settings,
-        scanner = LibraryScanner(library, covers, Fb2Parser { Xml.newPullParser() }, EpubParser(), File(context.cacheDir, "scan")),
-        access = SafFolderAccess(context.contentResolver),
-    )
+    private val fb2 = Fb2Parser { Xml.newPullParser() }
+    private val epub = EpubParser()
+    private val access = SafFolderAccess(context.contentResolver)
+
+    val updater = LibraryUpdater(scope, settings, LibraryScanner(library, covers, fb2, epub, File(context.cacheDir, "scan")), access)
+    val opener = BookOpener(library, settings, access, fb2, epub, File(context.cacheDir, "reader"))
+    val recorder = ReadingRecorder(scope, library, reading)
 
     /**
      * Hands the chosen theme to Android, which remembers it. This way even the window shown before

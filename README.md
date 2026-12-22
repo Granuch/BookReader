@@ -2,7 +2,7 @@
 
 A personal e-book reader for Android, written in Kotlin with Jetpack Compose.
 
-The project is at an early stage. The app builds a library from the FB2 and EPUB files in a folder on the phone and shows it as a grid of covers; opening a book does not work yet. Planned: reading EPUB, FB2, PDF and TXT, and detailed reading statistics.
+The project is at an early stage. The app builds a library from the FB2 and EPUB files in a folder on the phone and shows it as a grid of covers. Books open page by page, and the app remembers the place. Planned: text settings, a table of contents, PDF and TXT, and detailed reading statistics.
 
 ## Requirements
 

@@ -28,16 +28,19 @@ private class Palette(
     val onAccent: Color,
     val tint: Color,
     val pages: Color,
+    val pageText: Color,
 )
 
 private val Light = Palette(
     background = Color(0xFFFFFFFF), ink = Color(0xFF1D222B), muted = Color(0xFF566074), line = Color(0xFFDDE2EB),
     accent = Color(0xFF1E48B4), onAccent = Color(0xFFFFFFFF), tint = Color(0xFFEDF1F9), pages = Color(0xFFC8CFDD),
+    pageText = Color(0xFF1D222B),
 )
 
 private val Dark = Palette(
     background = Color(0xFF1B1E24), ink = Color(0xFFE1E5EC), muted = Color(0xFF9AA5B8), line = Color(0xFF30353F),
     accent = Color(0xFF8FB0FF), onAccent = Color(0xFF1B1E24), tint = Color(0xFF252A33), pages = Color(0xFF3C4350),
+    pageText = Color(0xFFCDD2DB),
 )
 
 private fun ColorScheme.with(p: Palette) = copy(
@@ -49,7 +52,7 @@ private fun ColorScheme.with(p: Palette) = copy(
     surfaceBright = p.background, surfaceDim = p.pages,
     surfaceContainerLowest = p.background, surfaceContainerLow = p.tint, surfaceContainer = p.tint,
     surfaceContainerHigh = p.tint, surfaceContainerHighest = p.tint,
-    outline = p.muted, outlineVariant = p.line,
+    outline = p.muted, outlineVariant = p.line, inverseOnSurface = p.pageText,
 )
 
 private val LightColors = lightColorScheme().with(Light)
@@ -58,6 +61,10 @@ private val DarkColors = darkColorScheme().with(Dark)
 /** The unread pages of a book in the library. */
 val ColorScheme.pages: Color
     get() = surfaceDim
+
+/** The text of a book: softer than the interface on a dark background. */
+val ColorScheme.pageText: Color
+    get() = inverseOnSurface
 
 val InterfaceFont = FontFamily(
     Font(R.font.fira_sans_condensed_regular, FontWeight.Normal),

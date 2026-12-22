@@ -1,8 +1,10 @@
 package com.bookreader.app.library
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -39,13 +42,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bookreader.app.R
-import com.bookreader.app.book.BookError
 import com.bookreader.app.data.BrokenFile
 import com.bookreader.app.data.LibraryBook
 import com.bookreader.app.data.folderName
 import com.bookreader.app.ui.ActionButton
 import com.bookreader.app.ui.BookCover
 import com.bookreader.app.ui.ScreenHeader
+import com.bookreader.app.ui.message
 import java.io.File
 import kotlinx.coroutines.delay
 
@@ -55,6 +58,7 @@ private val Side = 20.dp
 fun LibraryScreen(
     state: LibraryState,
     coverFile: (String) -> File,
+    onOpen: (Long) -> Unit,
     onChooseFolder: () -> Unit,
     onRefresh: () -> Unit,
     contentPadding: PaddingValues,
@@ -79,15 +83,21 @@ fun LibraryScreen(
         ) {
             // Always one item: a list keeps its place by the first visible item, so a notice added as
             // an item of its own would appear above the edge of the screen.
-            item(key = "top", span = { GridItemSpan(maxLineSpan) }) { Top(state, coverFile, onChooseFolder, onRefresh) }
-            items(state.others, key = { it.id }, contentType = { "book" }) { BookCell(it, coverFile) }
+            item(key = "top", span = { GridItemSpan(maxLineSpan) }) { Top(state, coverFile, onOpen, onChooseFolder, onRefresh) }
+            items(state.others, key = { it.id }, contentType = { "book" }) { BookCell(it, coverFile, onOpen) }
         }
     }
 }
 
 /** Everything above the grid: problems, the book being read, or an explanation why there are no books. */
 @Composable
-private fun Top(state: LibraryState, coverFile: (String) -> File, onChooseFolder: () -> Unit, onRefresh: () -> Unit) {
+private fun Top(
+    state: LibraryState,
+    coverFile: (String) -> File,
+    onOpen: (Long) -> Unit,
+    onChooseFolder: () -> Unit,
+    onRefresh: () -> Unit,
+) {
     val folder = state.folder?.let(::folderName).orEmpty()
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         when (state.scan) {
@@ -96,7 +106,7 @@ private fun Top(state: LibraryState, coverFile: (String) -> File, onChooseFolder
             ScanState.IDLE, ScanState.RUNNING -> Unit
         }
         if (state.broken.isNotEmpty()) BrokenFiles(state.broken)
-        if (state.current != null) CurrentBook(state.current, coverFile)
+        if (state.current != null) CurrentBook(state.current, coverFile, onOpen)
         if (state.bookCount == 0 && state.scan == ScanState.IDLE) {
             Column {
                 Text(stringResource(R.string.no_books_title), style = MaterialTheme.typography.titleMedium)
@@ -124,16 +134,18 @@ private fun headerNote(state: LibraryState): String? {
 }
 
 @Composable
-private fun CurrentBook(book: LibraryBook, coverFile: (String) -> File) {
+private fun CurrentBook(book: LibraryBook, coverFile: (String) -> File, onOpen: (Long) -> Unit) {
     Column {
-        Row {
-            Cover(book, coverFile, Modifier.width(126.dp))
+        Row(Modifier.height(IntrinsicSize.Min)) {
+            Cover(book, coverFile, Modifier.width(126.dp).clickable(onClick = { onOpen(book.id) }))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(book.title, maxLines = 4, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
                 Authors(book)
                 Spacer(Modifier.height(14.dp))
                 Text(stringResource(R.string.percent_read, book.percent), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.weight(1f).heightIn(min = 10.dp))
+                ActionButton(stringResource(R.string.continue_reading), { onOpen(book.id) }, Modifier.fillMaxWidth().padding(end = 8.dp))
             }
         }
         Spacer(Modifier.height(20.dp))
@@ -142,8 +154,8 @@ private fun CurrentBook(book: LibraryBook, coverFile: (String) -> File) {
 }
 
 @Composable
-private fun BookCell(book: LibraryBook, coverFile: (String) -> File) {
-    Column {
+private fun BookCell(book: LibraryBook, coverFile: (String) -> File, onOpen: (Long) -> Unit) {
+    Column(Modifier.clickable(onClick = { onOpen(book.id) })) {
         Cover(book, coverFile)
         Spacer(Modifier.height(7.dp))
         Column(Modifier.padding(end = 6.dp)) {
@@ -200,14 +212,6 @@ private fun BrokenFiles(files: List<BrokenFile>) {
         HorizontalDivider()
     }
 }
-
-private val BookError.message: Int
-    get() = when (this) {
-        BookError.DAMAGED -> R.string.error_damaged
-        BookError.PROTECTED -> R.string.error_protected
-        BookError.EMPTY -> R.string.error_empty
-        BookError.TOO_LARGE -> R.string.error_too_large
-    }
 
 @Composable
 private fun Message(title: String, text: String, contentPadding: PaddingValues, action: @Composable () -> Unit) {
