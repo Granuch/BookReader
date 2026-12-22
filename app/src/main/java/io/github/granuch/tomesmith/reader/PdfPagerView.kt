@@ -385,7 +385,10 @@ class PdfPagerView(context: Context) : View(context), Pager {
                 return true
             }
 
-            override fun onDoubleTap(e: MotionEvent): Boolean {
+            // Android calls it a double tap as soon as the finger is down again, but it may be a swipe
+            // right after a tap. Only a finger that is lifted without having moved has tapped.
+            override fun onDoubleTapEvent(e: MotionEvent): Boolean {
+                if (e.actionMasked != MotionEvent.ACTION_UP || decided) return true
                 if (!isCenter(e.x)) return onSingleTapUp(e)
                 val whole = start(index)
                 if (place.zoom > whole.zoom * 1.05f) place = whole else move(place.zoomed((place.zoom * 2.2f).coerceAtMost(MAX_ZOOM), e.x, e.y))
