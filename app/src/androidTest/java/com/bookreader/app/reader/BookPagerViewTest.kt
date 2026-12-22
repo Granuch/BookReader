@@ -156,6 +156,12 @@ class BookPagerViewTest {
         assertAligned(page)
         main { pager.turn(-1) }
         assertAligned(next().first)
+        // Opening right at the far end used to fail only now and then.
+        repeat(5) {
+            main { pager.release() }
+            open(content, content.length - 1)
+            assertAligned(next().first)
+        }
     }
 
     @Test fun picturesComeFromTheBook() {
@@ -177,8 +183,9 @@ class BookPagerViewTest {
     }
 
     private companion object {
-        /** Left edges of the pieces of paragraphs that cross the middle of the screen. */
-        const val EDGES = "[].concat.apply([],[].map.call(document.querySelectorAll('[data-o]'),function(e){return [].slice.call(e.getClientRects())}))" +
-            ".filter(function(r){return r.left<innerWidth/2&&r.right>innerWidth/2}).map(function(r){return r.left}).join()"
+        /** Where the text begins in all paragraphs that cross the middle of the screen. */
+        const val EDGES = "[].concat.apply([],[].map.call(document.querySelectorAll('[data-o]'),function(e){var p=parseFloat(getComputedStyle(e).paddingLeft);" +
+            "return [].map.call(e.getClientRects(),function(r){return [r.left+p,r.right]})}))" +
+            ".filter(function(r){return r[0]<innerWidth/2&&r[1]>innerWidth/2}).map(function(r){return r[0]}).join()"
     }
 }

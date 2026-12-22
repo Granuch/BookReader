@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -53,11 +54,16 @@ import com.bookreader.app.library.LibraryViewModel
 import com.bookreader.app.reader.ReaderScreen
 import com.bookreader.app.reader.ReaderViewModel
 import com.bookreader.app.settings.SettingsScreen
+import com.bookreader.app.stats.StatisticsScreen
+import com.bookreader.app.stats.StatisticsViewModel
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 @Serializable
 private data object LibraryRoute : NavKey
+
+@Serializable
+private data object StatisticsRoute : NavKey
 
 @Serializable
 private data object SettingsRoute : NavKey
@@ -69,6 +75,7 @@ private class Tab(val route: NavKey, @get:DrawableRes val icon: Int, @get:String
 
 private val Tabs = listOf(
     Tab(LibraryRoute, R.drawable.ic_library, R.string.tab_library),
+    Tab(StatisticsRoute, R.drawable.ic_statistics, R.string.tab_statistics),
     Tab(SettingsRoute, R.drawable.ic_settings, R.string.tab_settings),
 )
 
@@ -110,9 +117,18 @@ fun MainScreen(container: AppContainer, firstBook: Long?) {
                 }
                 entry<ReaderRoute> { route ->
                     val model = viewModel { ReaderViewModel(route.bookId, container.opener, container.reading, container.recorder, container.updater::refresh) }
+                    LifecycleResumeEffect(model) {
+                        container.recorder.resumed()
+                        onPauseOrDispose { container.recorder.paused() }
+                    }
                     val state by model.state.collectAsStateWithLifecycle()
                     val page by model.page.collectAsStateWithLifecycle()
                     ReaderScreen(state, page, model::offset, model::onPage, model::onFailure, onBack = { backStack.remove(route) })
+                }
+                entry<StatisticsRoute> {
+                    val model = viewModel { StatisticsViewModel(container.reading, container.library) }
+                    val state by model.state.collectAsStateWithLifecycle()
+                    state?.let { StatisticsScreen(it, container.covers::file, padding) }
                 }
                 entry<SettingsRoute> {
                     val theme by container.settings.theme.collectAsStateWithLifecycle(null)

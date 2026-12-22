@@ -314,19 +314,30 @@ class BookPagerView(context: Context) : FrameLayout(context) {
         }
 
         private fun measure() {
-            web.evaluateJavascript("$PAGE_SCRIPT layoutPages()+','+pages+','+pageOf($anchor)+','+devicePixelRatio") { result ->
+            web.evaluateJavascript("$PAGE_SCRIPT pageWidth+','+pages+','+pageOf($anchor)+','+devicePixelRatio") { result ->
                 if (destroyed) return@evaluateJavascript
                 val numbers = numbers(result, 4) ?: return@evaluateJavascript fail("Part $index was not laid out: $result")
-                // The script has widened the page; scrolling is limited to the old width until it is drawn.
-                whenDrawn {
-                    pageWidth = numbers[0] * numbers[3]
-                    pages = numbers[1].toInt()
-                    page = when {
-                        index < this@BookPagerView.index -> pages - 1
-                        index > this@BookPagerView.index -> 0
-                        else -> numbers[2].toInt().coerceIn(0, pages - 1)
-                    }
-                    web.scrollTo(left(page), 0)
+                pageWidth = numbers[0] * numbers[3]
+                val count = numbers[1].toInt()
+                page = when {
+                    index < this@BookPagerView.index -> count - 1
+                    index > this@BookPagerView.index -> 0
+                    else -> numbers[2].toInt().coerceIn(0, count - 1)
+                }
+                place(count, attempts = 10)
+            }
+        }
+
+        /** Scrolls to the first shown page. The engine may need a moment before it can go that far. */
+        private fun place(count: Int, attempts: Int) {
+            web.scrollTo(left(page), 0)
+            whenDrawn {
+                web.evaluateJavascript("scrollX*devicePixelRatio") { result ->
+                    if (destroyed) return@evaluateJavascript
+                    val reached = abs((result.toDoubleOrNull() ?: 0.0) - left(page)) < 1.5
+                    if (!reached && attempts > 0) return@evaluateJavascript place(count, attempts - 1)
+                    if (!reached) Log.e(TAG, "Page $page of part $index is shifted: $result instead of ${left(page)}")
+                    pages = count
                     onReady(this)
                 }
             }

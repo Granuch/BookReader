@@ -76,6 +76,7 @@ class ReaderViewModel(
     }
 
     override fun onCleared() {
+        recorder.closed()
         (state.value as? ReaderState.Ready)?.book?.close()
     }
 

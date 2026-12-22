@@ -111,6 +111,34 @@ class BookOpenerTest {
         assertNull(database.reading().lastBook())
     }
 
+    @Test fun readingTimeIsSavedOnceForAnInterruptedPage() = runBlocking {
+        val id = addBook()
+        val job = Job()
+        var time = 900_000L * 1_000
+        val recorder = ReadingRecorder(CoroutineScope(Dispatchers.Main + job), database.library(), database.reading(), { time }, { time })
+        withContext(Dispatchers.Main) {
+            recorder.resumed()
+            recorder.pageShown(id, Page(0, 10), 0, 300)
+            time += 10_000
+            recorder.paused()
+            time += 10_000
+            recorder.resumed()
+            time += 5_000
+            recorder.pageShown(id, Page(10, 20), 10, 300)
+            time += 1_000
+            recorder.pageShown(id, Page(20, 30), 20, 300)
+            time += 7_000
+            recorder.closed()
+        }
+        job.children.toList().joinAll()
+        val times = database.reading().readTimes().first().single()
+        // 15 seconds on the first page, 7 on the last; the second was left too quickly.
+        assertEquals(22_000, times.readMs)
+        assertEquals(900_000L * 1_000, times.startedAt)
+        assertEquals(java.time.ZoneId.systemDefault().id, times.zone)
+        assertEquals(listOf(id), database.library().readBooks().first().map { it.id })
+    }
+
     private companion object {
         const val NAME = "opener-test.db"
     }

@@ -30,21 +30,23 @@ data class BrokenFile(val name: String, val path: String, val error: BookError)
 
 data class ReadableFile(val documentId: String, val name: String)
 
+private const val BOOK_COLUMNS = """
+    SELECT b.id, b.title, b.coverFile, b.format, b.status, b.addedAt,
+        (SELECT group_concat(name, ', ') FROM (
+            SELECT a.name AS name FROM book_author ba JOIN author a ON a.id = ba.authorId
+            WHERE ba.bookId = b.id ORDER BY ba.position)) AS authors,
+        p.charOffset AS charOffset, p.bookLength AS length, p.updatedAt AS lastReadAt
+    FROM book b LEFT JOIN reading_position p ON p.bookId = b.id
+"""
+
 @Dao
 interface LibraryDao {
-    @Query(
-        """
-        SELECT b.id, b.title, b.coverFile, b.format, b.status, b.addedAt,
-            (SELECT group_concat(name, ', ') FROM (
-                SELECT a.name AS name FROM book_author ba JOIN author a ON a.id = ba.authorId
-                WHERE ba.bookId = b.id ORDER BY ba.position)) AS authors,
-            p.charOffset AS charOffset, p.bookLength AS length, p.updatedAt AS lastReadAt
-        FROM book b LEFT JOIN reading_position p ON p.bookId = b.id
-        WHERE EXISTS (SELECT 1 FROM book_file f WHERE f.bookId = b.id)
-        ORDER BY COALESCE(p.updatedAt, 0) DESC, b.addedAt DESC, b.title
-        """,
-    )
+    @Query("$BOOK_COLUMNS WHERE EXISTS (SELECT 1 FROM book_file f WHERE f.bookId = b.id) ORDER BY COALESCE(p.updatedAt, 0) DESC, b.addedAt DESC, b.title")
     fun books(): Flow<List<LibraryBook>>
+
+    /** Books with recorded time, also those whose file is gone. */
+    @Query("$BOOK_COLUMNS WHERE EXISTS (SELECT 1 FROM reading_session s WHERE s.bookId = b.id)")
+    fun readBooks(): Flow<List<LibraryBook>>
 
     @Query("SELECT name, path, error FROM book_file WHERE error IS NOT NULL ORDER BY path, name")
     fun brokenFiles(): Flow<List<BrokenFile>>
