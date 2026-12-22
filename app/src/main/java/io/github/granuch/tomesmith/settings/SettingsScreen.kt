@@ -1,0 +1,83 @@
+package io.github.granuch.tomesmith.settings
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import io.github.granuch.tomesmith.R
+import io.github.granuch.tomesmith.ui.ActionButton
+import io.github.granuch.tomesmith.ui.ScreenHeader
+
+@Composable
+fun SettingsScreen(
+    theme: AppTheme,
+    folderName: String?,
+    onTheme: (AppTheme) -> Unit,
+    onChooseFolder: () -> Unit,
+    contentPadding: PaddingValues,
+    backup: @Composable () -> Unit,
+) {
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(contentPadding).padding(horizontal = 20.dp)) {
+        ScreenHeader(stringResource(R.string.tab_settings))
+        SectionTitle(stringResource(R.string.settings_theme))
+        Column(Modifier.selectableGroup()) {
+            for (option in AppTheme.entries) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .selectable(selected = option == theme, role = Role.RadioButton, onClick = { onTheme(option) }),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = option == theme, onClick = null)
+                    Spacer(Modifier.width(14.dp))
+                    Text(stringResource(option.label))
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        HorizontalDivider()
+        SectionTitle(stringResource(R.string.settings_folder))
+        Text(folderName ?: stringResource(R.string.settings_no_folder), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(12.dp))
+        ActionButton(stringResource(R.string.choose_folder), onChooseFolder)
+        Spacer(Modifier.height(24.dp))
+        HorizontalDivider()
+        SectionTitle(stringResource(R.string.settings_backup))
+        backup()
+        Spacer(Modifier.height(20.dp))
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, Modifier.padding(top = 20.dp, bottom = 6.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+}
+
+private val AppTheme.label: Int
+    get() = when (this) {
+        AppTheme.SYSTEM -> R.string.theme_system
+        AppTheme.LIGHT -> R.string.theme_light
+        AppTheme.DARK -> R.string.theme_dark
+    }

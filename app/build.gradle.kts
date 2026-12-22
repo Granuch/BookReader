@@ -21,7 +21,7 @@ val signing: Properties? = properties(rootProject.file("keystore.properties"))?.
 }
 
 android {
-    namespace = "com.bookreader.app"
+    namespace = "io.github.granuch.tomesmith"
     compileSdk {
         version = release(37) {
             minorApiLevel = 1
@@ -29,7 +29,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.bookreader.app"
+        applicationId = "io.github.granuch.tomesmith"
         minSdk = 33
         targetSdk = 37
         versionCode = 1

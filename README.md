@@ -1,4 +1,4 @@
-# BookReader
+# Tomesmith
 
 A personal e-book reader for Android, written in Kotlin with Jetpack Compose.
 
@@ -44,3 +44,7 @@ The tests in `app/src/androidTest` need a device or an emulator and do not run i
 ## Third-party assets
 
 The interface font is Fira Sans Condensed, under the SIL Open Font License. The license text is in `app/src/main/assets/licenses/`.
+
+## License
+
+Tomesmith is free software under the [GNU General Public License, version 3](LICENSE): you may use, study, share and change it, and changed versions that you pass on have to stay under the same license, with their source code.
