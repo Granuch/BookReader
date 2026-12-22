@@ -178,3 +178,23 @@ data class BookmarkEntity(
     val excerpt: String,
     val createdAt: Long,
 )
+
+/**
+ * A piece of the text that the user wants to keep, with an optional [note]. The words are stored as well, so
+ * a quote stays readable without its book. When a newer version of the book does not contain the words any
+ * more, [startOffset] and [endOffset] are the same: the quote has a place, but nothing to mark.
+ */
+@Entity(
+    tableName = "quote",
+    foreignKeys = [ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["bookId"])],
+    indices = [Index("bookId", "startOffset")],
+)
+data class QuoteEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val bookId: Long,
+    val startOffset: Int,
+    val endOffset: Int,
+    val text: String,
+    val note: String?,
+    val createdAt: Long,
+)

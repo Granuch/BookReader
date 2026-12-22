@@ -49,4 +49,23 @@ class NotesDaoTest {
         notes.toggle(bookmark(50), end = 250)
         assertEquals(listOf(50), places())
     }
+
+    private fun quote(note: String?, end: Int = 20) = QuoteEntity(bookId = 7, startOffset = 10, endOffset = end, text = "words", note = note, createdAt = 1)
+
+    @Test fun theSameWordsMakeOneQuoteAndNoNoteIsReplaced() = runBlocking {
+        suspend fun all() = notes.quotes(7).first().map { it.endOffset to it.note }
+        notes.save(quote(null))
+        notes.save(quote(null))
+        notes.save(quote(null, end = 30))
+        assertEquals(listOf(20 to null, 30 to null), all())
+        notes.save(quote("First"))
+        assertEquals(listOf(20 to "First", 30 to null), all())
+        notes.save(quote("Second"))
+        notes.save(quote(null))
+        assertEquals(listOf(20 to "First", 20 to "Second", 30 to null), all().sortedBy { "${it.first}${it.second}" })
+        val id = notes.quotes(7).first().first { it.note == "First" }.id
+        notes.setNote(id, null)
+        notes.removeQuote(id)
+        assertEquals(listOf(20 to "Second", 30 to null), all())
+    }
 }

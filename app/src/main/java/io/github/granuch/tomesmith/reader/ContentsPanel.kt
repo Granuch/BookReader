@@ -41,11 +41,12 @@ import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.book.BookContent
 import io.github.granuch.tomesmith.book.Chapter
 import io.github.granuch.tomesmith.data.BookmarkEntity
+import io.github.granuch.tomesmith.data.QuoteEntity
 import io.github.granuch.tomesmith.ui.MenuButton
 import io.github.granuch.tomesmith.ui.TextTabs
 
 /** The parts of the panel, in the order of their tabs. */
-internal enum class ContentsTab(@get:StringRes val label: Int) { CHAPTERS(R.string.contents), BOOKMARKS(R.string.bookmarks) }
+internal enum class ContentsTab(@get:StringRes val label: Int) { CHAPTERS(R.string.contents), BOOKMARKS(R.string.bookmarks), QUOTES(R.string.quotes) }
 
 /** Every place that can be reached by its name, over the whole page: the chapters and what the user has marked. */
 @Composable
@@ -53,9 +54,9 @@ internal fun ContentsPanel(
     first: ContentsTab,
     book: OpenBook,
     offset: Int,
-    bookmarks: List<BookmarkEntity>,
+    notes: BookNotes,
+    actions: NoteActions,
     onChoose: (Int) -> Unit,
-    onRemoveBookmark: (Long) -> Unit,
     onClose: () -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf(first) }
@@ -74,7 +75,8 @@ internal fun ContentsPanel(
         TextTabs(ContentsTab.entries.map { stringResource(it.label) }, tab.ordinal) { tab = ContentsTab.entries[it] }
         when (tab) {
             ContentsTab.CHAPTERS -> Chapters(book.content.chapters, offset, book.content.length, onChoose)
-            ContentsTab.BOOKMARKS -> Bookmarks(book, bookmarks, onChoose, onRemoveBookmark)
+            ContentsTab.BOOKMARKS -> Bookmarks(book, notes.bookmarks, onChoose, actions::removeBookmark)
+            ContentsTab.QUOTES -> Quotes(book, notes.quotes, onChoose, actions::removeQuote)
         }
     }
 }
@@ -143,6 +145,28 @@ private fun Bookmarks(book: OpenBook, bookmarks: List<BookmarkEntity>, onChoose:
             }
         }
     }
+}
+
+@Composable
+private fun Quotes(book: OpenBook, quotes: List<QuoteEntity>, onChoose: (Int) -> Unit, onRemove: (Long) -> Unit) {
+    if (quotes.isEmpty()) return Nothing(if (book.pdf == null) R.string.no_quotes else R.string.no_quotes_pdf)
+    var asking by rememberSaveable { mutableStateOf<Long?>(null) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues()) {
+        items(quotes, key = { it.id }) { quote ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    modifier = Modifier.weight(1f).clickable { onChoose(quote.startOffset) }.padding(start = 20.dp, top = 12.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Quoted(quote.text, maxLines = 6)
+                    quote.note?.let { Text(it, maxLines = 6, overflow = TextOverflow.Ellipsis) }
+                    PlaceLine(book.content, quote.startOffset)
+                }
+                MenuButton(R.drawable.ic_close, R.string.quote_delete, { if (quote.note == null) onRemove(quote.id) else asking = quote.id })
+            }
+        }
+    }
+    asking?.let { id -> DeleteQuoteDialog(onDelete = { onRemove(id) }, onClose = { asking = null }) }
 }
 
 /** The chapter and the percentage of a place, in quiet letters. */

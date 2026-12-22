@@ -31,6 +31,7 @@ object OldDatabase {
             connection.execSQL("PRAGMA user_version = $version")
             if (version >= 4) connection.execSQL("INSERT INTO book_encoding (bookId, encoding) VALUES (7, 'KOI8')")
             if (version >= 5) connection.execSQL("INSERT INTO version_kept (bookId) VALUES (7)")
+            if (version >= 6) connection.execSQL("INSERT INTO bookmark (id, bookId, charOffset, excerpt, createdAt) VALUES (3, 7, 120, 'Бричка', 13)")
             if (version >= 3) {
                 connection.execSQL("INSERT INTO shelf (id, name) VALUES (5, 'Дача')")
                 connection.execSQL("INSERT INTO shelf_book (shelfId, bookId) VALUES (5, 7)")

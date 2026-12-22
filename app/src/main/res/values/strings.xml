@@ -134,6 +134,25 @@
     <!-- For screen readers. -->
     <string name="bookmark_here">This page has a bookmark</string>
     <string name="page_number">Page %1$d</string>
+    <!-- Opens the bookmarks and quotes of the book. -->
+    <string name="notes">Notes</string>
+    <string name="quotes">Quotes</string>
+    <string name="no_quotes">No quotes yet. Hold a finger on a word, pull the round ends as far as you like, and choose “Quote”.</string>
+    <string name="no_quotes_pdf">The pages of a PDF are pictures, so there are no words to select. Bookmarks work.</string>
+    <!-- What can be done with selected text. The words stand below icons, so they have to be short. -->
+    <string name="quote">Quote</string>
+    <string name="note">Note</string>
+    <string name="copy">Copy</string>
+    <string name="look_up">Look up</string>
+    <string name="share">Share</string>
+    <string name="note_new">New note</string>
+    <string name="note_edit">Your note</string>
+    <string name="note_hint">What do you think about it?</string>
+    <string name="quote_delete">Delete the quote</string>
+    <string name="quote_delete_text">Your note is deleted with it.</string>
+    <string name="look_up_in">Look up in</string>
+    <string name="look_up_nothing">There is no dictionary or translator on this phone that takes words from other apps.</string>
+    <string name="app_did_not_open">This app did not open. Try another one.</string>
     <string name="no_contents">This book has no table of contents.</string>
     <string name="place_in_book">Place in the book</string>
     <!-- Returns to where the reader was before a jump. -->

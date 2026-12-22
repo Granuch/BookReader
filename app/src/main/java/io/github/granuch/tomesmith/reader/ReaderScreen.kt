@@ -42,6 +42,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -64,9 +65,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import io.github.granuch.tomesmith.R
-import io.github.granuch.tomesmith.book.BookText
 import io.github.granuch.tomesmith.book.SearchResult
-import io.github.granuch.tomesmith.data.BookmarkEntity
 import io.github.granuch.tomesmith.settings.TextSettings
 import io.github.granuch.tomesmith.stats.Speed
 import io.github.granuch.tomesmith.ui.ActionButton
@@ -78,9 +77,10 @@ import io.github.granuch.tomesmith.ui.pageText
 import io.github.granuch.tomesmith.ui.pages
 import java.util.Date
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** What is shown over the page. */
-private enum class Overlay { NONE, MENU, TEXT, CONTENTS, BOOKMARKS, NOTE, SEARCH, FOUND }
+private enum class Overlay { NONE, MENU, TEXT, CONTENTS, NOTES, QUOTE, EDITOR, LOOK_UP, NOTE, SEARCH, FOUND }
 
 /** How long the screen stays on without a page turn. After that the phone's own timeout applies. */
 private const val SCREEN_ON_MS = 5 * 60_000L
@@ -100,15 +100,14 @@ fun ReaderScreen(
     onText: ((TextSettings) -> TextSettings) -> Unit,
     onBrightness: (Float?) -> Unit,
     onChooseFont: () -> Unit,
-    bookmarks: List<BookmarkEntity>,
-    onBookmark: (Page, BookText?) -> Unit,
-    onRemoveBookmark: (Long) -> Unit,
+    notes: BookNotes,
+    actions: NoteActions,
     onBack: () -> Unit,
 ) = PageColors(look.text.theme) {
     when (state) {
         ReaderState.Loading -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         is ReaderState.Failed -> Failure(state, onBack)
-        is ReaderState.Ready -> OpenedBook(state, place, speed, look, fontError, fonts, onPage, onJump, onJumpBack, onFailure, onText, onBrightness, onChooseFont, bookmarks, onBookmark, onRemoveBookmark, onBack)
+        is ReaderState.Ready -> OpenedBook(state, place, speed, look, fontError, fonts, onPage, onJump, onJumpBack, onFailure, onText, onBrightness, onChooseFont, notes, actions, onBack)
     }
 }
 
@@ -145,9 +144,8 @@ private fun OpenedBook(
     onText: ((TextSettings) -> TextSettings) -> Unit,
     onBrightness: (Float?) -> Unit,
     onChooseFont: () -> Unit,
-    bookmarks: List<BookmarkEntity>,
-    onBookmark: (Page, BookText?) -> Unit,
-    onRemoveBookmark: (Long) -> Unit,
+    notes: BookNotes,
+    actions: NoteActions,
     onBack: () -> Unit,
 ) {
     val text = look.text
@@ -182,14 +180,35 @@ private fun OpenedBook(
             jump(it.start)
         }
     }
+    var selection by remember { mutableStateOf<Selection?>(null) }
+    BackHandler(enabled = selection != null) { (pager as? BookPagerView)?.clearSelection() }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    /** The words that were selected when a panel was opened over them, and their place. */
+    var selected by rememberSaveable { mutableStateOf("") }
+    var wordsStart by rememberSaveable { mutableIntStateOf(0) }
+    var wordsEnd by rememberSaveable { mutableIntStateOf(0) }
+    /** The quote that was tapped; null while a new one is made. */
+    var quoteId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val quote = notes.quotes.find { it.id == quoteId }
+    val withSelected: ((TextRange, String) -> Unit) -> Unit = { action ->
+        selection?.range?.let { range ->
+            scope.launch {
+                action(range, state.text.text(range.start, range.end))
+                (pager as? BookPagerView)?.clearSelection()
+            }
+        }
+    }
+    val share: (String) -> Unit = { share(context, sharedQuote(it, state.book.title, notes.author)) }
     BackHandler(enabled = overlay != Overlay.NONE && overlay != Overlay.MENU) {
         overlay = if (overlay == Overlay.FOUND) Overlay.SEARCH else Overlay.NONE
     }
-    FullScreen(barsVisible = overlay == Overlay.MENU || overlay == Overlay.CONTENTS || overlay == Overlay.BOOKMARKS || overlay == Overlay.SEARCH, darkPage = isDark(text.theme, isSystemInDarkTheme()))
+    FullScreen(barsVisible = overlay == Overlay.MENU || overlay == Overlay.CONTENTS || overlay == Overlay.NOTES || overlay == Overlay.SEARCH, darkPage = isDark(text.theme, isSystemInDarkTheme()))
     KeepScreenOn(place.page)
-    val bookmarked = hasBookmark(bookmarks, place.page)
+    val bookmarked = hasBookmark(notes.bookmarks, place.page)
     val colors = MaterialTheme.colorScheme
     val style = PageStyle(css(colors.pageText), css(colors.background), css(colors.primary), text)
+    val marks = remember(notes.quotes) { notes.quotes.map { QuoteMark(it.id, TextRange(it.startOffset, it.endOffset), it.note != null) } }
     val latestOnPage by rememberUpdatedState(onPage)
     val latestOnFailure by rememberUpdatedState(onFailure)
     Box(Modifier.fillMaxSize().background(colors.background)) {
@@ -248,7 +267,16 @@ private fun OpenedBook(
                             state.book.content.places[target]?.let(jump)
                         }
                     }
+                    it.onQuote = { id ->
+                        quoteId = id
+                        overlay = Overlay.QUOTE
+                    }
+                    it.onSelection = { now ->
+                        selection = now
+                        if (now != null) overlay = Overlay.NONE
+                    }
                     it.restyle(style)
+                    it.markQuotes(marks)
                     it.mark(if (overlay == Overlay.FOUND) found?.hits.orEmpty() else emptyList(), selectedHit)
                 },
             )
@@ -268,6 +296,36 @@ private fun OpenedBook(
         }
         // Far enough from the edge that the finger does not cover it.
         if (brightness.isSliding) BrightnessMeter(brightness.level ?: 0f, Modifier.align(Alignment.CenterStart).padding(start = 88.dp))
+        selection?.takeIf { it.settled }?.let { now ->
+            SelectionBar(
+                top = now.below,
+                actions = listOf(
+                    PanelAction(R.drawable.ic_quote, R.string.quote) {
+                        actions.saveQuote(now.range, state.text, null)
+                        (pager as? BookPagerView)?.clearSelection()
+                    },
+                    PanelAction(R.drawable.ic_note, R.string.note) {
+                        withSelected { range, words ->
+                            selected = words
+                            wordsStart = range.start
+                            wordsEnd = range.end
+                            // The same words may be a quote already.
+                            quoteId = notes.quotes.find { it.startOffset == range.start && it.endOffset == range.end }?.id
+                            overlay = Overlay.EDITOR
+                        }
+                    },
+                    PanelAction(R.drawable.ic_copy, R.string.copy) { withSelected { _, words -> copy(context, words) } },
+                    PanelAction(R.drawable.ic_look_up, R.string.look_up) {
+                        withSelected { _, words ->
+                            selected = words
+                            overlay = Overlay.LOOK_UP
+                        }
+                    },
+                    PanelAction(R.drawable.ic_share, R.string.share) { withSelected { _, words -> share(words) } },
+                ),
+                modifier = Modifier.align(if (now.below) Alignment.TopCenter else Alignment.BottomCenter),
+            )
+        }
         val ownFont = remember(text.ownFont) { text.ownFont?.let { fonts.ownFile(it.file) } }
         when (overlay) {
             Overlay.NONE, Overlay.FOUND -> Unit
@@ -282,6 +340,39 @@ private fun OpenedBook(
                 },
                 onClose = { overlay = Overlay.NONE },
             )
+            Overlay.QUOTE -> quote?.let {
+                QuotePanel(
+                    quote = it,
+                    text = text,
+                    ownFont = ownFont,
+                    onNote = { overlay = Overlay.EDITOR },
+                    onCopy = {
+                        overlay = Overlay.NONE
+                        copy(context, it.text)
+                    },
+                    onShare = {
+                        overlay = Overlay.NONE
+                        share(it.text)
+                    },
+                    onDelete = {
+                        overlay = Overlay.NONE
+                        actions.removeQuote(it.id)
+                    },
+                    onClose = { overlay = Overlay.NONE },
+                )
+            }
+            Overlay.EDITOR -> if (quoteId == null || quote != null) {
+                NoteEditor(
+                    quoted = quote?.text ?: selected,
+                    note = quote?.note,
+                    onSave = {
+                        overlay = Overlay.NONE
+                        if (quote != null) actions.setNote(quote.id, it) else actions.saveQuote(TextRange(wordsStart, wordsEnd), state.text, it)
+                    },
+                    onClose = { overlay = Overlay.NONE },
+                )
+            }
+            Overlay.LOOK_UP -> LookUpPanel(selected, notes.lookUpApp, actions::usedToLookUp, onClose = { overlay = Overlay.NONE })
             Overlay.NOTE -> NotePanel(
                 note = state.book.content.notes[note].orEmpty(),
                 text = text,
@@ -298,7 +389,7 @@ private fun OpenedBook(
                 Menu(
                     title = state.book.title,
                     bookmarked = bookmarked,
-                    onBookmark = { place.page?.let { onBookmark(it, if (state.book.pdf == null) state.text else null) } },
+                    onBookmark = { place.page?.let { actions.toggleBookmark(it, if (state.book.pdf == null) state.text else null) } },
                     onSearch = if (state.book.pdf == null) ({ overlay = Overlay.SEARCH }) else null,
                     onText = { overlay = Overlay.TEXT },
                     onBack = onBack,
@@ -309,20 +400,24 @@ private fun OpenedBook(
                     onJump = jump,
                     onJumpBack = jumpBack,
                     onContents = { overlay = Overlay.CONTENTS },
-                    onBookmarks = { overlay = Overlay.BOOKMARKS },
+                    onNotes = { overlay = Overlay.NOTES },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
-            Overlay.CONTENTS, Overlay.BOOKMARKS -> ContentsPanel(
-                first = if (overlay == Overlay.CONTENTS) ContentsTab.CHAPTERS else ContentsTab.BOOKMARKS,
+            Overlay.CONTENTS, Overlay.NOTES -> ContentsPanel(
+                first = when {
+                    overlay == Overlay.CONTENTS -> ContentsTab.CHAPTERS
+                    notes.quotes.isEmpty() -> ContentsTab.BOOKMARKS
+                    else -> ContentsTab.QUOTES
+                },
                 book = state.book,
                 offset = place.offset,
-                bookmarks = bookmarks,
+                notes = notes,
+                actions = actions,
                 onChoose = {
                     overlay = Overlay.NONE
                     jump(it)
                 },
-                onRemoveBookmark = onRemoveBookmark,
                 onClose = { overlay = Overlay.NONE },
             )
             Overlay.TEXT -> TextPanel(text, state.book.pdf == null, ownFont, fontError, onText, onChooseFont, brightness, Modifier.align(Alignment.BottomCenter))

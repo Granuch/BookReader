@@ -58,6 +58,7 @@ h2{font-size:1.35em;margin:0 0 .8em}h2+h2{margin-top:-.5em}h3{font-size:1.1em;ma
 .item{text-indent:0;margin-left:1em}.gap{height:1em}.break{break-before:column}
 .image{text-align:center;break-inside:avoid;margin:.5em 0}img{max-width:100%;max-height:92vh}
 a[data-t]{color:${style.accent}}::highlight(found){background-color:${style.accent}40}::highlight(current){background-color:${style.accent};color:${style.background}}
+::highlight(quote){background-color:${style.accent}26}::highlight(noted){background-color:${style.accent}26;text-decoration:underline;text-decoration-color:${style.accent}}
 .note,sup,sub{font-size:.75em;line-height:0}.note{vertical-align:super}
 </style></head><body>${part.html}</body></html>"""
 }
@@ -65,6 +66,9 @@ a[data-t]{color:${style.accent}}::highlight(found){background-color:${style.acce
 /**
  * Finds pages by characters and the other way round. A picture between paragraphs counts as one. The place of a character is taken from its
  * rectangle, because `caretRangeFromPoint` gave wrong answers in the prototype.
+ *
+ * `lettersOn` hands over the letters of a page in lines, for `PageLetters`. A space that the end of a line
+ * swallowed has no place of its own, but it still counts.
  *
  * `pageWidth` is the width that the engine really gave to a column. It differs a little from the
  * width of the screen and from the rounded `clientWidth`, and scrolling by either of those would
@@ -89,9 +93,17 @@ var a=0,b=size(P[l])-1;while(a<b){var c=(a+b)>>1;if(pageIn(P[l],c)>=g)b=c;else a
 window.linksOn=function(g){var r=[],d=devicePixelRatio;[].forEach.call(document.querySelectorAll('a[data-t]'),function(e){[].forEach.call(e.getClientRects(),function(c){
 var x=c.left+scrollX;if(Math.floor((x+1)/S)==g)r.push([e.dataset.t,(x-g*S)*d,c.top*d,(x-g*S+c.width)*d,c.bottom*d])})});return r};
 function letter(o){var p=P[blockAt(o)],left=o-p.dataset.o,t=document.createTreeWalker(p,4),n;while(n=t.nextNode()){if(left<n.length)return [n,left];left-=n.length}return null}
-function range(a){var s=letter(a[0]),e=letter(a[1]-1);if(!s||!e)return null;var r=document.createRange();r.setStart(s[0],s[1]);r.setEnd(e[0],e[1]+1);return r}
-window.mark=function(found,current){if(!window.Highlight||!CSS.highlights)return false;
-var f=function(list,priority){var h=new Highlight();list.map(range).forEach(function(r){if(r)h.add(r)});h.priority=priority;return h};
-CSS.highlights.set('found',f(found,0));CSS.highlights.set('current',f(current,1));return true};
+function near(o,step,last){var l;while(!(l=letter(o))&&o!=last)o+=step;return l}
+function range(a){var s=near(a[0],1,a[1]-1),e=near(a[1]-1,-1,a[0]);if(!s||!e)return null;var r=document.createRange();r.setStart(s[0],s[1]);r.setEnd(e[0],e[1]+1);return r}
+window.mark=function(sets){if(!window.Highlight||!CSS.highlights)return false;
+Object.keys(sets).forEach(function(name,i){var h=new Highlight();sets[name].map(range).forEach(function(r){if(r)h.add(r)});h.priority=i;CSS.highlights.set(name,h)});return true};
+window.lettersOn=function(g){var out=[],d=devicePixelRatio,r=document.createRange();if(!P.length)return out;
+var a=firstOn(g),b=g+1<pages?firstOn(g+1):1/0,px=function(v){return Math.round(v*d*10)/10};
+for(var i=blockAt(a);i<P.length&&+P[i].dataset.o<b;i++){var o=+P[i].dataset.o,run=null,t=document.createTreeWalker(P[i],4),n;
+while(n=t.nextNode()){for(var k=0;k<n.length&&o<b;k++,o++){if(o<a)continue;r.setStart(n,k);r.setEnd(n,k+1);var q=r.getClientRects();q=q[q.length-1];
+if(!q){if(run){run[2]+=n.data[k];run[5].push(run[5][run[5].length-1])}continue}
+var x=px(q.left+scrollX-g*S),y=px(q.top),z=px(q.bottom);
+if(!run||Math.abs(run[3]-y)>1||Math.abs(run[4]-z)>1||x<run[5][run[5].length-1]-2){run=[i,o,'',y,z,[x]];out.push(run)}
+run[2]+=n.data[k];run[5].push(px(q.right+scrollX-g*S))}}}return out};
 })();
 """

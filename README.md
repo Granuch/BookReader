@@ -12,6 +12,7 @@ A free e-book reader for Android: a library that keeps itself in order, comforta
 - **Order.** Group the books by author, series, genre, status or shelves of your own, as covers or as a list, and search in them. A long press opens the page of a book with its annotation and details, where a wrong title, author or series can be corrected without changing the file. When you copy a new version of a book to the phone, Tomesmith offers to delete the old ones.
 - **Moving from FBReader.** The settings can take over how far you are in your books.
 - **Reading.** Pages turn with a tap or a swipe. A page of a PDF can be enlarged with two fingers or a double tap. The font, its size, spacing, margins and colors can be changed, and sliding a finger along the left edge sets the brightness. A table of contents, bookmarks and a slider lead to any place in the book, and one tap leads back.
+- **Quotes and notes.** Hold a finger on a word to select text: keep it as a quote, write a note about it, copy or share it, or look it up in a dictionary or translator that is installed on the phone.
 - **Footnotes, links and search.** Footnotes open over the page. The search lists every place with the words around it and marks them on the page.
 - **Statistics.** Days, weeks, months and years with their books, the hours when you read, and a calendar, measured by the pages that were really read.
 - **Backup.** Once a day the progress, statistics and settings are saved to a folder of your choice; the last ten copies are kept and can be restored.

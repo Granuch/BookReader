@@ -31,6 +31,19 @@ class MigrationTest {
         database.close()
     }
 
+    @Test fun theSixthVersionKeepsTheBookmarksAndLearnsQuotes() = runBlocking {
+        val file = File(directory, "library.db")
+        OldDatabase.create(file, version = 6)
+        val database = AppDatabase.open(context, file.path)
+        assertEquals(listOf(BookmarkEntity(3, 7, 120, "Бричка", 13)), database.notes().bookmarks(7).first())
+        val quote = QuoteEntity(1, 7, 120, 126, "Бричка", "Чья она?", 14)
+        database.notes().save(quote)
+        assertEquals(listOf(quote), database.notes().quotes(7).first())
+        database.library().removeCorrection(7)
+        OldDatabase.check(database, shelves = "5")
+        database.close()
+    }
+
     @Test fun theFifthVersionKeepsTheKeptVersionsAndLearnsBookmarks() = runBlocking {
         val file = File(directory, "library.db")
         OldDatabase.create(file, version = 5)

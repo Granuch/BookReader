@@ -4,6 +4,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
@@ -290,14 +291,9 @@ class BookPagerViewTest {
         assertEquals(36, hits.size)
         open(content, 0)
         val first = next().first
-        fun marked(name: String): List<String> {
-            val answer = LinkedBlockingQueue<String>()
-            main { (pager.getChildAt(pager.childCount - 1) as WebView).evaluateJavascript("[].concat(Array.from(CSS.highlights.get('$name')||[]).map(String))") { answer += it } }
-            return JSONArray(answer.poll(20, TimeUnit.SECONDS)).let { list -> List(list.length()) { list.getString(it) } }
-        }
         main { pager.mark(hits, 1) }
-        assertEquals(List(12) { "и бричка медленно кат" }, marked("found"))
-        assertEquals(listOf("и бричка медленно кат"), marked("current"))
+        assertEquals(List(12) { "и бричка медленно кат" }, highlighted("found"))
+        assertEquals(listOf("и бричка медленно кат"), highlighted("current"))
         // A part that is laid out later is marked as well.
         main {
             pager.mark(hits, 30)
@@ -306,14 +302,149 @@ class BookPagerViewTest {
         val page = next().first
         assertTrue(hits[30].start in page.start until page.end)
         assertAligned(page)
-        assertEquals(12, marked("found").size)
-        assertEquals(1, marked("current").size)
+        assertEquals(12, highlighted("found").size)
+        assertEquals(1, highlighted("current").size)
         main {
             pager.mark(emptyList(), -1)
             pager.goTo(0)
         }
         assertEquals(first, next().first)
-        assertEquals(0, marked("found").size)
+        assertEquals(0, highlighted("found").size)
+    }
+
+    private inner class Finger(private var x: Float, private var y: Float) {
+        private val start = SystemClock.uptimeMillis()
+
+        init {
+            send(MotionEvent.ACTION_DOWN)
+        }
+
+        private fun send(action: Int) = main {
+            val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, x, y, 0)
+            pager.dispatchTouchEvent(event)
+            event.recycle()
+        }
+
+        fun moveTo(x: Float, y: Float) {
+            val (fromX, fromY) = this.x to this.y
+            for (i in 1..5) {
+                this.x = fromX + (x - fromX) * i / 5
+                this.y = fromY + (y - fromY) * i / 5
+                send(MotionEvent.ACTION_MOVE)
+            }
+        }
+
+        fun lift() = send(MotionEvent.ACTION_UP)
+    }
+
+    private class Found(val range: TextRange, val left: Float, val top: Float, val right: Float, val bottom: Float) {
+        val x = (left + right) / 2
+        val y = (top + bottom) / 2
+    }
+
+    /** All places of [word] on the screen, measured by the page in its own way. */
+    private fun find(word: String): List<Found> {
+        val answer = LinkedBlockingQueue<String>()
+        main { (pager.getChildAt(pager.childCount - 1) as WebView).evaluateJavascript(WORDS.replace("WORD", word)) { answer += it } }
+        val list = JSONArray(answer.poll(20, TimeUnit.SECONDS))
+        val density = activity.resources.displayMetrics.density
+        return List(list.length()) { i ->
+            val place = list.getJSONArray(i)
+            fun side(n: Int) = place.getDouble(n).toFloat() * density
+            Found(TextRange(place.getInt(0), place.getInt(0) + word.length), side(1), side(2), side(3), side(4))
+        }
+    }
+
+    private val selections = LinkedBlockingQueue<List<Selection>>()
+
+    /** The next selection that no finger is changing any more; null when it was taken away. */
+    private fun settled(): Selection? {
+        while (true) {
+            val selection = requireNotNull(selections.poll(20, TimeUnit.SECONDS)) { "Nothing was selected" }.firstOrNull() ?: return null
+            if (selection.settled) return selection
+        }
+    }
+
+    private fun hold(x: Float, y: Float) = Finger(x, y).also { SystemClock.sleep(ViewConfiguration.getLongPressTimeout() + 250L) }
+
+    @Test fun aHeldFingerSelectsAWordAndItsEndsCanBePulled() {
+        val content = text(parts = 1, paragraphs = 30)
+        val text = BookText(content)
+        open(content, 0)
+        val page = next().first
+        main { pager.onSelection = { selections += listOfNotNull(it) } }
+        val word = find("бричка")[1]
+        hold(word.x, word.y).lift()
+        assertEquals(word.range, settled()!!.range)
+
+        val last = find("мельницу")[2]
+        val radius = 9 * activity.resources.displayMetrics.density
+        Finger(word.right, word.bottom + radius).run {
+            moveTo(last.right, last.bottom + radius)
+            lift()
+        }
+        val longer = settled()!!.range
+        assertEquals(TextRange(word.range.start, last.range.end), longer)
+        val words = runBlocking { text.text(longer.start, longer.end) }
+        assertTrue(words, words.startsWith("бричка медленно катилась") && words.endsWith("за далёкую мельницу") && words.lines().size == 2)
+
+        // Beside the text a tap only takes the selection away, also where it would turn the page.
+        Finger(pager.width - 10f, 10f).lift()
+        assertEquals(null, settled())
+        assertEquals("The page was turned", null, shown.poll(500, TimeUnit.MILLISECONDS))
+        Finger(pager.width - 10f, 10f).lift()
+        assertEquals(page.end, next().first.start)
+    }
+
+    @Test fun aSelectionGoesOnOverTheNextPartAndBecomesAQuote() {
+        // Two short parts, a page each.
+        val content = text(parts = 2, paragraphs = 3)
+        open(content, 0)
+        val first = next().first
+        assertEquals(content.parts[1].start, first.end)
+        main { pager.onSelection = { selections += listOfNotNull(it) } }
+        val word = find("солнце").last()
+        hold(word.x, word.y).run {
+            moveTo(pager.width - 5f, pager.height - 5f)
+            val (second, turned) = next()
+            assertEquals(first.end to true, second.start to turned)
+            assertEquals("One page is enough for a finger that does not move", null, shown.poll(1_200, TimeUnit.MILLISECONDS))
+            val end = find("холмам").first()
+            moveTo(end.x, end.y)
+            SystemClock.sleep(100)
+            lift()
+            val range = settled()!!.range
+            assertEquals(TextRange(word.range.start, end.range.end), range)
+
+            val tapped = LinkedBlockingQueue<Long>()
+            main {
+                pager.clearSelection()
+                pager.onQuote = { tapped += it }
+                pager.onCenterTap = { tapped += -1L }
+                pager.markQuotes(listOf(QuoteMark(5, range, noted = false), QuoteMark(6, TextRange(end.range.start, end.range.end), noted = true)))
+            }
+            assertEquals(listOf(runBlocking { BookText(content).text(first.end, end.range.end) }.replace("\n", "")), highlighted("quote"))
+            assertEquals(listOf("холмам"), highlighted("noted"))
+            main { pager.goTo(second.start) }
+            next()
+            SystemClock.sleep(300)
+            val middle = find("холмам").first()
+            val x = middle.x.coerceIn(pager.width * 0.35f, pager.width * 0.65f)
+            Finger(x, middle.y).lift()
+            Finger(pager.width / 2f, pager.height - 20f).lift()
+            assertEquals(if (x in middle.left..middle.right) 6L else 5L, tapped.poll(5, TimeUnit.SECONDS))
+            assertEquals("Beside the quote the menu opens", -1L, tapped.poll(5, TimeUnit.SECONDS))
+        }
+        main { pager.turn(-1) }
+        next()
+        assertEquals("The quote begins in the part before", 1, highlighted("quote").size)
+        assertTrue(highlighted("quote").single().startsWith("солнце"))
+    }
+
+    private fun highlighted(name: String): List<String> {
+        val answer = LinkedBlockingQueue<String>()
+        main { (pager.getChildAt(pager.childCount - 1) as WebView).evaluateJavascript("Array.from(CSS.highlights.get('$name')||[]).map(String)") { answer += it } }
+        return JSONArray(answer.poll(20, TimeUnit.SECONDS)).let { list -> List(list.length()) { list.getString(it) } }
     }
 
     @Test fun slidingAlongTheLeftEdgeDoesNotTurnPages() {
@@ -471,6 +602,11 @@ class BookPagerViewTest {
     }
 
     private companion object {
+        const val WORDS = "[].concat.apply([],[].map.call(document.querySelectorAll('[data-o]'),function(e){var out=[],at=-1,t=document.createTreeWalker(e,4),n,o=+e.dataset.o;" +
+            "while(n=t.nextNode()){while((at=n.data.indexOf('WORD',at+1))>=0){var r=document.createRange();r.setStart(n,at);r.setEnd(n,at+4);r=r.getBoundingClientRect();" +
+            "var q=document.createRange();q.setStart(n,at);q.setEnd(n,at+'WORD'.length);q=q.getClientRects();q.length==1&&r.left>=0&&r.right<=innerWidth&&out.push([o+at,r.left,r.top,q[0].right,r.bottom])}" +
+            "o+=n.length}return out}))"
+
         const val LINKS = "[].map.call(document.querySelectorAll('a[data-t]'),function(e){var r=e.getClientRects()[0];return [e.dataset.t,r.left,r.top,r.width,r.height]})" +
             ".filter(function(r){return r[1]>=0&&r[1]<innerWidth})"
 
