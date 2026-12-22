@@ -99,6 +99,9 @@
     <string name="text_margins">Margins</string>
     <string name="text_justify">Straight right edge</string>
     <string name="text_hyphens">Hyphenation</string>
+    <string name="brightness">Brightness</string>
+    <string name="brightness_phone">Same brightness as the phone</string>
+    <string name="brightness_hint">Slide up or down along the left edge of the page to change it.</string>
     <string name="text_animation">Slide pages</string>
     <!-- For screen readers, for example "Size: less". -->
     <string name="less">%1$s: less</string>

@@ -81,7 +81,7 @@ private const val SCREEN_ON_MS = 5 * 60_000L
 fun ReaderScreen(
     state: ReaderState,
     place: Place,
-    text: TextSettings,
+    look: Look,
     @StringRes fontError: Int?,
     fonts: FontStore,
     onPage: (Page, Boolean) -> Unit,
@@ -89,13 +89,14 @@ fun ReaderScreen(
     onJumpBack: () -> Int?,
     onFailure: () -> Unit,
     onText: ((TextSettings) -> TextSettings) -> Unit,
+    onBrightness: (Float?) -> Unit,
     onChooseFont: () -> Unit,
     onBack: () -> Unit,
-) = PageColors(text.theme) {
+) = PageColors(look.text.theme) {
     when (state) {
         ReaderState.Loading -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         is ReaderState.Failed -> Failure(state, onBack)
-        is ReaderState.Ready -> OpenedBook(state, place, text, fontError, fonts, onPage, onJump, onJumpBack, onFailure, onText, onChooseFont, onBack)
+        is ReaderState.Ready -> OpenedBook(state, place, look, fontError, fonts, onPage, onJump, onJumpBack, onFailure, onText, onBrightness, onChooseFont, onBack)
     }
 }
 
@@ -121,7 +122,7 @@ private fun Failure(state: ReaderState.Failed, onBack: () -> Unit) {
 private fun OpenedBook(
     state: ReaderState.Ready,
     place: Place,
-    text: TextSettings,
+    look: Look,
     @StringRes fontError: Int?,
     fonts: FontStore,
     onPage: (Page, Boolean) -> Unit,
@@ -129,10 +130,15 @@ private fun OpenedBook(
     onJumpBack: () -> Int?,
     onFailure: () -> Unit,
     onText: ((TextSettings) -> TextSettings) -> Unit,
+    onBrightness: (Float?) -> Unit,
     onChooseFont: () -> Unit,
     onBack: () -> Unit,
 ) {
+    val text = look.text
     var overlay by rememberSaveable { mutableStateOf(Overlay.NONE) }
+    val resolver = LocalContext.current.contentResolver
+    val brightness = remember { BrightnessControl(look.brightness, { phoneBrightness(resolver) }, onBrightness) }
+    ScreenBrightness(brightness.level)
     /** The name of the footnote that is shown. */
     var note by rememberSaveable { mutableStateOf("") }
     val words = rememberTextFieldState()
@@ -179,6 +185,7 @@ private fun OpenedBook(
                     BookPagerView(context).apply {
                         this.onPage = { shown, turned -> latestOnPage(shown, turned) }
                         this.onFailure = { latestOnFailure() }
+                        this.onEdgeSlide = brightness::slide
                         this.fonts = fonts::open
                         open(state.book, style, place.offset)
                         pager = this
@@ -218,6 +225,8 @@ private fun OpenedBook(
                 }
             }
         }
+        // Far enough from the edge that the finger does not cover it.
+        if (brightness.isSliding) BrightnessMeter(brightness.level ?: 0f, Modifier.align(Alignment.CenterStart).padding(start = 88.dp))
         val ownFont = remember(text.ownFont) { text.ownFont?.let { fonts.ownFile(it.file) } }
         when (overlay) {
             Overlay.NONE, Overlay.FOUND -> Unit
@@ -265,7 +274,7 @@ private fun OpenedBook(
                 },
                 onClose = { overlay = Overlay.NONE },
             )
-            Overlay.TEXT -> TextPanel(text, ownFont, fontError, onText, onChooseFont, Modifier.align(Alignment.BottomCenter))
+            Overlay.TEXT -> TextPanel(text, ownFont, fontError, onText, onChooseFont, brightness, Modifier.align(Alignment.BottomCenter))
         }
     }
 }

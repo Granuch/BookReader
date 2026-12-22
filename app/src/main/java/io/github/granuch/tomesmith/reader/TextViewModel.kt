@@ -14,13 +14,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** The look of the text, changed from the panel in the reader. */
+/** [brightness] is null for the brightness of the phone. */
+data class Look(val text: TextSettings, val brightness: Float?)
+
+/** The look of the page, changed in the reader. */
 class TextViewModel(private val settings: SettingsStore, private val fonts: FontStore) : ViewModel() {
     /** Null until the settings have arrived from the disk. */
-    val text: StateFlow<TextSettings?> = settings.text.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val look: StateFlow<Look?> = combine(settings.text, settings.brightness, ::Look).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _fontError = MutableStateFlow<Int?>(null)
 
@@ -31,6 +35,10 @@ class TextViewModel(private val settings: SettingsStore, private val fonts: Font
     fun change(change: (TextSettings) -> TextSettings) {
         _fontError.value = null
         viewModelScope.launch { settings.updateText(change) }
+    }
+
+    fun setBrightness(level: Float?) {
+        viewModelScope.launch { settings.setBrightness(level) }
     }
 
     fun addFont(uri: Uri) {

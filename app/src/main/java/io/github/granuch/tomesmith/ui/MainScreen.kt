@@ -161,24 +161,25 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     }
                     val state by model.state.collectAsStateWithLifecycle()
                     val place by model.place.collectAsStateWithLifecycle()
-                    val look = viewModel { TextViewModel(container.settings, container.fonts) }
-                    val text by look.text.collectAsStateWithLifecycle()
-                    val fontError by look.fontError.collectAsStateWithLifecycle()
+                    val lookModel = viewModel { TextViewModel(container.settings, container.fonts) }
+                    val look by lookModel.look.collectAsStateWithLifecycle()
+                    val fontError by lookModel.fontError.collectAsStateWithLifecycle()
                     val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file: Uri? ->
-                        if (file != null) look.addFont(file)
+                        if (file != null) lookModel.addFont(file)
                     }
-                    text?.let {
+                    look?.let {
                         ReaderScreen(
                             state = state,
                             place = place,
-                            text = it,
+                            look = it,
                             fontError = fontError,
                             fonts = container.fonts,
                             onPage = model::onPage,
                             onJump = model::jump,
                             onJumpBack = model::jumpBack,
                             onFailure = model::onFailure,
-                            onText = look::change,
+                            onText = lookModel::change,
+                            onBrightness = lookModel::setBrightness,
                             // Many file managers do not know the type of a font, so every file is offered.
                             onChooseFont = { fontPicker.launch(arrayOf("*/*")) },
                             onBack = { backStack.remove(route) },
