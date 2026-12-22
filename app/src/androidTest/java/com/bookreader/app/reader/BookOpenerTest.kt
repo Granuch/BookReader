@@ -39,10 +39,11 @@ class BookOpenerTest {
     private val folder = FakeFolder()
     private var allowed = true
     private val access = object : FolderAccess {
-        override fun keep(folder: String) = Unit
+        override fun keep(folder: String, write: Boolean) = Unit
         override fun release(folder: String) = Unit
-        override fun has(folder: String) = allowed
+        override fun has(folder: String, write: Boolean) = allowed
         override fun open(folder: String): BookFolder = this@BookOpenerTest.folder
+        override fun openForBackup(folder: String) = error("Not used")
     }
     private val fb2 = Fb2Parser { Xml.newPullParser() }
     private val opener = BookOpener(database.library(), settings, access, fb2, EpubParser(), File(directory, "reader"))

@@ -28,6 +28,8 @@ data class LibraryBook(
 
 data class BrokenFile(val name: String, val path: String, val error: BookError)
 
+data class BookCoverFile(val id: Long, val coverFile: String)
+
 data class ReadableFile(val documentId: String, val name: String)
 
 private const val BOOK_COLUMNS = """
@@ -62,6 +64,9 @@ interface LibraryDao {
 
     @Query("SELECT * FROM book WHERE contentHash = :hash")
     suspend fun bookByHash(hash: String): BookEntity?
+
+    @Query("SELECT id, coverFile FROM book WHERE coverFile IS NOT NULL")
+    suspend fun covers(): List<BookCoverFile>
 
     @Query("SELECT id FROM book WHERE metadataVersion < :version")
     suspend fun booksWithOldMetadata(version: Int): List<Long>

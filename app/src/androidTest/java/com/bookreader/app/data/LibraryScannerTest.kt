@@ -129,6 +129,25 @@ class LibraryScannerTest {
         assertEquals(3, folder.opened)
     }
 
+    @Test fun aMissingCoverIsExtractedAgain() {
+        val picture = java.io.ByteArrayOutputStream().also {
+            android.graphics.Bitmap.createBitmap(20, 30, android.graphics.Bitmap.Config.ARGB_8888).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }.toByteArray()
+        val data = java.util.Base64.getEncoder().encodeToString(picture)
+        folder.put(
+            "1", "a.fb2",
+            "<FictionBook xmlns:l=\"x\"><description><title-info><book-title>A</book-title><coverpage><image l:href=\"#c\"/></coverpage></title-info></description>" +
+                "<body><section><p>A</p></section></body><binary id=\"c\">$data</binary></FictionBook>",
+        )
+        scan()
+        val cover = File(File(directory, "covers"), books().single().coverFile!!)
+        assertTrue(cover.delete())
+        scan()
+        assertTrue(cover.exists())
+        scan()
+        assertEquals(2, folder.opened)
+    }
+
     @Test fun sameBookTwiceIsShownOnce() {
         folder.put("1", "a.fb2", fb2("Степь"))
         folder.put("2", "b.fb2", fb2("Степь"), path = "Copy")

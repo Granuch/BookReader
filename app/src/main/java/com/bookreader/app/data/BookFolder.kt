@@ -69,25 +69,36 @@ class SafBookFolder(private val resolver: ContentResolver, private val tree: Uri
 /** Android's permission to read a folder, which survives restarts until the user revokes it. */
 interface FolderAccess {
     /** Keeps the access that the folder picker has just given. */
-    fun keep(folder: String)
+    fun keep(folder: String, write: Boolean = false)
 
     fun release(folder: String)
 
-    fun has(folder: String): Boolean
+    fun has(folder: String, write: Boolean = false): Boolean
 
     fun open(folder: String): BookFolder
+
+    fun openForBackup(folder: String): BackupFolder
 }
 
 class SafFolderAccess(private val resolver: ContentResolver) : FolderAccess {
-    override fun keep(folder: String) = resolver.takePersistableUriPermission(folder.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    override fun keep(folder: String, write: Boolean) = resolver.takePersistableUriPermission(folder.toUri(), if (write) READ or WRITE else READ)
 
     override fun release(folder: String) {
-        if (has(folder)) resolver.releasePersistableUriPermission(folder.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val held = resolver.persistedUriPermissions.firstOrNull { it.uri == folder.toUri() } ?: return
+        resolver.releasePersistableUriPermission(held.uri, (if (held.isReadPermission) READ else 0) or (if (held.isWritePermission) WRITE else 0))
     }
 
-    override fun has(folder: String): Boolean = resolver.persistedUriPermissions.any { it.uri == folder.toUri() && it.isReadPermission }
+    override fun has(folder: String, write: Boolean): Boolean =
+        resolver.persistedUriPermissions.any { it.uri == folder.toUri() && it.isReadPermission && (it.isWritePermission || !write) }
 
     override fun open(folder: String): BookFolder = SafBookFolder(resolver, folder.toUri())
+
+    override fun openForBackup(folder: String): BackupFolder = SafBackupFolder(resolver, folder.toUri())
+
+    private companion object {
+        const val READ = Intent.FLAG_GRANT_READ_URI_PERMISSION
+        const val WRITE = Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+    }
 }
 
 /** The folder as the user knows it, for example "Books/Classics". */

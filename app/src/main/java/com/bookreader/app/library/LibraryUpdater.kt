@@ -53,7 +53,7 @@ class LibraryUpdater(
             access.keep(folder)
             val old = settings.folder.first()
             settings.setFolder(folder)
-            if (old != null && old != folder) access.release(old)
+            if (old != null && old != folder && old != settings.backupFolder.first()) access.release(old)
             scan()
         }
     }
