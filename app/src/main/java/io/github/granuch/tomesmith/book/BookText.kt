@@ -48,45 +48,9 @@ class BookText(private val content: BookContent) {
         )
     }
 
-    /** The text in the form in which it is compared. */
-    private class Folded(source: String) {
-        val text: String
-
-        /** Where every character comes from; null when none was left out. */
-        private val places: IntArray?
-
-        init {
-            val out = StringBuilder(source.length)
-            var kept = IntArray(0)
-            var skipped = false
-            source.forEachIndexed { i, c ->
-                if (c == SOFT_HYPHEN || c == STRESS) {
-                    if (!skipped) kept = IntArray(source.length) { it }
-                    skipped = true
-                } else {
-                    if (skipped) kept[out.length] = i
-                    out.append(fold(c))
-                }
-            }
-            text = out.toString()
-            places = if (skipped) kept else null
-        }
-
-        fun original(index: Int) = places?.get(index) ?: index
-
-        private fun fold(c: Char): Char = when (val small = c.lowercaseChar()) {
-            '\u0451' -> '\u0435'
-            '\u00A0', '\u202F' -> ' '
-            '\u2019' -> '\''
-            else -> small
-        }
-    }
-
     private companion object {
         const val BEFORE = 40
         const val AFTER = 80
-        const val SOFT_HYPHEN = '\u00AD'
-        const val STRESS = '\u0301'
 
         /** Relies on the form that [ContentBuilder] writes. */
         fun blocks(html: String): List<Block> {
@@ -134,3 +98,43 @@ class BookText(private val content: BookContent) {
         }
     }
 }
+
+/** The text in the form in which it is compared. */
+private class Folded(source: String) {
+    val text: String
+
+    /** Where every character comes from; null when none was left out. */
+    private val places: IntArray?
+
+    init {
+        val out = StringBuilder(source.length)
+        var kept = IntArray(0)
+        var skipped = false
+        source.forEachIndexed { i, c ->
+            if (c == SOFT_HYPHEN || c == STRESS) {
+                if (!skipped) kept = IntArray(source.length) { it }
+                skipped = true
+            } else {
+                if (skipped) kept[out.length] = i
+                out.append(fold(c))
+            }
+        }
+        text = out.toString()
+        places = if (skipped) kept else null
+    }
+
+    fun original(index: Int) = places?.get(index) ?: index
+
+    private fun fold(c: Char): Char = when (val small = c.lowercaseChar()) {
+        '\u0451' -> '\u0435'
+        '\u00A0', '\u202F' -> ' '
+        '\u2019' -> '\''
+        else -> small
+    }
+}
+
+private const val SOFT_HYPHEN = '\u00AD'
+private const val STRESS = '\u0301'
+
+/** Texts that differ only in case, the dots of the Russian letter yo or invisible signs become the same. */
+internal fun folded(text: String): String = Folded(text).text

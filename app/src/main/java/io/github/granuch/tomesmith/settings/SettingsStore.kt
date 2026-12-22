@@ -22,6 +22,13 @@ import org.json.JSONObject
 
 enum class AppTheme { SYSTEM, LIGHT, DARK }
 
+enum class LibraryGroup { ALL, AUTHORS, SERIES, STATUS }
+
+enum class BookOrder { RECENT, ADDED, TITLE, AUTHOR }
+
+/** How the library is shown; [list] means lines instead of covers. */
+data class LibraryView(val group: LibraryGroup = LibraryGroup.ALL, val order: BookOrder = BookOrder.RECENT, val list: Boolean = false)
+
 class SettingsStore(private val store: DataStore<Preferences>) {
     /** Address of the folder with the books, or null until the user has chosen one. */
     val folder: Flow<String?> = store.data.map { it[FOLDER] }.distinctUntilChanged()
@@ -32,6 +39,8 @@ class SettingsStore(private val store: DataStore<Preferences>) {
 
     /** From 0 to 1 while reading, or null for the brightness of the phone. It belongs to this screen, so it is not in a backup. */
     val brightness: Flow<Float?> = store.data.map { it[BRIGHTNESS] }.distinctUntilChanged()
+
+    val library: Flow<LibraryView> = store.data.map(::readLibrary).distinctUntilChanged()
 
     val backupFolder: Flow<String?> = store.data.map { it[BACKUP_FOLDER] }.distinctUntilChanged()
 
@@ -47,6 +56,20 @@ class SettingsStore(private val store: DataStore<Preferences>) {
 
     suspend fun setBrightness(level: Float?) {
         store.edit { if (level == null) it.remove(BRIGHTNESS) else it[BRIGHTNESS] = level }
+    }
+
+    suspend fun updateLibrary(change: (LibraryView) -> LibraryView) {
+        store.edit {
+            val view = change(readLibrary(it))
+            it[LIBRARY_GROUP] = view.group.name
+            it[LIBRARY_ORDER] = view.order.name
+            it[LIBRARY_LIST] = view.list
+        }
+    }
+
+    private fun readLibrary(settings: Preferences): LibraryView {
+        val default = LibraryView()
+        return LibraryView(settings.enum(LIBRARY_GROUP, default.group), settings.enum(LIBRARY_ORDER, default.order), settings[LIBRARY_LIST] ?: default.list)
     }
 
     /** The time belongs to the folder: a new folder has no backup yet. */
@@ -100,7 +123,11 @@ class SettingsStore(private val store: DataStore<Preferences>) {
     /** Settings that make sense on another phone. Folders and font files do not. */
     suspend fun export(): JSONObject {
         val text = text.first()
+        val library = library.first()
         return JSONObject()
+            .put("libraryGroup", library.group.name)
+            .put("libraryOrder", library.order.name)
+            .put("libraryList", library.list)
             .put("theme", theme.first().name)
             .put("font", text.font.name)
             .put("size", text.size)
@@ -115,6 +142,13 @@ class SettingsStore(private val store: DataStore<Preferences>) {
     /** What is missing in [saved], for example because the backup is older, keeps its current value. */
     suspend fun import(saved: JSONObject) {
         AppTheme.entries.find { it.name == saved.optString("theme") }?.let { setTheme(it) }
+        updateLibrary { now ->
+            LibraryView(
+                group = LibraryGroup.entries.find { it.name == saved.optString("libraryGroup") } ?: now.group,
+                order = BookOrder.entries.find { it.name == saved.optString("libraryOrder") } ?: now.order,
+                list = saved.optBoolean("libraryList", now.list),
+            )
+        }
         updateText { now ->
             now.copy(
                 font = TextFont.entries.find { it.name == saved.optString("font") } ?: now.font,
@@ -144,6 +178,9 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         private val JUSTIFY = booleanPreferencesKey("justify")
         private val HYPHENS = booleanPreferencesKey("hyphens")
         private val PAGE_THEME = stringPreferencesKey("pageTheme")
+        private val LIBRARY_GROUP = stringPreferencesKey("libraryGroup")
+        private val LIBRARY_ORDER = stringPreferencesKey("libraryOrder")
+        private val LIBRARY_LIST = booleanPreferencesKey("libraryList")
         private val BRIGHTNESS = floatPreferencesKey("brightness")
         private val ANIMATION = booleanPreferencesKey("animation")
 

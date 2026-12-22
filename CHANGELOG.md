@@ -2,6 +2,13 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Library
+- Group the books by author, series or status, as covers or as a list. A long list of authors has an alphabet at the side.
+- Search by title, author and series, and choose the order of the books.
+- Hold a finger on a book to mark it as planned, reading, finished or dropped.
+
 ## [0.1.0] - 2026-12-22
 
 The first version: a library and a reader for FB2 and EPUB books.

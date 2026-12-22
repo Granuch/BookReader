@@ -19,6 +19,27 @@
     <string name="no_books_text">There are no FB2 or EPUB files in the folder “%1$s”. Add some, or choose another folder in the settings.</string>
     <string name="percent_read">%1$d%% read</string>
 
+    <string name="library_search">Title, author or series</string>
+    <string name="library_order">Order of the books</string>
+    <string name="library_as_list">Show as a list</string>
+    <string name="library_as_covers">Show as covers</string>
+    <string name="library_nothing">No book matches these words.</string>
+    <string name="group_all">All</string>
+    <string name="group_authors">Authors</string>
+    <string name="group_series">Series</string>
+    <string name="group_status">Status</string>
+    <string name="order_recent">Read last</string>
+    <string name="order_added">Added last</string>
+    <string name="order_title">Title</string>
+    <string name="order_author">Author</string>
+    <string name="author_unknown">Unknown author</string>
+    <string name="series_none">Not in a series</string>
+    <!-- For example "Discworld, 5". -->
+    <string name="series_number">%1$s, %2$s</string>
+    <string name="status_planned">Planned</string>
+    <string name="status_reading">Reading</string>
+    <string name="status_dropped">Dropped</string>
+
     <string name="continue_reading">Continue</string>
 
     <string name="open_failed">The book did not open</string>
