@@ -14,11 +14,16 @@ import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.CoverStore
 import io.github.granuch.tomesmith.data.FakeFolder
 import io.github.granuch.tomesmith.data.FolderAccess
+import io.github.granuch.tomesmith.data.ForeignProgress
 import io.github.granuch.tomesmith.data.LibraryScanner
 import io.github.granuch.tomesmith.data.OwnBooks
+import io.github.granuch.tomesmith.data.ReadingPositionEntity
+import io.github.granuch.tomesmith.library.ProgressTransfer
+import io.github.granuch.tomesmith.library.TransferPlan
 import io.github.granuch.tomesmith.settings.SettingsStore
 import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -87,6 +92,26 @@ class BookOpenerTest {
         val id = addBook()
         database.library().saveCorrection(BookCorrectionEntity(id, title = "Better"))
         opener.open(id).use { assertEquals("Better", it.title) }
+    }
+
+    @Test fun progressOfAnotherReaderIsTakenOver() = runBlocking {
+        val id = addBook()
+        fun sha1() = MessageDigest.getInstance("SHA-1").digest(folder.files.getValue("1").second).toHexString()
+        val hash = sha1()
+        val transfer = ProgressTransfer(database.library(), database.reading(), opener)
+        assertEquals("Another book", TransferPlan(emptyList(), 0), transfer.prepare(listOf(ForeignProgress("0".repeat(40), 1, 2, 9))) { _, _ -> })
+
+        val plan = transfer.prepare(listOf(ForeignProgress(hash, 3, 5, 9))) { _, _ -> }
+        assertEquals(listOf(Triple("Book", 0, 60)), plan.books.map { Triple(it.title, it.from, it.to) })
+        assertNull("Looking changes nothing", database.reading().position(id))
+        transfer.apply(plan)
+        assertEquals(ReadingPositionEntity(id, 3, 5, 9), database.reading().position(id))
+        assertEquals(BookStatus.READING, database.library().book(id)?.status)
+
+        folder.put("1", "a.fb2", "not a book")
+        assertEquals("A broken file", TransferPlan(emptyList(), 1), transfer.prepare(listOf(ForeignProgress(sha1(), 5, 5, 9))) { _, _ -> })
+        allowed = false
+        assertEquals("The file is out of reach", TransferPlan(emptyList(), 1), transfer.prepare(listOf(ForeignProgress(hash, 5, 5, 9))) { _, _ -> })
     }
 
     @Test fun anOpenedBookOpensAgainWithoutTheFolder() = runBlocking {

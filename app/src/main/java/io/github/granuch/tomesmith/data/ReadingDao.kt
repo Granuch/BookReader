@@ -3,6 +3,7 @@ package io.github.granuch.tomesmith.data
 import androidx.room3.Dao
 import androidx.room3.Insert
 import androidx.room3.Query
+import androidx.room3.Transaction
 import androidx.room3.Update
 import androidx.room3.Upsert
 import kotlinx.coroutines.flow.Flow
@@ -12,8 +13,23 @@ data class ReadTime(val bookId: Long, val zone: String, val startedAt: Long, val
 /** The whole reading history in a few numbers. */
 data class ReadingSummary(val books: Int, val reading: Int, val finished: Int, val readMs: Long, val lastReadAt: Long?)
 
+/** A place and a status that come from another reader. */
+data class TransferredBook(val position: ReadingPositionEntity, val status: BookStatus)
+
 @Dao
 interface ReadingDao {
+    /** All books together or none. */
+    @Transaction
+    suspend fun takeOver(books: List<TransferredBook>) {
+        for (book in books) {
+            savePosition(book.position)
+            setStatus(book.position.bookId, book.status)
+        }
+    }
+
+    @Query("UPDATE book SET status = :status WHERE id = :bookId")
+    suspend fun setStatus(bookId: Long, status: BookStatus)
+
     @Query("SELECT * FROM reading_position WHERE bookId = :bookId")
     suspend fun position(bookId: Long): ReadingPositionEntity?
 
