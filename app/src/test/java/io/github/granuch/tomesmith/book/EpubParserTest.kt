@@ -56,6 +56,20 @@ class EpubParserTest {
         assertEquals(null, number("<dc:identifier> </dc:identifier>"))
     }
 
+    @Test fun aCoverThatNobodyHasMarkedIsFound() {
+        val story = "word ".repeat(400)
+        fun cover(first: String, second: String = "<p>$story</p>", guide: String = ""): Pair<String?, Boolean> {
+            val description = opf(metadata = "<dc:title>A</dc:title>").let { (name, text) -> name to text.replace("</package>", "$guide</package>") }
+            val data = parser.metadata(epub(container, description, "OEBPS/text/a one.xhtml" to "<html><body>$first</body></html>", "OEBPS/text/b.xhtml" to "<html><body>$second</body></html>", picture))
+            return data.cover?.decodeToString() to data.coverGuessed
+        }
+        assertEquals("jpeg" to true, cover("<img src=\"../img/c.jpg\"/>"))
+        assertEquals("jpeg" to true, cover("<svg xmlns:xlink=\"http://www.w3.org/1999/xlink\"><image xlink:href=\"../img/c.jpg\"/></svg>"))
+        assertEquals("After a title page", "jpeg" to true, cover("<h1>A</h1>", "<img src=\"../img/c.jpg\"/><p>$story</p>"))
+        assertEquals("A picture of the story", null to true, cover("<p>$story</p>", "<img src=\"../img/c.jpg\"/>"))
+        assertEquals("jpeg" to true, cover("<p>$story</p>", "<img src=\"../img/c.jpg\"/>", "<guide><reference type=\"cover\" href=\"text/b.xhtml\"/></guide>"))
+    }
+
     @Test fun readsTextAndOldContents() {
         val ncx = "OEBPS/toc.ncx" to
             """<ncx><navMap><navPoint><navLabel><text>First</text></navLabel><content src="text/a%20one.xhtml"/></navPoint>

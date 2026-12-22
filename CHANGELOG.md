@@ -5,6 +5,7 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 ## [Unreleased]
 
 ### Library
+- Books that say nothing about themselves get their title and author from the name of the file, for example “Anton Chekhov - The Steppe.epub”, and their first picture as the cover when it looks like one. Your corrections stay.
 - Comics and manga: CBZ files, with their title, series, author and description when the file has them.
 
 ### Reading

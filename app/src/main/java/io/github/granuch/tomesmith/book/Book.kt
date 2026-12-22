@@ -34,6 +34,8 @@ class BookMetadata(
     val cover: ByteArray?,
     /** A number inside of the file that stays the same when a new version of the book is made. */
     val identifier: String? = null,
+    /** Nobody has called [cover] a cover: it is only the first picture of the book. */
+    val coverGuessed: Boolean = false,
 ) {
     fun withCover(cover: ByteArray?) = BookMetadata(title, authors, series, genres, language, annotation, cover, identifier)
 }

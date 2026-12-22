@@ -73,6 +73,7 @@ private class EpubPackage(private val zip: ZipFile) {
                 ?: creator.attributes().firstOrNull { it.key.substringAfter(':') == "file-as" }?.value
             Author(name, fileAs?.let(::collapse)?.takeIf { it.isNotEmpty() } ?: sortNameOf(name))
         }
+        val cover = cover()
         return BookMetadata(
             title = first("title"),
             authors = authors,
@@ -80,8 +81,9 @@ private class EpubPackage(private val zip: ZipFile) {
             genres = opf.all("subject").map { collapse(it.text()) }.filter { it.isNotEmpty() },
             language = first("language"),
             annotation = first("description")?.let { Jsoup.parse(it).text() }?.ifEmpty { null },
-            cover = cover(),
+            cover = cover ?: firstPicture(),
             identifier = identifierOf(identifier()),
+            coverGuessed = cover == null,
         )
     }
 
@@ -140,6 +142,22 @@ private class EpubPackage(private val zip: ZipFile) {
             ?: id?.let { manifest[it] }?.takeIf { it.type.startsWith("image/") }
             ?: manifest.entries.firstOrNull { it.value.type.startsWith("image/") && "cover" in (it.key + it.value.path).lowercase() }?.value
         return item?.let { zip.bytes(it.path) }
+    }
+
+    /** Many books have a cover that nobody has marked: the page that the guide calls so, or the first picture before the text. */
+    private fun firstPicture(): ByteArray? {
+        val guide = opf.all("reference").firstOrNull { "cover" in it.attr("type").lowercase() }?.let { resolve(opfPath, it.attr("href")).first }
+        val pages = listOfNotNull(guide) + opf.all("itemref").mapNotNull { manifest[it.attr("idref")]?.path }.take(3)
+        for (path in pages.distinct()) {
+            if (manifest.values.any { it.path == path && it.type.startsWith("image/") }) return zip.bytes(path)
+            val body = body(path) ?: continue
+            val picture = body.select("img[src], image").firstOrNull()
+            val source = picture?.attributes()?.firstOrNull { it.key.substringAfter(':') in setOf("src", "href") }?.value
+            if (!source.isNullOrEmpty()) zip.bytes(resolve(path, source).first)?.let { return it }
+            // From here on it is the story, and its pictures belong to it.
+            if (body.text().length > 1_500) return null
+        }
+        return null
     }
 
     private fun toc(): List<TocEntry> {
