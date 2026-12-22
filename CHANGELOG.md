@@ -1,0 +1,24 @@
+# Changelog
+
+What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+The first version: a library and a reader for FB2 and EPUB books.
+
+### Library
+- Choose the folder with your books once. New, changed and deleted files are noticed by themselves, and nothing in the folder is ever changed.
+- Open a book from a file manager or share it from another app; Tomesmith keeps its own copy.
+- A moved or renamed book keeps its progress.
+
+### Reading
+- Pages turn with a tap on the edges or a swipe.
+- Four fonts or a font file of your own, size, line spacing, margins, hyphenation, and four page themes: light, paper, grey and black.
+- A table of contents, a slider through the book, and one tap back to where you were.
+- Footnotes open over the page, and links inside a book work.
+- Search in the book, with every found place marked on the page.
+- Slide a finger along the left edge to change the brightness.
+
+### Statistics and backup
+- Reading time for today, for the week and for every book.
+- An automatic backup once a day into a folder of your choice, and a way to restore it.

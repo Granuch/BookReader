@@ -2,6 +2,8 @@ name: CI
 
 on:
   push:
+    # Tags have a workflow of their own.
+    branches: ["**"]
   pull_request:
 
 permissions:
