@@ -78,8 +78,10 @@ private fun Server(state: UploadState, onStart: () -> Unit) {
             Text(stringResource(R.string.upload_enter_code))
             // In two groups it is easier to copy.
             Text(state.code.chunked(3).joinToString("\u00A0"), style = MaterialTheme.typography.headlineLarge)
+            Text(stringResource(R.string.upload_warning))
             Text(stringResource(R.string.upload_about), color = quiet)
-            Text(stringResource(R.string.upload_trust), color = quiet)
+            // Eight bytes are more than anybody can imitate, and still few enough to compare.
+            Text(stringResource(R.string.upload_fingerprint, state.fingerprint.take(23)), color = quiet, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

@@ -300,7 +300,9 @@
     <string name="upload_open">Open this address in a browser on the other device:</string>
     <string name="upload_enter_code">Then enter this code there:</string>
     <string name="upload_about">Leave this screen open until everything has arrived. Tomesmith keeps the books itself; your book folder stays as it is.</string>
-    <string name="upload_trust">Use it only in a Wi-Fi you trust, for example at home.</string>
+    <string name="upload_warning">The browser warns you the first time, because the phone has made its certificate itself. Here this is expected: choose “Advanced”, then continue. The connection is encrypted.</string>
+    <!-- The beginning of a long row of numbers and letters. -->
+    <string name="upload_fingerprint">To make sure that it is really this phone, look at the certificate in the browser. Its SHA-256 fingerprint begins with %1$s</string>
     <string name="upload_no_wifi">The phone is not connected to a Wi-Fi. As soon as it is, the address appears here.</string>
     <string name="upload_cannot_start">Receiving could not be started.</string>
     <string name="upload_guessed">A wrong code was entered five times, so receiving was stopped. The next time there is a new code.</string>

@@ -5,7 +5,7 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 ## [Unreleased]
 
 ### Library
-- Send books to the phone from any browser in the same Wi-Fi. The phone shows an address and a code, and receives only while that screen is open.
+- Send books to the phone from any browser in the same Wi-Fi. The phone shows an address and a code, and receives only while that screen is open. The connection is encrypted. The browser warns you the first time, because the phone makes its certificate itself.
 
 ## [0.3.0] - 2026-12-22
 

@@ -25,6 +25,7 @@ class UploadServerTest {
 
     private fun start(idleMs: Long = 60_000, silenceMs: Int = 2_000) = UploadServer(
         address = InetAddress.getByName("127.0.0.1") as Inet4Address,
+        tls = null,
         gate = gate,
         page = { nonce -> "<script nonce=\"$nonce\"></script>" },
         receive = { name, _, content -> if (answer == Received.ADDED) stored += name to content.readBytes().decodeToString(); answer },
@@ -36,7 +37,15 @@ class UploadServerTest {
 
     @After fun close() = server.close()
 
-    private fun connect() = Socket("127.0.0.1", server.address.substringAfter(':').toInt()).apply { soTimeout = 10_000 }
+    /** Where the page and the books are; the address on the screen only leads there. */
+    private val host by lazy { signpost().substringAfter("Location: http://").substringBefore("/\r\n") }
+
+    private fun signpost(line: String = "GET / HTTP/1.1") = Socket("127.0.0.1", server.address.substringAfter(':').toInt()).use { socket ->
+        socket.getOutputStream().write("$line\r\nHost: whatever\r\n\r\n".toByteArray())
+        socket.getInputStream().readBytes().decodeToString()
+    }
+
+    private fun connect() = Socket("127.0.0.1", host.substringAfter(':').toInt()).apply { soTimeout = 10_000 }
 
     /** Sends exactly [text] and returns the whole answer. */
     private fun raw(text: String): String = connect().use { socket ->
@@ -44,7 +53,7 @@ class UploadServerTest {
         socket.getInputStream().readBytes().decodeToString()
     }
 
-    private fun send(line: String, vararg headers: String, host: String = server.address, body: String? = null): String =
+    private fun send(line: String, vararg headers: String, host: String = this.host, body: String? = null): String =
         raw("$line HTTP/1.1\r\nHost: $host\r\n" + headers.joinToString("") { "$it\r\n" } + (body?.let { "Content-Length: ${it.length}\r\n" } ?: "") + "\r\n" + body.orEmpty())
 
     private fun status(answer: String) = answer.split(' ')[1].toInt()
@@ -60,9 +69,18 @@ class UploadServerTest {
         assertTrue(page, "script-src 'nonce-$nonce'" in page && "frame-ancestors 'none'" in page)
         assertFalse("The page must not give the code away", gate.code in page)
 
-        assertEquals(200, status(put(key(), "X-Name: %D0%A1%D1%82%D0%B5%D0%BF%D1%8C.fb2", "Origin: http://${server.address}")))
+        assertEquals(200, status(put(key(), "X-Name: %D0%A1%D1%82%D0%B5%D0%BF%D1%8C.fb2", "Origin: http://$host")))
         assertEquals(listOf("Степь.fb2" to "text of a book"), stored)
         assertEquals(listOf(UploadEvent.Entered("127.0.0.1"), UploadEvent.File("127.0.0.1", "Степь.fb2", Received.ADDED)), events)
+    }
+
+    @Test fun theAddressOnTheScreenOnlyPointsToTheRealOne() {
+        for (line in listOf("GET / HTTP/1.1", "GET http://evil.example/ HTTP/1.1", "PUT /book HTTP/1.1")) {
+            val answer = signpost(line)
+            assertEquals(307, status(answer))
+            assertTrue(answer, "Location: http://$host/\r\n" in answer)
+        }
+        assertNotEquals(server.address, host)
     }
 
     @Test fun nobodyGetsInWithoutTheCode() {
@@ -84,7 +102,7 @@ class UploadServerTest {
     @Test fun anotherWebsiteGetsNothing() {
         val key = key()
         // DNS rebinding: the name of the attacker leads to the phone.
-        for (host in listOf("evil.example:8080", "127.0.0.1", "localhost:${server.address.substringAfter(':')}")) assertEquals(host, 421, status(send("GET /", host = host)))
+        for (host in listOf("evil.example:8080", "127.0.0.1", "localhost:${this.host.substringAfter(':')}")) assertEquals(host, 421, status(send("GET /", host = host)))
         assertEquals(403, status(put(key, "Origin: http://evil.example")))
         assertEquals(403, status(put(key, "Origin: null")))
         // The browser asks first whether a foreign page may send the header. There is no answer that allows it.
@@ -96,7 +114,7 @@ class UploadServerTest {
 
     @Test fun strangeRequestsAreRefused() {
         val key = key()
-        val host = "Host: ${server.address}\r\n"
+        val host = "Host: ${this.host}\r\n"
         assertEquals(404, status(send("GET /../../databases/library.db")))
         assertEquals(405, status(send("DELETE /book")))
         assertEquals(431, status(raw("GET / HTTP/1.1\r\n${host}X: ${"a".repeat(9_000)}\r\n\r\n")))
@@ -111,7 +129,7 @@ class UploadServerTest {
 
     @Test fun aBrokenUploadIsNeverABook() {
         val key = key()
-        connect().use { it.getOutputStream().write("PUT /book HTTP/1.1\r\nHost: ${server.address}\r\nX-Key: $key\r\nX-Name: a.txt\r\nContent-Length: 100\r\n\r\nonly a part".toByteArray()) }
+        connect().use { it.getOutputStream().write("PUT /book HTTP/1.1\r\nHost: $host\r\nX-Key: $key\r\nX-Name: a.txt\r\nContent-Length: 100\r\n\r\nonly a part".toByteArray()) }
         for (i in 1..50) if (events.size < 2) Thread.sleep(50)
         assertEquals(UploadEvent.File("127.0.0.1", "a.txt", Received.FAILED), events.last())
         assertEquals(0, stored.size)
@@ -161,7 +179,7 @@ class UploadServerTest {
         server.close()
         server = start(idleMs = 300)
         assertTrue(ended.await(5, TimeUnit.SECONDS))
-        assertTrue(try { connect().close(); false } catch (e: java.io.IOException) { true })
+        assertTrue(try { signpost(); false } catch (e: java.io.IOException) { true })
     }
 
     @Test fun namesAreOnlyTitles() {

@@ -12,9 +12,12 @@ import java.net.Socket
 import java.net.SocketTimeoutException
 import java.net.URLDecoder
 import java.security.SecureRandom
-import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Semaphore
 import java.util.concurrent.atomic.AtomicInteger
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLServerSocket
+import javax.net.ssl.SSLSocket
 import kotlin.concurrent.thread
 
 /** What became of a file. */
@@ -41,6 +44,8 @@ sealed interface UploadEvent {
  */
 class UploadServer(
     address: Inet4Address,
+    /** Null only in tests, for everything that has nothing to do with the encryption. */
+    tls: SSLContext?,
     private val gate: UploadGate,
     private val page: (nonce: String) -> String,
     private val receive: (name: String, size: Long, content: InputStream) -> Received,
@@ -51,13 +56,22 @@ class UploadServer(
     private val idleMs: Long = 10 * 60_000L,
     private val silenceMs: Int = 15_000,
 ) : Closeable {
-    private val server = bind(address)
+    private val server = bind(address, SECURE_PORTS) { tls?.serverSocketFactory?.createServerSocket() ?: ServerSocket() }
 
-    /** What the user types into the browser, without `http://`. */
-    val address: String = "${address.hostAddress}:${server.localPort}"
+    /** The door for an address that was typed without `https://`. It only points to the real one. */
+    private val signpost = bind(address, PLAIN_PORTS) { ServerSocket() }
+
+    /** Where the books go, as the browser names it. */
+    private val host = "${address.hostAddress}:${server.localPort}"
+    private val origin = (if (tls == null) "http://" else "https://") + host
+
+    /** What the user types into the browser. */
+    val address: String = "${address.hostAddress}:${signpost.localPort}"
 
     private val places = Semaphore(MAX_CONNECTIONS)
-    private val clients: MutableSet<Socket> = Collections.synchronizedSet(HashSet())
+
+    /** With the time by which the head of the request has to be there, or [Long.MAX_VALUE] when it is. */
+    private val clients = ConcurrentHashMap<Socket, Long>()
     private val files = AtomicInteger()
     private val random = SecureRandom()
 
@@ -65,21 +79,26 @@ class UploadServer(
     @Volatile private var closed = false
 
     init {
-        thread(name = "upload-accept", isDaemon = true) { accept() }
+        (server as? SSLServerSocket)?.enabledProtocols = arrayOf("TLSv1.3", "TLSv1.2")
+        thread(name = "upload-accept", isDaemon = true) { accept(server, ::serve) }
+        thread(name = "upload-signpost", isDaemon = true) { accept(signpost, ::point) }
     }
 
     override fun close() {
         closed = true
         server.close()
-        synchronized(clients) { clients.toList() }.forEach { it.close() }
+        signpost.close()
+        clients.keys.forEach { it.close() }
     }
 
-    private fun accept() {
-        // Woken up now and then to see whether anybody still needs the server.
-        server.soTimeout = minOf(idleMs, 5_000L).toInt()
+    private fun accept(door: ServerSocket, serve: (Socket) -> Unit) {
+        // Woken up now and then to look after the time.
+        door.soTimeout = minOf(idleMs, 1_000L).toInt()
         while (!closed) {
+            // Also in the middle of the handshake, where every single byte would win new time.
+            clients.forEach { (client, deadline) -> if (now() > deadline) client.close() }
             val client = try {
-                server.accept()
+                door.accept()
             } catch (e: SocketTimeoutException) {
                 if (now() - lastUse > idleMs && clients.isEmpty()) return end()
                 continue
@@ -90,12 +109,12 @@ class UploadServer(
                 client.close()
                 continue
             }
-            clients += client
+            clients[client] = now() + HEAD_LIMIT_MS
             // Closed between the two lines above.
             if (closed) client.close()
             thread(name = "upload-client", isDaemon = true) {
                 try {
-                    client.use(::serve)
+                    client.use(serve)
                 } catch (e: IOException) {
                     // The other side is gone or was too slow. An upload that broke off is reported by itself.
                 } finally {
@@ -113,15 +132,32 @@ class UploadServer(
         onEnd()
     }
 
+    /** From the internet nobody may come in, even when the router lets them through. */
+    private fun isNear(client: Socket) = client.inetAddress.isSiteLocalAddress || client.inetAddress.isLoopbackAddress
+
+    /** Answers everybody with the same address, whatever they ask for. */
+    private fun point(client: Socket) {
+        if (!isNear(client)) return
+        client.soTimeout = silenceMs
+        val input = BufferedInputStream(client.getInputStream())
+        try {
+            readRequest(input, now)
+            client.getOutputStream().answer(307, TEXT, ByteArray(0), mapOf("Location" to "$origin/"))
+        } catch (e: RefusedException) {
+            client.getOutputStream().answer(e.status, TEXT, ByteArray(0))
+        }
+        finish(client, input)
+    }
+
     private fun serve(client: Socket) {
-        // From the internet nobody may come in, even when the router lets them through.
-        if (!client.inetAddress.isSiteLocalAddress && !client.inetAddress.isLoopbackAddress) return
+        if (!isNear(client)) return
         client.soTimeout = silenceMs
         val input = BufferedInputStream(client.getInputStream())
         val from = client.inetAddress.hostAddress.orEmpty()
         val output = client.getOutputStream()
         try {
             val request = readRequest(input, now)
+            clients.computeIfPresent(client) { _, _ -> Long.MAX_VALUE }
             check(request)
             when (request.method to request.path) {
                 "GET" to "/" -> {
@@ -140,9 +176,9 @@ class UploadServer(
 
     /** Both hold for every request, also for the page itself. */
     private fun check(request: HttpRequest) {
-        if (request.header("host") != address) throw RefusedException(421, "This is not the address on the phone")
-        val origin = request.header("origin")
-        if (origin != null && origin != "http://$address") throw RefusedException(403, "Another website may not do this")
+        if (request.header("host") != host) throw RefusedException(421, "This is not the address on the phone")
+        val from = request.header("origin")
+        if (from != null && from != origin) throw RefusedException(403, "Another website may not do this")
     }
 
     private fun enter(request: HttpRequest, from: String): String {
@@ -183,7 +219,8 @@ class UploadServer(
      * is read, but not forever.
      */
     private fun finish(client: Socket, input: InputStream) {
-        client.shutdownOutput()
+        // An encrypted connection has no half that could be closed.
+        if (client !is SSLSocket) client.shutdownOutput()
         client.soTimeout = 1_000
         val end = now() + 3_000
         val buffer = ByteArray(64 * 1024)
@@ -210,11 +247,17 @@ class UploadServer(
         fun policy(nonce: String) =
             "default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
 
-        /** An address that is easy to type, if it is free. */
-        fun bind(address: Inet4Address): ServerSocket {
-            for (port in listOf(8080, 8081, 8082, 0)) {
+        /** The first one is easy to type; 0 is any that is free. */
+        val PLAIN_PORTS = listOf(8080, 8081, 8082, 0)
+        val SECURE_PORTS = listOf(8443, 8444, 8445, 0)
+
+        /** For the handshake and the head together. */
+        const val HEAD_LIMIT_MS = 20_000L
+
+        fun bind(address: Inet4Address, ports: List<Int>, create: () -> ServerSocket): ServerSocket {
+            for (port in ports) {
                 try {
-                    return ServerSocket().apply { bind(InetSocketAddress(address, port), 16) }
+                    return create().apply { bind(InetSocketAddress(address, port), 16) }
                 } catch (e: BindException) {
                     if (port == 0) throw e
                 }

@@ -89,4 +89,4 @@ internal fun OutputStream.answer(status: Int, type: String, body: ByteArray, hea
 private const val HEAD_BYTES = 8 * 1024
 private const val HEAD_MS = 10_000L
 
-private val REASONS = mapOf(200 to "OK", 400 to "Bad Request", 401 to "Unauthorized", 403 to "Forbidden", 404 to "Not Found", 405 to "Method Not Allowed", 408 to "Request Timeout", 411 to "Length Required", 413 to "Content Too Large", 415 to "Unsupported Media Type", 421 to "Misdirected Request", 429 to "Too Many Requests", 431 to "Request Header Fields Too Large", 500 to "Internal Server Error", 507 to "Insufficient Storage")
+private val REASONS = mapOf(200 to "OK", 307 to "Temporary Redirect", 400 to "Bad Request", 401 to "Unauthorized", 403 to "Forbidden", 404 to "Not Found", 405 to "Method Not Allowed", 408 to "Request Timeout", 411 to "Length Required", 413 to "Content Too Large", 415 to "Unsupported Media Type", 421 to "Misdirected Request", 429 to "Too Many Requests", 431 to "Request Header Fields Too Large", 500 to "Internal Server Error", 507 to "Insufficient Storage")

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.IOException
 import java.net.Inet4Address
+import java.security.GeneralSecurityException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -18,7 +19,7 @@ import kotlinx.coroutines.withContext
 sealed interface UploadState {
     data object NoWifi : UploadState
 
-    data class Running(val address: String, val code: String) : UploadState
+    data class Running(val address: String, val code: String, val fingerprint: String) : UploadState
 
     /** [guessed] when it was stopped because of wrong codes, otherwise nobody used it. */
     data class Ended(val guessed: Boolean) : UploadState
@@ -54,15 +55,23 @@ class UploadViewModel(private val wifi: Flow<Inet4Address?>, private val page: (
     private suspend fun open(address: Inet4Address): UploadState {
         val gate = UploadGate()
         return try {
-            val opened = withContext(Dispatchers.IO) {
-                UploadServer(address, gate, page, receiver::receive, onEvent = ::add, onEnd = { ended(gate) })
+            val (opened, fingerprint) = withContext(Dispatchers.IO) {
+                val tls = TlsIdentity.load()
+                UploadServer(address, tls.context, gate, page, receiver::receive, onEvent = ::add, onEnd = { ended(gate) }) to tls.fingerprint
             }
             server = opened
-            UploadState.Running(opened.address, gate.code)
+            UploadState.Running(opened.address, gate.code, fingerprint)
         } catch (e: IOException) {
-            Log.e("UploadViewModel", "The server cannot be started", e)
-            UploadState.Failed
+            failed(e)
+        } catch (e: GeneralSecurityException) {
+            // Never without encryption instead.
+            failed(e)
         }
+    }
+
+    private fun failed(reason: Exception): UploadState {
+        Log.e("UploadViewModel", "The server cannot be started", reason)
+        return UploadState.Failed
     }
 
     private fun add(event: UploadEvent) = _events.update { (listOf(event) + it).take(200) }
