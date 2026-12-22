@@ -160,6 +160,7 @@ interface LibraryDao {
         inheritDirection(from, to)
         inheritFavorite(from, to)
         inheritCover(from, to)
+        inheritLeftAsIs(from, to)
         if (correction(to) == null) correction(from)?.let { saveCorrection(it.copy(bookId = to)) }
     }
 
@@ -171,6 +172,15 @@ interface LibraryDao {
 
     @Query("INSERT OR IGNORE INTO own_cover (bookId, name, picture) SELECT :to, name, picture FROM own_cover WHERE bookId = :from")
     suspend fun inheritCover(from: Long, to: Long)
+
+    @Query("INSERT OR IGNORE INTO left_as_is (bookId) SELECT :to FROM left_as_is WHERE bookId = :from")
+    suspend fun inheritLeftAsIs(from: Long, to: Long)
+
+    @Query("INSERT OR IGNORE INTO left_as_is (bookId) VALUES (:bookId)")
+    suspend fun leaveAsIs(bookId: Long)
+
+    @Query("SELECT bookId FROM left_as_is")
+    fun leftAsIs(): Flow<List<Long>>
 
     @Query("INSERT OR IGNORE INTO favorite (bookId) VALUES (:bookId)")
     suspend fun addFavorite(bookId: Long)

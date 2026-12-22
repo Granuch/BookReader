@@ -329,6 +329,10 @@
     <string name="theme_system">Same as the phone</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="settings_language">Language</string>
+    <!-- The language of this file, in its own words. -->
+    <string name="language_name">English</string>
+    <string name="language_more">This is the only language so far. More can be added later.</string>
     <string name="settings_folder">Book folder</string>
     <string name="upload_title">Add books over Wi-Fi</string>
     <string name="upload_settings">Send books from a computer or another phone in the same Wi-Fi. Nothing has to be installed there, a browser is enough.</string>
@@ -411,6 +415,18 @@
         <item quantity="other">The progress of %d books was taken over.</item>
     </plurals>
     <string name="settings_catalog">Book data</string>
+    <plurals name="review_found">
+        <item quantity="one">The title or the author of %d book is not known.</item>
+        <item quantity="other">The title or the author of %d books is not known.</item>
+    </plurals>
+    <string name="review_begin">Go through them</string>
+    <!-- For example "Book 2 of 7". -->
+    <string name="review_position">Book %1$d of %2$d</string>
+    <string name="review_leave">Leave as it is</string>
+    <string name="review_skip">Skip</string>
+    <string name="review_done">That was the last one</string>
+    <string name="review_done_about">Books that you have skipped are offered again next time. Those that you left as they are stay out of the list.</string>
+    <string name="review_close">Back to the settings</string>
     <string name="catalog_key_about">Books without a title or cover can be looked up in Open Library. With a free key of your own from the Google Cloud console, Google Books is asked as well. It knows more books, also by words from their text, and Google then learns what you search for.</string>
     <string name="catalog_key_there">Google Books is asked with your key. The key stays on this phone and is not a part of the backup.</string>
     <string name="catalog_key">Key for the Google Books API</string>

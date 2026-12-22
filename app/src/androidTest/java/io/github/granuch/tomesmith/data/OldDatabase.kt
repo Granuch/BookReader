@@ -39,6 +39,7 @@ object OldDatabase {
                 connection.execSQL("INSERT INTO favorite (bookId) VALUES (7)")
                 connection.execSQL("INSERT INTO own_cover (bookId, name, picture) VALUES (7, 'own-b.webp', x'0102')")
             }
+            if (version >= 11) connection.execSQL("UPDATE book_correction SET annotation = 'Другое' WHERE bookId = 7")
             if (version >= 3) {
                 connection.execSQL("INSERT INTO shelf (id, name) VALUES (5, 'Дача')")
                 connection.execSQL("INSERT INTO shelf_book (shelfId, bookId) VALUES (5, 7)")
