@@ -33,7 +33,7 @@
     <string name="import_failed">The other app did not hand over the file. Try to open it again.</string>
     <string name="remove">Remove</string>
     <string name="remove_text">The copy of this book that Tomesmith keeps is deleted. The original file and your reading time stay.</string>
-    <string name="folder_missing">Choose the folder with your books, so that Tomesmith can find their files.</string>
+    <string name="folder_missing">Choose the folder with your books, and all of them will appear here.</string>
 
     <string name="folder_lost">Tomesmith is no longer allowed to read the folder “%1$s”. Choose it again to open your books. Your progress is safe.</string>
     <string name="folder_failed">The folder “%1$s” cannot be read right now. The list below may be out of date.</string>
