@@ -26,6 +26,10 @@ class BookReceiver(private val books: OwnBooks, private val directory: File) {
                 BookError.TOO_LARGE -> Received.TOO_LARGE
                 BookError.DAMAGED, BookError.EMPTY -> Received.NOT_A_BOOK
             }
+        } catch (e: RuntimeException) {
+            // One strange file must not close the app.
+            Log.e("BookReceiver", "Receiving failed", e)
+            Received.FAILED
         }
     }
 

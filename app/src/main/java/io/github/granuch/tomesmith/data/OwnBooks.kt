@@ -1,5 +1,6 @@
 package io.github.granuch.tomesmith.data
 
+import android.database.SQLException
 import android.util.Log
 import io.github.granuch.tomesmith.book.BookError
 import io.github.granuch.tomesmith.book.BookException
@@ -59,6 +60,8 @@ class OwnBooks(
                     indexer.add(target, hash, format, row, now())
                 } catch (e: Exception) {
                     target.delete()
+                    // A full phone says nothing about the book.
+                    if (e is SQLException) throw IOException("The book cannot be stored", e)
                     // A parser that stumbles over a strange file must not close the app.
                     throw if (e is RuntimeException && e !is CancellationException) BookException(BookError.DAMAGED, "A parser failed", e) else e
                 }

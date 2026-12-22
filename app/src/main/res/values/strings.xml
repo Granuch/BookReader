@@ -305,7 +305,7 @@
     <string name="upload_fingerprint">To make sure that it is really this phone, look at the certificate in the browser. Its SHA-256 fingerprint begins with %1$s</string>
     <string name="upload_no_wifi">The phone is not connected to a Wi-Fi. As soon as it is, the address appears here.</string>
     <string name="upload_cannot_start">Receiving could not be started.</string>
-    <string name="upload_guessed">A wrong code was entered five times, so receiving was stopped. The next time there is a new code.</string>
+    <string name="upload_guessed">Wrong codes were entered many times, so receiving was stopped. The next time there is a new code.</string>
     <string name="upload_forgotten">Nothing was sent for ten minutes, so receiving was stopped.</string>
     <string name="upload_again">Start again</string>
     <string name="upload_permission">To receive books, Tomesmith needs access to devices in your local network. It is used only while this screen is open.</string>
@@ -325,6 +325,8 @@
     <string name="upload_page_choose">Choose files</string>
     <string name="upload_page_formats">FB2, FB2.ZIP, EPUB, PDF and TXT, up to 300 MB each</string>
     <string name="upload_page_waiting">Waiting</string>
+    <string name="upload_page_locked">Too many wrong codes. Leave the screen on the phone and open it again to get a new code.</string>
+    <string name="upload_page_folder">A folder cannot be sent. Open it and choose the books in it.</string>
     <string name="upload_page_gone">The phone does not answer. Look at its screen: “Add books over Wi-Fi” has to be open.</string>
     <string name="settings_backup">Backup</string>
     <string name="backup_about">Once a day your progress, statistics and settings are saved to a folder of your choice. The last ten copies are kept.</string>

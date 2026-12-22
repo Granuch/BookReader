@@ -1,6 +1,9 @@
 package io.github.granuch.tomesmith.upload
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.IOException
+import java.io.InputStream
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.Socket
@@ -9,6 +12,8 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.X509TrustManager
@@ -74,6 +79,39 @@ class TlsIdentityTest {
                 try { it.getInputStream().readBytes().decodeToString() } catch (e: java.io.IOException) { "" }
             }
             assertFalse(plain, "page" in plain)
+        }
+    }
+
+    /** The screen is left in the middle of a book. Android forbids the main thread to send anything. */
+    @Test fun theServerCanBeClosedOnTheMainThread() {
+        val identity = TlsIdentity.load(alias)
+        val gate = UploadGate()
+        val failed = LinkedBlockingQueue<Boolean>()
+        val receive = { _: String, _: Long, content: InputStream ->
+            try {
+                content.readBytes()
+                Received.ADDED
+            } catch (e: IOException) {
+                failed += true
+                throw e
+            }
+        }
+        val server = UploadServer(InetAddress.getByName("127.0.0.1") as Inet4Address, identity.context, gate, { "page" }, receive, {}, {})
+        val host = Socket("127.0.0.1", server.address.substringAfter(':').toInt()).use {
+            it.getOutputStream().write("GET / HTTP/1.1\r\n\r\n".toByteArray())
+            it.getInputStream().readBytes().decodeToString().substringAfter("https://").substringBefore("/\r\n")
+        }
+        val client = SSLContext.getInstance("TLS").apply { init(null, arrayOf(Pinned(identity.fingerprint)), null) }
+        fun connect() = client.socketFactory.createSocket("127.0.0.1", host.substringAfter(':').toInt())
+        val key = connect().use {
+            it.getOutputStream().write("POST /enter HTTP/1.1\r\nHost: $host\r\nX-Code: ${gate.code}\r\nContent-Length: 0\r\n\r\n".toByteArray())
+            it.getInputStream().readBytes().decodeToString().substringAfter("\r\n\r\n")
+        }
+        connect().use {
+            it.getOutputStream().write("PUT /book HTTP/1.1\r\nHost: $host\r\nX-Key: $key\r\nContent-Length: 1000000\r\n\r\nthe beginning".toByteArray())
+            Thread.sleep(300)
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { server.close() }
+            assertEquals("The upload has to end", true, failed.poll(5, TimeUnit.SECONDS))
         }
     }
 

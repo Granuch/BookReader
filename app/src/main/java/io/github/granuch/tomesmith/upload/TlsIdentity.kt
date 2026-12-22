@@ -2,12 +2,15 @@ package io.github.granuch.tomesmith.upload
 
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import android.util.Log
 import java.net.Socket
+import java.security.GeneralSecurityException
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.Principal
 import java.security.PrivateKey
+import java.security.ProviderException
 import java.security.cert.X509Certificate
 import java.security.spec.ECGenParameterSpec
 import java.util.Date
@@ -30,13 +33,34 @@ class TlsIdentity(val context: SSLContext, val fingerprint: String) {
          * The key is made in the key store of Android and never leaves it. It stays the same, so that a browser
          * that has accepted it once recognizes the phone. Throws `GeneralSecurityException` when it cannot be used.
          */
-        fun load(alias: String = ALIAS, now: Long = System.currentTimeMillis()): TlsIdentity {
+        @Synchronized fun load(alias: String = ALIAS, now: Long = System.currentTimeMillis()): TlsIdentity = try {
+            open(alias, now)
+        } catch (e: GeneralSecurityException) {
+            again(alias, now, e)
+        } catch (e: ProviderException) {
+            // The key store reports its own failures this way.
+            again(alias, now, e)
+        }
+
+        /** A key that cannot be used any more is worth nothing, so a new one takes its place. */
+        private fun again(alias: String, now: Long, reason: Exception): TlsIdentity {
+            Log.w("TlsIdentity", "The key cannot be used, making a new one", reason)
+            return try {
+                KeyStore.getInstance(STORE).apply { load(null) }.deleteEntry(alias)
+                open(alias, now)
+            } catch (e: ProviderException) {
+                throw GeneralSecurityException("The key store does not work", e)
+            }
+        }
+
+        private fun open(alias: String, now: Long): TlsIdentity {
             val store = KeyStore.getInstance(STORE).apply { load(null) }
             val known = store.getCertificate(alias) as? X509Certificate
             if (known == null || known.notAfter.time < now + 30 * DAY_MS || known.notBefore.time > now) create(alias, now)
-            val certificate = store.getCertificate(alias) as X509Certificate
-            val keys = OnlyKey(store.getKey(alias, null) as PrivateKey, certificate)
-            val context = SSLContext.getInstance("TLS").apply { init(arrayOf(keys), null, null) }
+            val certificate = store.getCertificate(alias) as? X509Certificate
+            val key = store.getKey(alias, null) as? PrivateKey
+            if (certificate == null || key == null) throw GeneralSecurityException("The key is not there")
+            val context = SSLContext.getInstance("TLS").apply { init(arrayOf(OnlyKey(key, certificate)), null, null) }
             return TlsIdentity(context, MessageDigest.getInstance("SHA-256").digest(certificate.encoded).joinToString(":") { "%02X".format(it) })
         }
 
