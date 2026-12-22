@@ -1,7 +1,5 @@
 package io.github.granuch.tomesmith.reader
 
-import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +18,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
@@ -42,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.granuch.tomesmith.R
+import io.github.granuch.tomesmith.ui.MenuButton
 import kotlin.math.roundToInt
 
 @Composable
@@ -57,18 +55,6 @@ internal fun Menu(title: String, onSearch: () -> Unit, onText: () -> Unit, onBac
             MenuButton(R.drawable.ic_text, R.string.text_settings, onText)
         }
         HorizontalDivider()
-    }
-}
-
-@Composable
-internal fun MenuButton(@DrawableRes icon: Int, @StringRes label: Int, onClick: () -> Unit, enabled: Boolean = true) {
-    Box(Modifier.size(56.dp).clickable(enabled, onClick = onClick, role = Role.Button), contentAlignment = Alignment.Center) {
-        Icon(
-            painter = painterResource(icon),
-            contentDescription = stringResource(label),
-            modifier = Modifier.size(24.dp),
-            tint = if (enabled) LocalContentColor.current else MaterialTheme.colorScheme.outlineVariant,
-        )
     }
 }
 

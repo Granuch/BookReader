@@ -14,7 +14,7 @@ A free e-book reader for Android: a library that keeps itself in order, comforta
 - **Statistics.** Reading time for today, for the week and for every book, measured by the pages that were really read.
 - **Backup.** Once a day the progress, statistics and settings are saved to a folder of your choice; the last ten copies are kept and can be restored.
 
-The project is young. Next come authors, series and shelves in the library, PDF and TXT, and more detailed statistics. What has changed in every version is in the [changelog](CHANGELOG.md).
+The project is young. The library can be grouped by author, series and status. Next come shelves and corrections of book data, PDF and TXT, and more detailed statistics. What has changed in every version is in the [changelog](CHANGELOG.md).
 
 ## Install
 

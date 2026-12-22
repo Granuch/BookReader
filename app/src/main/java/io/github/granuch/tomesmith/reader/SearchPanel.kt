@@ -3,7 +3,6 @@ package io.github.granuch.tomesmith.reader
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -20,38 +19,30 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.book.BookContent
 import io.github.granuch.tomesmith.book.SearchResult
+import io.github.granuch.tomesmith.ui.MenuButton
+import io.github.granuch.tomesmith.ui.SearchField
 
 /** Everything that was found, over the whole page. [result] is null while the search is running. */
 @Composable
@@ -74,7 +65,7 @@ internal fun SearchPanel(
         Row(verticalAlignment = Alignment.CenterVertically) {
             MenuButton(R.drawable.ic_back, R.string.close, onClose)
             val focus = remember { FocusRequester() }
-            QueryField(words, focus, Modifier.weight(1f))
+            SearchField(words, focus, stringResource(R.string.search), Modifier.weight(1f))
             if (words.text.isNotEmpty()) {
                 MenuButton(R.drawable.ic_close, R.string.search_clear, {
                     words.clearText()
@@ -136,30 +127,6 @@ internal fun SearchPanel(
             }
         }
     }
-}
-
-@Composable
-private fun QueryField(words: TextFieldState, focus: FocusRequester, modifier: Modifier) {
-    val keyboard = LocalSoftwareKeyboardController.current
-    val label = stringResource(R.string.search)
-    // With words already there, the list is what the user has come back for.
-    LaunchedEffect(Unit) { if (words.text.isEmpty()) focus.requestFocus() }
-    BasicTextField(
-        state = words,
-        modifier = modifier.focusRequester(focus).semantics { contentDescription = label },
-        textStyle = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        // The search runs while typing, so the button only has to make room for the list.
-        onKeyboardAction = { keyboard?.hide() },
-        lineLimits = TextFieldLineLimits.SingleLine,
-        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-        decorator = { field ->
-            Box(Modifier.padding(vertical = 14.dp), contentAlignment = Alignment.CenterStart) {
-                if (words.text.isEmpty()) Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, style = MaterialTheme.typography.bodyLarge)
-                field()
-            }
-        },
-    )
 }
 
 /** Takes the place of the progress line while the found places are looked through. */

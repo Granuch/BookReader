@@ -1,8 +1,10 @@
 package io.github.granuch.tomesmith.library
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,7 +23,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -31,8 +35,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,15 +49,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.granuch.tomesmith.R
+import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.BrokenFile
 import io.github.granuch.tomesmith.data.LibraryBook
 import io.github.granuch.tomesmith.data.folderName
+import io.github.granuch.tomesmith.settings.LibraryGroup
+import io.github.granuch.tomesmith.settings.LibraryView
 import io.github.granuch.tomesmith.ui.ActionButton
 import io.github.granuch.tomesmith.ui.BookCover
 import io.github.granuch.tomesmith.ui.ScreenHeader
 import io.github.granuch.tomesmith.ui.message
 import java.io.File
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val Side = 20.dp
 
@@ -62,6 +72,8 @@ fun LibraryScreen(
     coverFile: (String) -> File,
     onOpen: (Long) -> Unit,
     onRemove: (Long) -> Unit,
+    onStatus: (Long, BookStatus) -> Unit,
+    onView: ((LibraryView) -> LibraryView) -> Unit,
     onChooseFolder: () -> Unit,
     onRefresh: () -> Unit,
     onBackUp: () -> Unit,
@@ -73,33 +85,70 @@ fun LibraryScreen(
         }
         return
     }
-    var removing by rememberSaveable { mutableStateOf<Long?>(null) }
-    (state.others + listOfNotNull(state.current)).find { it.id == removing }?.let { book ->
-        RemoveDialog(book, onRemove = { onRemove(book.id); removing = null }, onClose = { removing = null })
+    var held by rememberSaveable { mutableStateOf<Long?>(null) }
+    state.books.find { it.id == held }?.let { book ->
+        BookActions(book, onStatus = { onStatus(book.id, it) }, onRemove = { onRemove(book.id) }, onClose = { held = null })
     }
-    // Only a copy of our own can be removed: files in the folder belong to the user.
-    val onHold = { book: LibraryBook -> if (book.own) removing = book.id }
+    val onHold = { book: LibraryBook -> held = book.id }
+    val words = rememberTextFieldState()
+    var searching by rememberSaveable { mutableStateOf(false) }
+    val query = if (searching) words.text.toString() else ""
+    BackHandler(enabled = searching) { searching = false }
+    val view = state.view
+    val sections = remember(state, query) { state.sections(query) }
+    val letters = remember(sections, view.group) { if (view.group == LibraryGroup.AUTHORS && sections.size >= 8) letters(sections) else emptyList() }
+    val showCurrent = view.group == LibraryGroup.ALL && query.isBlank() && state.current != null
     val direction = LocalLayoutDirection.current
     val start = contentPadding.calculateStartPadding(direction) + Side
     // The page block of the last cover already leaves some space on the right.
-    val end = contentPadding.calculateEndPadding(direction) + Side - 8.dp
+    val end = contentPadding.calculateEndPadding(direction) + (if (view.list) Side else Side - 8.dp) + if (letters.isEmpty()) 0.dp else 14.dp
     Column(Modifier.fillMaxSize().padding(top = contentPadding.calculateTopPadding())) {
-        ScreenHeader(stringResource(R.string.tab_library), Modifier.padding(start = start, end = end), headerNote(state))
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 100.dp),
-            contentPadding = PaddingValues(start = start, end = end, bottom = contentPadding.calculateBottomPadding() + 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            // Always one item: a list keeps its place by the first visible item, so a notice added as
-            // an item of its own would appear above the edge of the screen.
-            item(key = "top", span = { GridItemSpan(maxLineSpan) }) {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    if (backupFailed) Notice(stringResource(R.string.backup_failed_notice), stringResource(R.string.try_again), onBackUp)
-                    Top(state, coverFile, onOpen, onHold, onChooseFolder, onRefresh)
+        if (searching) {
+            SearchRow(words, onClose = { searching = false })
+        } else {
+            Row(Modifier.padding(start = start, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                ScreenHeader(stringResource(R.string.tab_library), Modifier.weight(1f), headerNote(state))
+                if (state.bookCount > 0) LibraryButtons(view, onSearch = { searching = true }, onView)
+            }
+        }
+        if (state.bookCount > 0) Groups(view.group) { group -> onView { it.copy(group = group) } }
+        Box(Modifier.weight(1f)) {
+            // Another arrangement begins at its top.
+            key(view) {
+                val grid = rememberLazyGridState()
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = if (view.list) 340.dp else 100.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    state = grid,
+                    contentPadding = PaddingValues(start = start, top = if (showCurrent) 16.dp else if (view.list) 6.dp else 0.dp, end = end, bottom = contentPadding.calculateBottomPadding() + 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (view.list) 20.dp else 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (view.list) 0.dp else 18.dp),
+                ) {
+                    // Always one item: a list keeps its place by the first visible item, so a notice added as
+                    // an item of its own would appear above the edge of the screen.
+                    item(key = "top", span = { GridItemSpan(maxLineSpan) }) {
+                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            if (backupFailed) Notice(stringResource(R.string.backup_failed_notice), stringResource(R.string.try_again), onBackUp)
+                            Top(state, showCurrent, coverFile, onOpen, onHold, onChooseFolder, onRefresh)
+                            if (query.isNotBlank() && sections.isEmpty()) Text(stringResource(R.string.library_nothing), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    sections.forEachIndexed { i, section ->
+                        if (view.group != LibraryGroup.ALL) item(key = "section $i", span = { GridItemSpan(maxLineSpan) }, contentType = "section") { SectionHeader(section, view.group) }
+                        items(section.books, key = { it.id }, contentType = { "book" }) {
+                            if (view.list) BookLine(it, view.group, coverFile, state.scan, onOpen, onHold) else BookCell(it, coverFile, state.scan, onOpen, onHold)
+                        }
+                    }
+                }
+                if (letters.isNotEmpty()) {
+                    val scope = rememberCoroutineScope()
+                    LetterIndex(letters.map { it.first }, Modifier.align(Alignment.CenterEnd).padding(end = contentPadding.calculateEndPadding(direction), bottom = contentPadding.calculateBottomPadding())) { chosen ->
+                        val section = letters[chosen].second
+                        // The item on top, and for every section before it the heading with its books.
+                        scope.launch { grid.scrollToItem(1 + sections.take(section).sumOf { it.books.size + 1 }) }
+                    }
                 }
             }
-            items(state.others, key = { it.id }, contentType = { "book" }) { BookCell(it, coverFile, state.scan, onOpen, onHold) }
         }
     }
 }
@@ -108,6 +157,7 @@ fun LibraryScreen(
 @Composable
 private fun Top(
     state: LibraryState,
+    showCurrent: Boolean,
     coverFile: (String) -> File,
     onOpen: (Long) -> Unit,
     onHold: (LibraryBook) -> Unit,
@@ -124,7 +174,7 @@ private fun Top(
             ScanState.IDLE, ScanState.RUNNING -> Unit
         }
         if (state.broken.isNotEmpty()) BrokenFiles(state.broken)
-        if (state.current != null) CurrentBook(state.current, coverFile, state.scan, onOpen, onHold)
+        if (showCurrent && state.current != null) CurrentBook(state.current, coverFile, state.scan, onOpen, onHold)
         if (state.bookCount == 0 && state.scan == ScanState.IDLE) {
             Column {
                 Text(stringResource(R.string.no_books_title), style = MaterialTheme.typography.titleMedium)
@@ -133,17 +183,6 @@ private fun Top(
             }
         }
     }
-}
-
-@Composable
-private fun RemoveDialog(book: LibraryBook, onRemove: () -> Unit, onClose: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onClose,
-        confirmButton = { TextButton(onRemove) { Text(stringResource(R.string.remove)) } },
-        dismissButton = { TextButton(onClose) { Text(stringResource(R.string.cancel)) } },
-        title = { Text(book.title, style = MaterialTheme.typography.titleLarge) },
-        text = { Text(stringResource(R.string.remove_text)) },
-    )
 }
 
 /** Shown while a book from another app is being added, and when that fails. */
@@ -219,11 +258,11 @@ private fun BookCell(book: LibraryBook, coverFile: (String) -> File, scan: ScanS
 
 /** A scan may have extracted a missing cover, so its end is a reason to try again. */
 @Composable
-private fun Cover(book: LibraryBook, coverFile: (String) -> File, scan: ScanState, modifier: Modifier = Modifier) =
+internal fun Cover(book: LibraryBook, coverFile: (String) -> File, scan: ScanState, modifier: Modifier = Modifier) =
     BookCover(book.coverFile?.let(coverFile), book.title, book.authors, book.id, book.progress, book.length, modifier, attempt = scan)
 
 @Composable
-private fun Authors(book: LibraryBook) {
+internal fun Authors(book: LibraryBook) {
     if (book.authors == null) return
     Text(
         text = book.authors,

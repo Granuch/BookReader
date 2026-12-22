@@ -26,6 +26,10 @@ data class LibraryBook(
     val lastReadAt: Long?,
     /** The app keeps a copy of its own, so the book can be removed from the library. */
     val own: Boolean = false,
+    /** The first author in the form for alphabetical lists. */
+    val authorSort: String? = null,
+    val series: String? = null,
+    val seriesNumber: Double? = null,
 )
 
 data class BrokenFile(val name: String, val path: String, val error: BookError)
@@ -38,7 +42,9 @@ private const val BOOK_COLUMNS = """
             SELECT a.name AS name FROM book_author ba JOIN author a ON a.id = ba.authorId
             WHERE ba.bookId = b.id ORDER BY ba.position)) AS authors,
         p.charOffset AS charOffset, p.bookLength AS length, p.updatedAt AS lastReadAt,
-        EXISTS (SELECT 1 FROM book_file o WHERE o.bookId = b.id AND o.documentId LIKE '$OWN_PREFIX%') AS own
+        EXISTS (SELECT 1 FROM book_file o WHERE o.bookId = b.id AND o.documentId LIKE '$OWN_PREFIX%') AS own,
+        (SELECT a.sortName FROM book_author ba JOIN author a ON a.id = ba.authorId WHERE ba.bookId = b.id ORDER BY ba.position LIMIT 1) AS authorSort,
+        (SELECT s.name FROM series s WHERE s.id = b.seriesId) AS series, b.seriesNumber
     FROM book b LEFT JOIN reading_position p ON p.bookId = b.id
 """
 

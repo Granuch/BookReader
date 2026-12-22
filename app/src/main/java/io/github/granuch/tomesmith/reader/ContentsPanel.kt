@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.book.Chapter
+import io.github.granuch.tomesmith.ui.MenuButton
 
 /** The table of contents over the whole page. It opens at the chapter that is being read. */
 @Composable

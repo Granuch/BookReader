@@ -13,6 +13,9 @@ import io.github.granuch.tomesmith.data.PageVisitEntity
 import io.github.granuch.tomesmith.data.ReadingPositionEntity
 import io.github.granuch.tomesmith.data.ReadingSessionEntity
 import io.github.granuch.tomesmith.settings.AppTheme
+import io.github.granuch.tomesmith.settings.BookOrder
+import io.github.granuch.tomesmith.settings.LibraryGroup
+import io.github.granuch.tomesmith.settings.LibraryView
 import io.github.granuch.tomesmith.settings.SettingsStore
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -100,6 +103,7 @@ class BackupManagerTest {
         read("a", minutes = 30)
         settings.setTheme(AppTheme.DARK)
         settings.updateText { it.copy(size = 27) }
+        settings.updateLibrary { LibraryView(LibraryGroup.SERIES, BookOrder.TITLE, list = true) }
         work { chooseFolder("folder") }
         assertEquals(BackupState.IDLE, manager.state.value)
         assertEquals(time, settings.lastBackupAt.first())
@@ -108,6 +112,7 @@ class BackupManagerTest {
         read("b", minutes = 5)
         settings.setTheme(AppTheme.LIGHT)
         settings.updateText { it.copy(size = 15) }
+        settings.updateLibrary { LibraryView() }
         val prepared = prepareNewest()
         assertEquals(1, prepared.info.summary.books)
         assertEquals(30 * 60_000L, prepared.info.summary.readMs)
@@ -117,6 +122,7 @@ class BackupManagerTest {
 
         assertEquals(AppTheme.DARK, settings.theme.first())
         assertEquals(27, settings.text.first().size)
+        assertEquals(LibraryView(LibraryGroup.SERIES, BookOrder.TITLE, list = true), settings.library.first())
         val restored = AppDatabase.open(context, pending.path)
         assertEquals(30 * 60_000L, restored.reading().summary().readMs)
         val book = restored.library().bookByHash("a")!!

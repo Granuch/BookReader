@@ -146,6 +146,8 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             coverFile = container.covers::file,
                             onOpen = { id -> backStack.add(ReaderRoute(id)) },
                             onRemove = model::remove,
+                            onStatus = model::setStatus,
+                            onView = model::setView,
                             onChooseFolder = chooseFolder,
                             onRefresh = model::refresh,
                             onBackUp = container.backups::backUpNow,

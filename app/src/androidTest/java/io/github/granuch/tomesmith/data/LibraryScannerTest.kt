@@ -165,6 +165,10 @@ class LibraryScannerTest {
         val entities = books().map { database.library().book(it.id)!! }
         assertEquals(1, entities.map { it.seriesId }.toSet().size)
         assertEquals(setOf(1.0, 2.0), entities.map { it.seriesNumber }.toSet())
+        // The library screen gets the same, together with the first author in alphabetical form.
+        val shown = books().sortedBy { it.seriesNumber }
+        assertEquals(listOf("Повести" to 1.0, "Повести" to 2.0), shown.map { it.series to it.seriesNumber })
+        assertEquals(setOf("Чехов, Антон"), shown.map { it.authorSort }.toSet())
     }
 
     private companion object {

@@ -1,16 +1,37 @@
 package io.github.granuch.tomesmith.ui
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.granuch.tomesmith.R
 import java.time.Instant
@@ -57,4 +78,39 @@ fun duration(ms: Long): String {
 fun dateAndTime(time: Long): String {
     val format = DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm", Locale.forLanguageTag(stringResource(R.string.language)))
     return format.format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()))
+}
+
+@Composable
+fun MenuButton(@DrawableRes icon: Int, @StringRes label: Int, onClick: () -> Unit, enabled: Boolean = true) {
+    Box(Modifier.size(56.dp).clickable(enabled, onClick = onClick, role = Role.Button), contentAlignment = Alignment.Center) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = stringResource(label),
+            modifier = Modifier.size(24.dp),
+            tint = if (enabled) LocalContentColor.current else MaterialTheme.colorScheme.outlineVariant,
+        )
+    }
+}
+
+/** Takes the focus at once while it is empty. The search runs while typing, so the key on the keyboard only hides it. */
+@Composable
+fun SearchField(words: TextFieldState, focus: FocusRequester, label: String, modifier: Modifier) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    // With words already there, the list is what the user has come back for.
+    LaunchedEffect(Unit) { if (words.text.isEmpty()) focus.requestFocus() }
+    BasicTextField(
+        state = words,
+        modifier = modifier.focusRequester(focus).semantics { contentDescription = label },
+        textStyle = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        onKeyboardAction = { keyboard?.hide() },
+        lineLimits = TextFieldLineLimits.SingleLine,
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        decorator = { field ->
+            Box(Modifier.padding(vertical = 14.dp), contentAlignment = Alignment.CenterStart) {
+                if (words.text.isEmpty()) Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, style = MaterialTheme.typography.bodyLarge)
+                field()
+            }
+        },
+    )
 }

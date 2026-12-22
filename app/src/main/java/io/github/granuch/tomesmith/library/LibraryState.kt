@@ -1,8 +1,13 @@
 package io.github.granuch.tomesmith.library
 
+import io.github.granuch.tomesmith.book.folded
 import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.BrokenFile
 import io.github.granuch.tomesmith.data.LibraryBook
+import io.github.granuch.tomesmith.settings.BookOrder
+import io.github.granuch.tomesmith.settings.LibraryGroup
+import io.github.granuch.tomesmith.settings.LibraryView
+import java.text.Collator
 
 /** Everything the library screen shows. [folder] is null until the user has chosen one. */
 data class LibraryState(
@@ -10,16 +15,59 @@ data class LibraryState(
     val bookCount: Int,
     /** The book being read now, shown large above the others. */
     val current: LibraryBook?,
-    val others: List<LibraryBook>,
+    val books: List<LibraryBook>,
     val broken: List<BrokenFile>,
     val scan: ScanState,
+    val view: LibraryView,
 )
 
 /** [books] come from the database with the book read last at the top. */
-fun libraryState(folder: String?, books: List<LibraryBook>, broken: List<BrokenFile>, scan: ScanState): LibraryState {
+fun libraryState(folder: String?, books: List<LibraryBook>, broken: List<BrokenFile>, scan: ScanState, view: LibraryView): LibraryState {
     val current = books.firstOrNull { it.status == BookStatus.READING && it.lastReadAt != null }
-    return LibraryState(folder, books.size, current, books.filter { it !== current }, broken, scan)
+    return LibraryState(folder, books.size, current, books, broken, scan, view)
 }
+
+/**
+ * Books under one heading. [name] is null for all books together, and for those without an author or
+ * a series, which come last.
+ */
+data class Section(val name: String?, val status: BookStatus?, val books: List<LibraryBook>)
+
+/** The books in the chosen form. Every word of [query] has to occur in the title, the authors or the series. */
+fun LibraryState.sections(query: String = ""): List<Section> {
+    val words = folded(query).split(' ').filter { it.isNotEmpty() }
+    // The current book is shown above all others already.
+    val shown = when {
+        words.isNotEmpty() -> books.filter { book -> folded(listOfNotNull(book.title, book.authors, book.series).joinToString(" ")).let { text -> words.all { it in text } } }
+        view.group == LibraryGroup.ALL -> books.filter { it !== current }
+        else -> books
+    }
+    val collator = Collator.getInstance()
+    val names = Comparator<String> { a, b -> collator.compare(folded(a), folded(b)) }
+    val byTitle = compareBy(names, LibraryBook::title)
+    val order = when (view.order) {
+        BookOrder.RECENT -> compareByDescending<LibraryBook> { it.lastReadAt ?: 0L }.thenByDescending { it.addedAt }.then(byTitle)
+        BookOrder.ADDED -> compareByDescending<LibraryBook> { it.addedAt }.then(byTitle)
+        BookOrder.TITLE -> byTitle
+        BookOrder.AUTHOR -> compareBy<LibraryBook> { it.authorSort == null }.thenBy(names) { it.authorSort.orEmpty() }.then(byTitle)
+    }
+    // Files often spell the same name in slightly different ways.
+    fun named(name: (LibraryBook) -> String?, inside: Comparator<LibraryBook>) = shown.groupBy { name(it)?.let(::folded) }.values.map { name(it.first()) to it }
+        .sortedWith(compareBy<Pair<String?, List<LibraryBook>>> { it.first == null }.thenBy(names) { it.first.orEmpty() })
+        .map { (title, books) -> Section(title, null, books.sortedWith(inside)) }
+    return when (view.group) {
+        LibraryGroup.ALL -> if (shown.isEmpty()) emptyList() else listOf(Section(null, null, shown.sortedWith(order)))
+        LibraryGroup.AUTHORS -> named(LibraryBook::authorSort, byTitle)
+        LibraryGroup.SERIES -> named(LibraryBook::series, compareBy<LibraryBook> { it.seriesNumber ?: Double.MAX_VALUE }.then(byTitle))
+        LibraryGroup.STATUS -> listOf(BookStatus.READING, BookStatus.PLANNED, BookStatus.FINISHED, BookStatus.DROPPED)
+            .map { status -> Section(null, status, shown.filter { it.status == status }.sortedWith(order)) }.filter { it.books.isNotEmpty() }
+    }
+}
+
+/** For the narrow index at the side: the first letter of every section and the number of the section. */
+fun letters(sections: List<Section>): List<Pair<String, Int>> = sections
+    .mapIndexedNotNull { i, section -> section.name?.firstOrNull { it.isLetterOrDigit() }?.let { folded(it.toString()).uppercase() to i } }
+    .distinctBy { it.first }
 
 /** The part of the book before the current position, from 0 to 1. A finished book is always full. */
 val LibraryBook.progress: Float
