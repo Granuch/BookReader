@@ -1,0 +1,110 @@
+package com.bookreader.app.data
+
+import androidx.room3.Entity
+import androidx.room3.ForeignKey
+import androidx.room3.Index
+import androidx.room3.PrimaryKey
+import com.bookreader.app.book.BookError
+import com.bookreader.app.book.BookFormat
+
+enum class BookStatus { PLANNED, READING, FINISHED, DROPPED }
+
+/**
+ * A book is identified by the hash of its file, so it keeps its history when the file is moved
+ * or renamed. Rows are never deleted: a book without files is hidden, but its statistics stay.
+ */
+@Entity(tableName = "book", indices = [Index("contentHash", unique = true), Index("seriesId")])
+data class BookEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val contentHash: String,
+    val format: BookFormat,
+    val title: String,
+    val language: String?,
+    val annotation: String?,
+    val seriesId: Long?,
+    val seriesNumber: Double?,
+    val coverFile: String?,
+    val status: BookStatus = BookStatus.PLANNED,
+    val addedAt: Long,
+    /** Version of the code that extracted the metadata; an older one means the file has to be read again. */
+    val metadataVersion: Int,
+)
+
+/** A file in the book folder. [error] is set instead of [bookId] when the file cannot be read. */
+@Entity(
+    tableName = "book_file",
+    foreignKeys = [ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["bookId"])],
+    indices = [Index("bookId")],
+)
+data class BookFileEntity(
+    @PrimaryKey val documentId: String,
+    val bookId: Long?,
+    val name: String,
+    val path: String,
+    val size: Long,
+    val modifiedAt: Long,
+    val error: BookError?,
+)
+
+@Entity(tableName = "author", indices = [Index("name", unique = true)])
+data class AuthorEntity(@PrimaryKey(autoGenerate = true) val id: Long = 0, val name: String, val sortName: String)
+
+@Entity(
+    tableName = "book_author",
+    primaryKeys = ["bookId", "authorId"],
+    foreignKeys = [
+        ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["bookId"]),
+        ForeignKey(entity = AuthorEntity::class, parentColumns = ["id"], childColumns = ["authorId"]),
+    ],
+    indices = [Index("authorId")],
+)
+data class BookAuthorEntity(val bookId: Long, val authorId: Long, val position: Int)
+
+@Entity(tableName = "series", indices = [Index("name", unique = true)])
+data class SeriesEntity(@PrimaryKey(autoGenerate = true) val id: Long = 0, val name: String)
+
+@Entity(tableName = "book_genre", primaryKeys = ["bookId", "genre"])
+data class BookGenreEntity(val bookId: Long, val genre: String)
+
+/** [charOffset] is counted in characters of the text. */
+@Entity(
+    tableName = "reading_position",
+    foreignKeys = [ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["bookId"])],
+)
+data class ReadingPositionEntity(
+    @PrimaryKey val bookId: Long,
+    val charOffset: Int,
+    val bookLength: Int,
+    val updatedAt: Long,
+)
+
+/** Times are UTC milliseconds; [zone] is the time zone where the reading happened. */
+@Entity(
+    tableName = "reading_session",
+    foreignKeys = [ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["bookId"])],
+    indices = [Index("bookId"), Index("startedAt")],
+)
+data class ReadingSessionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val bookId: Long,
+    val startedAt: Long,
+    val zone: String,
+)
+
+/** One page that was shown. All statistics are derived from these rows. */
+@Entity(
+    tableName = "page_visit",
+    foreignKeys = [ForeignKey(entity = ReadingSessionEntity::class, parentColumns = ["id"], childColumns = ["sessionId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("sessionId"), Index("openedAt")],
+)
+data class PageVisitEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val sessionId: Long,
+    val openedAt: Long,
+    /** How long the page was really on the screen. */
+    val shownMs: Long,
+    /** The part of [shownMs] that counts as reading. */
+    val countedMs: Long,
+    val startOffset: Int,
+    val endOffset: Int,
+)
