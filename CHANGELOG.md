@@ -2,19 +2,27 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-22
+
+A library that is really in order, PDF and plain text, and an easy way to move from FBReader.
 
 ### Library
-- Group the books by author, series, genre or status, as covers or as a list. A long list of authors has an alphabet at the side.
+- Group the books by author, series, genre, status or shelves of your own, as covers or as a list. A long list of authors has an alphabet at the side.
 - Search by title, author and series, and choose the order of the books.
-- Hold a finger on a book to open the page about it: the annotation, the genres, the file, and its status: planned, reading, finished or dropped.
-- Make shelves of your own. A book may stand on several of them.
+- Hold a finger on a book to open the page about it: the annotation, the genres, the file, its shelves and its status: planned, reading, finished or dropped.
 - Correct a wrong title, author or series by hand. The file is not changed, and the corrections are a part of the backup.
 - Delete a book with its file on the page of the book. Tomesmith asks for the permission to change the folder only when you delete something for the first time.
 - Notice older versions of a book that was changed and copied to the phone again, and offer to delete them. The newest version takes over the shelves, the corrections and the place where you are reading.
-- Take over the progress from FBReader, in the settings. Books are recognized by the content of their files, and you see what would change first.
-- Plain text files (TXT) are books too. The encoding is found by itself, chapters are recognized by their headings, and a wrong encoding can be changed on the page of the book.
+
+### Formats
 - PDF books. A page fits the screen, two fingers or a double tap enlarge it, and the dark page themes turn the brightness around but keep the colors of pictures.
+- Plain text files (TXT). The encoding is found by itself, chapters are recognized by their headings, and a wrong encoding can be changed on the page of the book.
+
+### Moving from FBReader
+- Take over the progress from FBReader, in the settings. Books are recognized by the content of their files, and you see what would change first.
+
+### Good to know
+- This version changes the database. The older version 0.1.0 cannot be installed over it.
 
 ## [0.1.0] - 2026-12-22
 
