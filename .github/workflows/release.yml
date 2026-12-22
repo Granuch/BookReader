@@ -67,15 +67,21 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Waits for approval in the environment "release", the only place with the key. Nothing but the
-  # signing tool of the Android SDK runs here.
+  # Waits for approval in the environment "release", the only place with the key. Gradle
+  # and its plugins never run here, only the signing tool of the Android SDK.
   sign:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: release
-    permissions: {}
+    permissions:
+      contents: read
     steps:
+      # The signing script comes from the tag itself, not from the build.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: unsigned
@@ -91,22 +97,7 @@ jobs:
           # The certificate of every Tomesmith release. It is public: each APK contains it.
           CERTIFICATE: 032b8c292f2d6240cf1f661991edfaa1b80925d555dd791020a7174b5b6c2683
         run: |
-          set -euo pipefail
-          umask 077
-          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
-          key="$RUNNER_TEMP/release.keystore"
-          trap 'rm -f "$key"' EXIT
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$key"
-          apk="release/tomesmith-$VERSION.apk"
-          "$tools/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" \
-            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
-            --alignment-preserved true --v4-signing-enabled false --out "$apk" release/unsigned.apk
-          "$tools/zipalign" -c -P 16 4 "$apk"
-          found="$("$tools/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
-          if [ "$found" != "$CERTIFICATE" ]; then
-            echo "The APK is signed with another key: $found" >&2
-            exit 1
-          fi
+          bash .github/scripts/sign.sh release/unsigned.apk "release/tomesmith-$VERSION.apk"
           rm release/unsigned.apk
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

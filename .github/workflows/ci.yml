@@ -36,3 +36,20 @@ jobs:
 
       - name: Build, lint and test
         run: ./gradlew assembleDebug lintDebug testDebugUnitTest --console=plain
+
+      - name: Rehearse the signing of a release with a throwaway key
+        run: |
+          ./gradlew assembleRelease --console=plain
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          store="$RUNNER_TEMP/throwaway.keystore"
+          export KEYSTORE_PASSWORD=throwaway KEY_PASSWORD=throwaway KEY_ALIAS=test
+          keytool -genkeypair -keystore "$store" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" \
+            -keyalg RSA -keysize 2048 -validity 1 -dname CN=Rehearsal
+          certificate="$(keytool -exportcert -keystore "$store" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" | sha256sum | cut -d ' ' -f 1)"
+          KEYSTORE_BASE64="$(base64 -w 0 "$store")"
+          export KEYSTORE_BASE64
+          CERTIFICATE="$certificate" bash .github/scripts/sign.sh "$apk" "$RUNNER_TEMP/signed.apk"
+          if CERTIFICATE=0000 bash .github/scripts/sign.sh "$apk" "$RUNNER_TEMP/wrong.apk"; then
+            echo "A foreign certificate was accepted" >&2
+            exit 1
+          fi
