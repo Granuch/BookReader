@@ -83,7 +83,8 @@ class Fb2ParserTest {
 
     @Test fun offsetsMatchTheText() {
         val content = content("<body><section><title><p>One</p></title><p>First  line\n here.</p><p>Second &lt;b&gt;</p></section><section><title><p>Two</p></title><p>Third</p></section></body>")
-        assertEquals(2, content.parts.size)
+        // Short sections share a web page, but each begins on a new screen.
+        assertEquals(1, content.parts.single().html.split("<div class=\"break\"></div><h2").size - 1)
         val text = content.parts.joinToString("") { it.plainText() }
         assertEquals("OneFirst line here.Second <b>TwoThird", text)
         assertEquals(text.length, content.length)
@@ -110,7 +111,17 @@ class Fb2ParserTest {
         val images = HashMap<String, ByteArray>()
         val content = parser.content(file(book("<body><section><image l:href=\"#cover.jpg\"/><p>Text</p></section></body>"))) { id, data -> images[id] = data }
         assertArrayEquals(picture, images["cover.jpg"])
-        assertTrue(content.parts.single().html.contains("<img src=\"/image?id=cover.jpg\">"))
+        assertTrue(content.parts.single().html.contains("<img src=\"/image?id=cover.jpg\" decoding=\"sync\">"))
+    }
+
+    @Test fun separatorsAreOnlyWrittenBetweenContent() {
+        val html = content("<body><section><empty-line/><p>One</p><empty-line/><empty-line/><p>Two</p><empty-line/></section><section><empty-line/><p>Three</p><empty-line/></section></body>").parts.single().html
+        assertEquals("<div class=\"gap\"></div><p data-o=\"0\">One</p><div class=\"gap\"></div><p data-o=\"3\">Two</p><div class=\"break\"></div><p data-o=\"6\">Three</p>", html)
+    }
+
+    @Test fun aBookWithOnlyPicturesHasNoText() {
+        val error = assertThrows(BookException::class.java) { content("<body><section><image l:href=\"#cover.jpg\"/></section></body>") }
+        assertEquals(BookError.EMPTY, error.error)
     }
 
     @Test fun neverLetsMarkupThrough() {

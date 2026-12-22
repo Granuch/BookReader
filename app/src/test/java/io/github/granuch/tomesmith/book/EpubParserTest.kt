@@ -53,9 +53,9 @@ class EpubParserTest {
             <navPoint><navLabel><text>Second</text></navLabel><content src="text/b.xhtml"/><navPoint><navLabel><text>Sub</text></navLabel><content src="text/b.xhtml#s2"/></navPoint></navPoint></navMap></ncx>"""
         val content = parser.content(epub(container, opf(manifest = "<item id=\"ncx\" href=\"toc.ncx\" media-type=\"application/x-dtbncx+xml\"/>"), ncx, one, two, picture))
         val text = content.parts.joinToString("") { it.plainText() }
-        assertEquals("OneHello there\u00A0you.TwoLoose textInnerDeepItem", text)
+        assertEquals("OneHello there\u00A0you.\uFFFCTwoLoose textInnerDeepItem", text)
         content.parts.forEach { it.assertOffsets(text) }
-        assertEquals(listOf(Chapter("First", 0, 0), Chapter("Second", 19, 0), Chapter("Sub", 37, 1)), content.chapters)
+        assertEquals(listOf(Chapter("First", 0, 0), Chapter("Second", 20, 0), Chapter("Sub", 38, 1)), content.chapters)
         assertTrue(content.parts[0].html.contains("/image?id=OEBPS%2Fimg%2Fc.jpg"))
         assertFalse(content.parts[0].html.contains("bad()"))
     }

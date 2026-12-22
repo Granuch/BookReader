@@ -74,7 +74,8 @@ class BookOpenerTest {
     @Test fun opensTheTextAndPictures() = runBlocking {
         val book = opener.open(addBook())
         assertEquals("Book", book.title)
-        assertEquals(4, book.content.length)
+        // The picture counts as one character.
+        assertEquals("Text".length + 1, book.content.length)
         assertArrayEquals(byteArrayOf(1, 2, 3), book.image("p"))
         assertNull(book.image("other"))
         book.close()
@@ -86,7 +87,7 @@ class BookOpenerTest {
         opener.open(id).close()
         allowed = false
         folder.files.clear()
-        assertEquals(4, opener.open(id).content.length)
+        assertEquals(5, opener.open(id).content.length)
     }
 
     @Test fun aReplacedFileIsNotOpenedAsTheOldBook() {
@@ -104,7 +105,7 @@ class BookOpenerTest {
         assertEquals(id, own.add("Another name") { book("Text").byteInputStream() })
         assertTrue(books().single().own)
         assertTrue(opener.isAvailable(id))
-        assertEquals(4, opener.open(id).content.length)
+        assertEquals(5, opener.open(id).content.length)
         // A scan of the user's folder knows nothing about it and must leave it alone.
         settings.setFolder("folder")
         LibraryScanner(database.library(), indexer, File(directory, "tmp")).scan(folder)
@@ -129,7 +130,7 @@ class BookOpenerTest {
         allowed = true
         own.tidy()
         assertFalse(books().single().own)
-        assertEquals(4, opener.open(id).content.length)
+        assertEquals(5, opener.open(id).content.length)
     }
 
     @Test fun aFileThatIsNotABookLeavesNothingBehind() {

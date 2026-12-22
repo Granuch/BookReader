@@ -2,6 +2,8 @@ package io.github.granuch.tomesmith.reader
 
 import android.content.Intent
 import android.graphics.Bitmap
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
@@ -45,10 +47,10 @@ class BookPagerViewTest {
 
     private fun next(): Pair<Page, Boolean> = requireNotNull(shown.poll(20, TimeUnit.SECONDS)) { "No page was shown" }
 
-    private fun text(parts: Int, paragraphs: Int, picture: Boolean = false): BookContent {
-        val out = ContentBuilder()
+    private fun text(parts: Int, paragraphs: Int, picture: Boolean = false, merge: Boolean = false): BookContent {
+        val out = if (merge) ContentBuilder() else ContentBuilder(mergeBelow = 0)
         repeat(parts) { part ->
-            out.startPart()
+            out.startSection()
             out.startBlock(ContentBuilder.Block.TITLE)
             out.text("Глава ${part + 1}")
             if (picture && part == 0) out.image("a picture & more.png")
@@ -133,6 +135,45 @@ class BookPagerViewTest {
         while (last.start != 0) last = next().first
         main { repeat(4) { pager.turn(1) } }
         while (last != pages[4]) last = next().first
+    }
+
+    /** A quick swipe with a finger, 60 ms long. */
+    private fun swipe(step: Int) {
+        val start = SystemClock.uptimeMillis()
+        fun send(action: Int, moved: Float) = main {
+            val x = pager.width * (0.5f - step * (moved - 0.5f) * 0.6f)
+            val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, x, pager.height / 2f, 0)
+            pager.dispatchTouchEvent(event)
+            event.recycle()
+        }
+        send(MotionEvent.ACTION_DOWN, 0f)
+        for (i in 1..6) {
+            Thread.sleep(10)
+            send(MotionEvent.ACTION_MOVE, i / 6f)
+        }
+        send(MotionEvent.ACTION_UP, 1f)
+    }
+
+    /** A cover, a title page and a list of contents are parts of a single page each. */
+    @Test fun quickTurnsThroughVeryShortPartsAreNotLost() {
+        val content = text(parts = 9, paragraphs = 1)
+        open(content, 0)
+        next()
+        fun arriveAt(part: Int) {
+            var last = next().first
+            while (last.start != content.parts[part].start) last = next().first
+            assertEquals("Turned too far", null, shown.poll(700, TimeUnit.MILLISECONDS))
+        }
+        repeat(5) { swipe(1) }
+        arriveAt(5)
+        repeat(4) { swipe(-1) }
+        arriveAt(1)
+        repeat(7) { main { pager.turn(1) } }
+        arriveAt(8)
+        // Turning back takes back a turn that is still waiting.
+        repeat(3) { main { pager.turn(-1) } }
+        main { pager.turn(1) }
+        arriveAt(6)
     }
 
     @Test fun theOpenedPageContainsTheSavedPlaceWithAnyWidth() {
@@ -227,6 +268,34 @@ class BookPagerViewTest {
         val with = next().first
         assertEquals("a picture & more.png", requested.last())
         assertTrue("The picture takes no space", with.end < without.end || without.end == content.length)
+    }
+
+    /** A tall cover, a title page and chapters in one web page. */
+    @Test fun aCoverHasAPageOfItsOwnAndSectionsBeginOnNewPages() {
+        val picture = ByteArrayOutputStream().also { Bitmap.createBitmap(200, 300, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        val out = ContentBuilder()
+        out.image("cover")
+        val starts = arrayListOf(0)
+        repeat(3) { section ->
+            out.startSection()
+            starts += out.position
+            repeat(1 + section * 12) {
+                out.startBlock(ContentBuilder.Block.PARAGRAPH)
+                out.text("Дорога тянулась по холмам, и бричка медленно катилась вдоль поля, пока солнце не опустилось за далёкую мельницу.")
+            }
+        }
+        val content = out.build(emptyMap(), "ru")
+        assertEquals(1, content.parts.size)
+        open(content, 0, image = picture)
+        val cover = next().first
+        assertEquals(Page(0, 1), cover)
+        val pages = turnAll(1, cover) { it.end == content.length }
+        assertTrue("$pages do not begin at $starts", pages.map { it.start }.containsAll(starts))
+        pages.zipWithNext().forEach { (a, b) -> assertEquals(a.end, b.start) }
+        // The title page is not confused with the cover when it is laid out again.
+        main { pager.release() }
+        open(content, 1, image = picture)
+        assertEquals(pages[1], next().first)
     }
 
     @Test fun aPartWithoutTextIsAFailureAndNotAPage() {
