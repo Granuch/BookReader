@@ -50,7 +50,7 @@ fun TransferDialog(state: TransferState, onConfirm: () -> Unit, onClose: () -> U
             text = { Text(pluralStringResource(R.plurals.transfer_done, state.books, state.books)) },
         )
         is TransferState.Found -> if (state.plan.books.isEmpty()) {
-            AlertDialog(onDismissRequest = onClose, confirmButton = close, text = { Column { Text(stringResource(R.string.transfer_nothing)); Unreadable(state.plan) } })
+            AlertDialog(onDismissRequest = onClose, confirmButton = close, text = { Column { Text(stringResource(R.string.transfer_nothing)); Remarks(state.plan) } })
         } else {
             AlertDialog(
                 onDismissRequest = onClose,
@@ -67,7 +67,7 @@ fun TransferDialog(state: TransferState, onConfirm: () -> Unit, onClose: () -> U
                                 }
                             }
                         }
-                        Unreadable(state.plan)
+                        Remarks(state.plan)
                     }
                 },
             )
@@ -75,7 +75,9 @@ fun TransferDialog(state: TransferState, onConfirm: () -> Unit, onClose: () -> U
     }
 }
 
+/** What the list does not show. */
 @Composable
-private fun Unreadable(plan: TransferPlan) {
+private fun Remarks(plan: TransferPlan) {
+    if (plan.missing > 0) Text(pluralStringResource(R.plurals.transfer_missing, plan.missing, plan.missing), Modifier.padding(top = 12.dp))
     if (plan.failed > 0) Text(pluralStringResource(R.plurals.broken_files, plan.failed, plan.failed), Modifier.padding(top = 8.dp))
 }
