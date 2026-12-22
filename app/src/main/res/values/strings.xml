@@ -228,6 +228,9 @@
         <item quantity="other">sessions</item>
     </plurals>
     <string name="session_longest">longest session</string>
+    <string name="reading_speed">Reading speed</string>
+    <!-- Always an estimate. -->
+    <string name="words_per_minute">about %1$d words per minute</string>
     <string name="when_read">When you read</string>
     <string name="by_day">Day by day</string>
     <string name="by_month">Month by month</string>

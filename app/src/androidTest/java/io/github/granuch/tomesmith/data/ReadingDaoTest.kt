@@ -41,6 +41,8 @@ class ReadingDaoTest {
         reading.addVisit(visit(shown = 900_000, counted = 120_000, length = 1000))
         reading.addVisit(visit(shown = 800, counted = 0, length = 1000))
         assertEquals(BookPace(8, BookFormat.EPUB, 160, 230_000), reading.paces().first().single { it.bookId == 8L })
+        // The same for every quarter of an hour, but the counted time has the forgotten page as well.
+        assertEquals(ReadTime(8, "UTC", 0, readMs = 270_000, length = 160, paceMs = 230_000), reading.readTimes().first().single { it.bookId == 8L })
     }
 
     @Test fun sessionsHaveTheirTimeAndEmptyOnesAreLeftOut() = runBlocking {

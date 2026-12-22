@@ -42,7 +42,7 @@ fun Period.moved(steps: Int): LocalDate = when (span) {
 const val QUARTERS = 96
 
 /** Reading within one quarter of an hour, in the local time of the place where it happened. */
-class Moment(val bookId: Long, val date: LocalDate, val quarter: Int, val readMs: Long)
+class Moment(val bookId: Long, val date: LocalDate, val quarter: Int, val readMs: Long, val length: Long = 0, val paceMs: Long = 0)
 
 /** Reading without a long break. */
 data class Session(val id: Long, val book: LibraryBook, val start: LocalDateTime, val readMs: Long)
@@ -61,7 +61,7 @@ class History(times: List<ReadTime>, books: List<LibraryBook>, sessions: List<Se
 
     val moments: List<Moment> = times.map { time ->
         val at = local(time.startedAt, time.zone)
-        Moment(time.bookId, at.toLocalDate(), at.hour * 4 + at.minute / 15, time.readMs)
+        Moment(time.bookId, at.toLocalDate(), at.hour * 4 + at.minute / 15, time.readMs, time.length, time.paceMs)
     }
     val sessions: List<Session> = sessions.mapNotNull { session -> byId[session.bookId]?.let { Session(session.id, it, local(session.startedAt, session.zone), session.readMs) } }
     val totalMs: Long = moments.sumOf { it.readMs }
@@ -79,6 +79,8 @@ class History(times: List<ReadTime>, books: List<LibraryBook>, sessions: List<Se
             val days = moments.filter { it.bookId == book.id }.groupBy { it.date }.mapValues { (_, all) -> all.sumOf(Moment::readMs) }
             CurrentBook(book, left, left?.let { finishDay(it, days, today) })
         }
+
+    fun wordsPerMinute(moments: List<Moment>): Int? = wordsPerMinute(moments, byId)
 
     /** The book with the most time comes first. */
     fun books(moments: List<Moment>): List<BookTime> =
@@ -115,6 +117,8 @@ class PeriodStatistics(
     val calendar: List<CalendarDay> = emptyList(),
     /** The day that begins a week. */
     val firstDay: DayOfWeek = DayOfWeek.MONDAY,
+    /** An estimate; null while there is little to say. */
+    val wordsPerMinute: Int? = null,
 ) {
     val hasLater: Boolean get() = period.end <= today
     val perReadingDayMs: Long get() = if (readingDays == 0) 0 else readMs / readingDays
@@ -157,5 +161,6 @@ fun History.statistics(period: Period, today: LocalDate, firstDayOfWeek: DayOfWe
             emptyList()
         },
         firstDay = firstDayOfWeek,
+        wordsPerMinute = wordsPerMinute(inside),
     )
 }

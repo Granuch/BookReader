@@ -63,7 +63,7 @@ object OldDatabase {
         assertEquals(
             LibraryBook(
                 7, "Степь", "Антон Чехов", null, BookFormat.FB2, BookStatus.READING, 11, 120, 500, 9,
-                own = false, authorSort = "Чехов, Антон", series = "Повести", seriesNumber = 1.5, genres = "prose_classic", shelves = shelves,
+                own = false, authorSort = "Чехов, Антон", series = "Повести", seriesNumber = 1.5, genres = "prose_classic", shelves = shelves, language = "ru",
             ),
             book,
         )

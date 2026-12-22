@@ -9,7 +9,15 @@ import androidx.room3.Upsert
 import io.github.granuch.tomesmith.book.BookFormat
 import kotlinx.coroutines.flow.Flow
 
-data class ReadTime(val bookId: Long, val zone: String, val startedAt: Long, val readMs: Long)
+data class ReadTime(
+    val bookId: Long,
+    val zone: String,
+    val startedAt: Long,
+    val readMs: Long,
+    /** For the speed: how much was read, in characters or in pages of a PDF, and the whole time it took; see [ReadingDao.paces]. */
+    val length: Long = 0,
+    val paceMs: Long = 0,
+)
 
 /** How much of a book was read, in characters or in pages of a PDF, and how long it took. */
 data class BookPace(val bookId: Long, val format: BookFormat, val length: Long, val readMs: Long)
@@ -106,7 +114,9 @@ interface ReadingDao {
      */
     @Query(
         """
-        SELECT s.bookId AS bookId, s.zone AS zone, v.openedAt / 900000 * 900000 AS startedAt, SUM(v.countedMs) AS readMs
+        SELECT s.bookId AS bookId, s.zone AS zone, v.openedAt / 900000 * 900000 AS startedAt, SUM(v.countedMs) AS readMs,
+            SUM(CASE WHEN v.shownMs <= 300000 THEN v.endOffset - v.startOffset ELSE 0 END) AS length,
+            SUM(CASE WHEN v.shownMs <= 300000 THEN v.shownMs ELSE 0 END) AS paceMs
         FROM page_visit v JOIN reading_session s ON s.id = v.sessionId
         WHERE v.countedMs > 0
         GROUP BY s.bookId, s.zone, v.openedAt / 900000
