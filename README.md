@@ -23,6 +23,10 @@ The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Install it on
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
+### Signed release
+
+`./gradlew assembleRelease` signs the APK when the project root has a `keystore.properties` file with one line, `signing=<path>`. The path leads to a properties file outside the project with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`. Without it the release APK is left unsigned. Neither file belongs in Git.
+
 ## Checks
 
 CI runs the same command on every push and pull request:

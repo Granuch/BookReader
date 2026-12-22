@@ -1,3 +1,5 @@
+import java.util.Properties
+
 // Kotlin support is built into the Android Gradle Plugin since 9.0,
 // so only the Compose compiler plugin is applied separately.
 plugins {
@@ -6,6 +8,16 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.androidx.room)
+}
+
+fun properties(path: Any): Properties? =
+    providers.fileContents(layout.file(provider { file(path) })).asText.orNull?.let { text -> Properties().apply { load(text.reader()) } }
+
+// `keystore.properties` is not in Git and only says where the file with the secrets is. Without it,
+// as in CI, the release build is left unsigned.
+val signing: Properties? = properties(rootProject.file("keystore.properties"))?.let { pointer ->
+    val path = checkNotNull(pointer.getProperty("signing")) { "keystore.properties has no line \"signing=...\"" }
+    checkNotNull(properties(path)) { "The file with the signing secrets is missing: $path" }
 }
 
 android {
@@ -25,7 +37,21 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        signing?.let { secrets ->
+            create("release") {
+                storeFile = file(secrets.getProperty("storeFile"))
+                storePassword = secrets.getProperty("storePassword")
+                keyAlias = secrets.getProperty("keyAlias")
+                keyPassword = secrets.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
+        release {
+            signingConfig = signingConfigs.findByName("release")
+        }
         debug {
             // The test build lives next to the working app and never touches its data.
             applicationIdSuffix = ".debug"
