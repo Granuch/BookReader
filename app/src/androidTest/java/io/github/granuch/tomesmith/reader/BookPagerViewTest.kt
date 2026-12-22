@@ -11,6 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.granuch.tomesmith.book.BookContent
 import io.github.granuch.tomesmith.book.BookPart
+import io.github.granuch.tomesmith.book.BookText
 import io.github.granuch.tomesmith.book.ContentBuilder
 import io.github.granuch.tomesmith.settings.TextFont
 import io.github.granuch.tomesmith.settings.TextSettings
@@ -18,6 +19,7 @@ import java.io.ByteArrayOutputStream
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -268,6 +270,38 @@ class BookPagerViewTest {
         tap(listOf(5.0, pager.height / activity.resources.displayMetrics.density - 20.0, 0.0, 0.0))
         assertEquals(page.start, next().first.end)
         assertEquals(0, tapped.size)
+    }
+
+    @Test fun foundWordsAreMarkedInEveryPartWithoutMovingTheText() {
+        val content = text(parts = 3, paragraphs = 12)
+        val hits = runBlocking { BookText(content).find("и бричка медленно кат") }.hits
+        assertEquals(36, hits.size)
+        open(content, 0)
+        val first = next().first
+        fun marked(name: String): List<String> {
+            val answer = LinkedBlockingQueue<String>()
+            main { (pager.getChildAt(pager.childCount - 1) as WebView).evaluateJavascript("[].concat(Array.from(CSS.highlights.get('$name')||[]).map(String))") { answer += it } }
+            return JSONArray(answer.poll(20, TimeUnit.SECONDS)).let { list -> List(list.length()) { list.getString(it) } }
+        }
+        main { pager.mark(hits, 1) }
+        assertEquals(List(12) { "и бричка медленно кат" }, marked("found"))
+        assertEquals(listOf("и бричка медленно кат"), marked("current"))
+        // A part that is laid out later is marked as well.
+        main {
+            pager.mark(hits, 30)
+            pager.goTo(hits[30].start)
+        }
+        val page = next().first
+        assertTrue(hits[30].start in page.start until page.end)
+        assertAligned(page)
+        assertEquals(12, marked("found").size)
+        assertEquals(1, marked("current").size)
+        main {
+            pager.mark(emptyList(), -1)
+            pager.goTo(0)
+        }
+        assertEquals(first, next().first)
+        assertEquals(0, marked("found").size)
     }
 
     @Test fun aJumpShowsThePageWithTheChosenPlace() {

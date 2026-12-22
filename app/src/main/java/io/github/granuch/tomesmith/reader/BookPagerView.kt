@@ -18,6 +18,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.core.graphics.toColorInt
+import io.github.granuch.tomesmith.book.SearchHit
 import java.io.InputStream
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -147,6 +148,26 @@ class BookPagerView(context: Context) : FrameLayout(context) {
     }
 
     private fun partWith(offset: Int): Int = book!!.content.parts.indexOfLast { it.start <= offset }.coerceAtLeast(0)
+
+    private var hits = emptyList<SearchHit>()
+    private var currentHit = -1
+
+    /** Marks the found words on the pages; [current] is the index of the one that stands out. */
+    fun mark(hits: List<SearchHit>, current: Int) {
+        if (hits === this.hits && current == currentHit || hits.isEmpty() && this.hits.isEmpty()) return
+        this.hits = hits
+        currentHit = current
+        parts.values.forEach { if (it.pages > 0) mark(it) }
+    }
+
+    private fun mark(part: PartView) {
+        val (start, length) = book!!.content.parts[part.index].let { it.start to it.length }
+        fun list(hits: List<SearchHit>) = hits.filter { it.start >= start && it.start < start + length }.joinToString(",", "[", "]") { "[${it.start},${it.end}]" }
+        part.web.evaluateJavascript("mark(${list(hits)},${list(listOfNotNull(hits.getOrNull(currentHit)))})") {
+            // The words are still found, only without a color.
+            if (it != "true") Log.w(TAG, "The found words cannot be marked: $it")
+        }
+    }
 
     fun release() {
         animator?.removeAllListeners()
@@ -456,6 +477,7 @@ class BookPagerView(context: Context) : FrameLayout(context) {
                     index > this@BookPagerView.index -> 0
                     else -> numbers[2].toInt().coerceIn(0, count - 1)
                 }
+                if (hits.isNotEmpty()) mark(this)
                 place(count, attempts = 10)
             }
         }

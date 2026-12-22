@@ -35,6 +35,18 @@
     <string name="back_to_percent">Back to %1$d%%</string>
     <string name="footnote">Footnote</string>
     <string name="show_in_book">Show in the book</string>
+    <string name="search">Search in the book</string>
+    <string name="search_nothing">Nothing found. Try a part of the word.</string>
+    <plurals name="search_found">
+        <item quantity="one">%d place</item>
+        <item quantity="other">%d places</item>
+    </plurals>
+    <string name="search_too_many">The first %1$d places. A longer phrase finds fewer.</string>
+    <string name="search_clear">Clear</string>
+    <string name="search_previous">Previous place</string>
+    <string name="search_next">Next place</string>
+    <!-- Which of the found places is shown, for example "3 of 27". -->
+    <string name="search_position">%1$d of %2$d</string>
     <string name="chapter_of">%1$d of %2$d</string>
 
     <string name="import_failed">The other app did not hand over the file. Try to open it again.</string>
