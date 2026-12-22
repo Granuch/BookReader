@@ -132,10 +132,11 @@ fun LibraryScreen(
                             if (state.oldVersions > 0) Notice(pluralStringResource(R.plurals.versions_found, state.oldVersions, state.oldVersions), stringResource(R.string.versions_look), onVersions)
                             Top(state, showCurrent, coverFile, onOpen, onAbout, onChooseFolder, onRefresh)
                             if (query.isNotBlank() && sections.isEmpty()) Text(stringResource(R.string.library_nothing), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (query.isBlank() && view.group == LibraryGroup.FAVORITES && sections.isEmpty()) Text(stringResource(R.string.favorites_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     for (section in sections) {
-                        if (view.group != LibraryGroup.ALL) item(key = section.key, span = { GridItemSpan(maxLineSpan) }, contentType = "section") { SectionHeader(section, view.group, onShelf) }
+                        if (view.group != LibraryGroup.ALL && view.group != LibraryGroup.FAVORITES) item(key = section.key, span = { GridItemSpan(maxLineSpan) }, contentType = "section") { SectionHeader(section, view.group, onShelf) }
                         // With several genres or shelves one book is on the screen several times.
                         items(section.books, key = { "${it.id} ${section.key}" }, contentType = { "book" }) {
                             if (view.list) BookLine(it, view.group, coverFile, state.scan, onOpen, onAbout) else BookCell(it, coverFile, state.scan, onOpen, onAbout)

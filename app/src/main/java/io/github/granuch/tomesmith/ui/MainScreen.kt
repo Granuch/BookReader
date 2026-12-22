@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.Uri
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -35,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,6 +65,7 @@ import io.github.granuch.tomesmith.backup.BackupSettings
 import io.github.granuch.tomesmith.backup.BackupState
 import io.github.granuch.tomesmith.backup.RestoreDialog
 import io.github.granuch.tomesmith.backup.RestoreViewModel
+import io.github.granuch.tomesmith.catalog.CatalogViewModel
 import io.github.granuch.tomesmith.data.FbReader
 import io.github.granuch.tomesmith.data.folderName
 import io.github.granuch.tomesmith.data.folderStart
@@ -82,10 +85,12 @@ import io.github.granuch.tomesmith.library.ShelfScreen
 import io.github.granuch.tomesmith.library.ShelfViewModel
 import io.github.granuch.tomesmith.library.VersionsScreen
 import io.github.granuch.tomesmith.library.VersionsViewModel
+import io.github.granuch.tomesmith.library.readPicture
 import io.github.granuch.tomesmith.reader.NotesViewModel
 import io.github.granuch.tomesmith.reader.ReaderScreen
 import io.github.granuch.tomesmith.reader.ReaderViewModel
 import io.github.granuch.tomesmith.reader.TextViewModel
+import io.github.granuch.tomesmith.settings.CatalogSection
 import io.github.granuch.tomesmith.settings.SettingsScreen
 import io.github.granuch.tomesmith.settings.TransferDialog
 import io.github.granuch.tomesmith.settings.TransferSection
@@ -230,6 +235,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             onOpen = { id -> backStack.add(ReaderRoute(id)) },
                             onStatus = model::setStatus,
                             onShelf = model::setShelf,
+                            onFavorite = model::setFavorite,
                             onEncoding = model::setEncoding,
                             onNewShelf = { backStack.add(ShelfRoute(null, route.bookId)) },
                             onQuotes = { backStack.add(QuotesRoute(route.bookId)) },
@@ -269,10 +275,36 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     RemovalDialog(problem, onChooseFolder = { model.closeProblem(); permission.launch(currentFolder?.let(::folderStart)) }, onClose = model::closeProblem)
                 }
                 entry<CorrectionRoute> { route ->
-                    val model = viewModel { CorrectionViewModel(route.bookId, container.library) }
+                    val model = viewModel { CorrectionViewModel(route.bookId, container.library, container.ownCovers) }
                     val form by model.form.collectAsStateWithLifecycle()
+                    val catalog = viewModel { CatalogViewModel(container.settings.googleKey) }
+                    val catalogState by catalog.state.collectAsStateWithLifecycle()
+                    val googleKey by container.settings.googleKey.collectAsStateWithLifecycle(null)
+                    val cover by model.cover.collectAsStateWithLifecycle()
+                    val coverFailed by model.coverFailed.collectAsStateWithLifecycle()
+                    val resolver = LocalContext.current.contentResolver
+                    val pictureScope = rememberCoroutineScope()
+                    val picturePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picture: Uri? ->
+                        if (picture != null) pictureScope.launch { model.chooseCover(readPicture(resolver, picture)) }
+                    }
                     form?.let {
-                        CorrectionScreen(it, onSave = { entered -> model.save(entered) { backStack.remove(route) } }, onBack = { backStack.remove(route) }, padding)
+                        CorrectionScreen(
+                            form = it,
+                            cover = cover,
+                            coverFailed = coverFailed,
+                            coverFile = container.covers::file,
+                            onPickCover = { picturePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                            onCoverFromFile = model::coverFromFile,
+                            catalog = catalogState,
+                            hasKey = googleKey != null,
+                            onSearch = catalog::search,
+                            // The words are in the form at once, and the picture comes when it has arrived.
+                            onChoose = { book -> if (book.picture == null) catalog.close() else catalog.choose(book, model::chooseCover) },
+                            onCloseCatalog = catalog::close,
+                            onSave = { entered -> model.save(entered) { backStack.remove(route) } },
+                            onBack = { backStack.remove(route) },
+                            contentPadding = padding,
+                        )
                     }
                 }
                 entry<ShelfRoute> { route ->
@@ -375,6 +407,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     val hasFbReader = remember { FbReader.isInstalled(context.packageManager) }
                     val transfer = viewModel { TransferViewModel(FbReader.open(context.contentResolver), container.transfer) }
                     val transferState by transfer.state.collectAsStateWithLifecycle()
+                    val googleKey by container.settings.googleKey.collectAsStateWithLifecycle(null)
                     val versionModel = viewModel { VersionViewModel(installedVersion(context.applicationContext)) }
                     val newest by versionModel.state.collectAsStateWithLifecycle()
                     theme?.let {
@@ -395,6 +428,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                                     onRestore = restore::begin,
                                 )
                             },
+                            catalog = { CatalogSection(googleKey != null) { key -> container.scope.launch { container.settings.setGoogleKey(key) } } },
                             transfer = if (hasFbReader) ({ TransferSection(transfer::search) }) else null,
                         )
                         TransferDialog(transferState, transfer::confirm, transfer::close)

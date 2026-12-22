@@ -13,6 +13,7 @@ import io.github.granuch.tomesmith.data.FakeFolder
 import io.github.granuch.tomesmith.data.FolderAccess
 import io.github.granuch.tomesmith.data.LibraryScanner
 import io.github.granuch.tomesmith.data.OwnBooks
+import io.github.granuch.tomesmith.data.OwnCovers
 import io.github.granuch.tomesmith.settings.AppTheme
 import io.github.granuch.tomesmith.settings.PageTheme
 import io.github.granuch.tomesmith.settings.SettingsStore
@@ -67,6 +68,7 @@ class LibraryUpdaterTest {
         LibraryScanner(database.library(), indexer, File(directory, "tmp")),
         OwnBooks(database.library(), indexer, File(directory, "own"), { false }),
         access,
+        OwnCovers(database.library(), CoverStore(File(directory, "covers"))),
     )
 
     private fun folder(name: String, vararg titles: String) = FakeFolder().also { folder ->

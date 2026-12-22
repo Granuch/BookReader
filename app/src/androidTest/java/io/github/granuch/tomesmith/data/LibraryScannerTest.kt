@@ -1,5 +1,7 @@
 package io.github.granuch.tomesmith.data
 
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertArrayEquals
 import android.graphics.Bitmap
 import android.util.Xml
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -236,6 +238,32 @@ class LibraryScannerTest {
     }
 
     private fun picture(width: Int, height: Int) = ByteArrayOutputStream().also { Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+
+    @Test fun aChosenCoverGoesBeforeTheBookAndSurvivesALostFile() = runBlocking {
+        folder.put("1", "a.fb2", fb2("Степь"))
+        scan()
+        val id = books().single().id
+        val store = CoverStore(File(directory, "covers"))
+        val covers = OwnCovers(database.library(), store)
+        assertEquals(false, covers.set(id, "no picture".toByteArray()))
+        assertNull(books().single().coverFile)
+        assertEquals(true, covers.set(id, picture(900, 1300)))
+        val name = books().single().coverFile!!
+        // A new scan, as after an update of the app, reads the book again.
+        database.library().updateMetadata(id, "Степь", null, null, null, null, null, version = 1, identifier = null)
+        scan()
+        assertEquals(name, books().single().coverFile)
+        // After a restore on another phone only the database is there.
+        val file = store.file(name)
+        val before = file.readBytes()
+        file.delete()
+        covers.tidy()
+        assertArrayEquals(before, file.readBytes())
+        covers.set(id, picture(600, 900))
+        assertNotEquals("Another picture has to be seen at once", name, books().single().coverFile)
+        covers.remove(id)
+        assertNull(books().single().coverFile)
+    }
 
     @Test fun aGuessedCoverHasToLookLikeOne() {
         val covers = CoverStore(File(directory, "guessed"))

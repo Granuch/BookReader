@@ -55,7 +55,7 @@ internal fun LibraryButtons(view: LibraryView, onSearch: () -> Unit, onNewShelf:
         MenuButton(R.drawable.ic_search, R.string.library_search, onSearch)
         if (view.group == LibraryGroup.SHELVES) MenuButton(R.drawable.ic_plus, R.string.shelf_new, onNewShelf)
         // Authors, series and genres have an order of their own.
-        if (view.group == LibraryGroup.ALL || view.group == LibraryGroup.STATUS || view.group == LibraryGroup.SHELVES) {
+        if (view.group in setOf(LibraryGroup.ALL, LibraryGroup.FAVORITES, LibraryGroup.STATUS, LibraryGroup.SHELVES)) {
             Box {
                 MenuButton(R.drawable.ic_sort, R.string.library_order, { choosing = true })
                 DropdownMenu(choosing, onDismissRequest = { choosing = false }) {
@@ -204,6 +204,7 @@ internal fun LetterIndex(letters: List<String>, modifier: Modifier, onChoose: (I
 internal val LibraryGroup.label: Int
     get() = when (this) {
         LibraryGroup.ALL -> R.string.group_all
+        LibraryGroup.FAVORITES -> R.string.group_favorites
         LibraryGroup.AUTHORS -> R.string.group_authors
         LibraryGroup.SERIES -> R.string.group_series
         LibraryGroup.SHELVES -> R.string.group_shelves

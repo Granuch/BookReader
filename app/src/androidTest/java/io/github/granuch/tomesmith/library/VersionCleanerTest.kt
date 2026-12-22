@@ -20,6 +20,7 @@ import io.github.granuch.tomesmith.data.FakeFolder
 import io.github.granuch.tomesmith.data.FolderAccess
 import io.github.granuch.tomesmith.data.LibraryScanner
 import io.github.granuch.tomesmith.data.OwnBooks
+import io.github.granuch.tomesmith.data.OwnCoverEntity
 import io.github.granuch.tomesmith.data.ReadingPositionEntity
 import io.github.granuch.tomesmith.data.QuoteEntity
 import io.github.granuch.tomesmith.data.Removal
@@ -87,6 +88,8 @@ class VersionCleanerTest {
         library.setStatus(second, BookStatus.READING)
         val shelf = library.saveShelf(null, "Drafts", listOf(first), setOf(first))
         library.saveCorrection(BookCorrectionEntity(second, title = "The Long Road"))
+        library.addFavorite(first)
+        library.saveOwnCover(OwnCoverEntity(second, "own-a.webp", byteArrayOf(1)))
         library.saveDirection(BookDirectionEntity(second, ReadingDirection.RIGHT_TO_LEFT))
         library.saveDirection(BookDirectionEntity(first, ReadingDirection.LEFT_TO_RIGHT))
 
@@ -98,6 +101,7 @@ class VersionCleanerTest {
         assertEquals("The Long Road", book.title)
         assertEquals("The newer version comes first", ReadingDirection.RIGHT_TO_LEFT, library.direction(newest))
         assertEquals(true, book.isOn(shelf))
+        assertEquals(true to "own-a.webp", book.favorite to book.coverFile)
         assertEquals(emptyList<Any>(), versions(library.versionFacts().first()))
     }
 

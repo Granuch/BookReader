@@ -6,6 +6,9 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 
 ### Library
 - Books that say nothing about themselves get their title and author from the name of the file, for example “Anton Chekhov - The Steppe.epub”, and their first picture as the cover when it looks like one. Your corrections stay.
+- Favorites: the star on the page of a book puts it into a group of its own.
+- Choose another cover for a book: a picture from the phone or one that was found online. It is a part of the backup, and the file is not changed.
+- Look a book up online when its data are missing. You see the words before they are sent, and what you choose only fills the form. Open Library needs nothing; Google Books is asked as well when you enter a key of your own in the settings.
 - Comics and manga: CBZ files, with their title, series, author and description when the file has them.
 
 ### Reading

@@ -1,8 +1,8 @@
 package io.github.granuch.tomesmith.library
 
 import io.github.granuch.tomesmith.book.LengthUnit
-import io.github.granuch.tomesmith.book.unit
 import io.github.granuch.tomesmith.book.folded
+import io.github.granuch.tomesmith.book.unit
 import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.BrokenFile
 import io.github.granuch.tomesmith.data.LibraryBook
@@ -69,6 +69,7 @@ fun LibraryState.sections(query: String = "", genres: GenreNames = GenreNames())
         .map { (title, books) -> Section(title, null, books.sortedWith(inside)) }
     return when (view.group) {
         LibraryGroup.ALL -> if (shown.isEmpty()) emptyList() else listOf(Section(null, null, shown.sortedWith(order)))
+        LibraryGroup.FAVORITES -> shown.filter { it.favorite }.let { stars -> if (stars.isEmpty()) emptyList() else listOf(Section(null, null, stars.sortedWith(order))) }
         LibraryGroup.AUTHORS -> named({ listOfNotNull(it.authorSort) }, byTitle)
         LibraryGroup.SERIES -> named({ listOfNotNull(it.series) }, compareBy<LibraryBook> { it.seriesNumber ?: Double.MAX_VALUE }.then(byTitle))
         LibraryGroup.SHELVES -> {

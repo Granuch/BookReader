@@ -4,6 +4,7 @@ import android.util.Log
 import io.github.granuch.tomesmith.data.FolderAccess
 import io.github.granuch.tomesmith.data.LibraryScanner
 import io.github.granuch.tomesmith.data.OwnBooks
+import io.github.granuch.tomesmith.data.OwnCovers
 import io.github.granuch.tomesmith.settings.SettingsStore
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +37,7 @@ class LibraryUpdater(
     private val scanner: LibraryScanner,
     private val own: OwnBooks,
     private val access: FolderAccess,
+    private val ownCovers: OwnCovers,
 ) {
     private val _state = MutableStateFlow(ScanState.IDLE)
     val state: StateFlow<ScanState> = _state.asStateFlow()
@@ -61,6 +63,12 @@ class LibraryUpdater(
     }
 
     private suspend fun scan() {
+        try {
+            ownCovers.tidy()
+        } catch (e: IOException) {
+            // The library draws a cover instead.
+            Log.w(TAG, "A chosen cover cannot be stored", e)
+        }
         val folder = settings.folder.first()
         if (folder == null) {
             own.tidy()

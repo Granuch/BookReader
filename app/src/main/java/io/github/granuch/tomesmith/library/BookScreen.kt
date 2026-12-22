@@ -70,6 +70,7 @@ fun BookScreen(
     onShelf: (Long, Boolean) -> Unit,
     onNewShelf: () -> Unit,
     onEncoding: (TextEncoding?) -> Unit,
+    onFavorite: (Boolean) -> Unit,
     onCorrect: () -> Unit,
     onQuotes: () -> Unit,
     onRemove: () -> Unit,
@@ -81,6 +82,7 @@ fun BookScreen(
         Row {
             MenuButton(R.drawable.ic_back, R.string.back_to_library, onBack)
             Spacer(Modifier.weight(1f))
+            MenuButton(if (book.favorite) R.drawable.ic_star_set else R.drawable.ic_star, if (book.favorite) R.string.favorite_remove else R.string.favorite_add, { onFavorite(!book.favorite) })
             MenuButton(R.drawable.ic_edit, R.string.book_correct, onCorrect)
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {

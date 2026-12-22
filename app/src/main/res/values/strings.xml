@@ -27,6 +27,10 @@
     <string name="group_all">All</string>
     <string name="group_authors">Authors</string>
     <string name="group_series">Series</string>
+    <string name="group_favorites">Favorites</string>
+    <string name="favorites_none">No favorites yet. Hold a finger on a book and tap the star at the top.</string>
+    <string name="favorite_add">Add to the favorites</string>
+    <string name="favorite_remove">Remove from the favorites</string>
     <string name="group_shelves">Shelves</string>
     <string name="group_genres">Genres</string>
     <string name="group_status">Status</string>
@@ -106,6 +110,20 @@
 
     <string name="correct_title">Correct the data</string>
     <string name="correct_about">The file itself stays as it is.</string>
+    <string name="catalog_open">Look the book up online</string>
+    <string name="catalog_title">Look up online</string>
+    <string name="catalog_about">These words are sent to openlibrary.org, an open catalogue, when you tap “Search”. Nothing else is sent.</string>
+    <string name="catalog_author">Author</string>
+    <string name="catalog_search">Search</string>
+    <string name="catalog_choose">Tap the right one. It only fills the form, and nothing is saved yet.</string>
+    <string name="catalog_nothing">The catalogue does not know this book. Fewer words or the original title may help.</string>
+    <!-- With the name of the catalogue. -->
+    <string name="catalog_failed">%1$s did not answer. Check the internet connection and try again.</string>
+    <string name="catalog_about_both">These words are sent to openlibrary.org and to Google Books when you tap “Search”. Nothing else about you or your books is sent.</string>
+    <string name="catalog_key_refused">Google Books did not accept your key. Look at it in the settings, under “Book data”.</string>
+    <string name="cover_pick">Choose a picture</string>
+    <string name="cover_from_file">Cover of the book itself</string>
+    <string name="cover_failed">This picture cannot be used. Choose another one.</string>
     <string name="field_title">Title</string>
     <string name="field_authors">Authors, each on a new line</string>
     <string name="field_series">Series</string>
@@ -379,10 +397,16 @@
         <item quantity="one">The progress of %d book was taken over.</item>
         <item quantity="other">The progress of %d books was taken over.</item>
     </plurals>
+    <string name="settings_catalog">Book data</string>
+    <string name="catalog_key_about">Books without a title or cover can be looked up in Open Library. With a free key of your own from the Google Cloud console, Google Books is asked as well. It knows more books, and Google then learns what you search for.</string>
+    <string name="catalog_key_there">Google Books is asked with your key. The key stays on this phone and is not a part of the backup.</string>
+    <string name="catalog_key">Key for the Google Books API</string>
+    <string name="catalog_key_enter">Enter a key</string>
+    <string name="catalog_key_remove">Remove the key</string>
     <string name="settings_about">About Tomesmith</string>
     <string name="settings_version">Version %1$s</string>
     <string name="version_check">Check for a new version</string>
-    <string name="version_about">Only this button asks GitHub. Nothing about you or your books is sent.</string>
+    <string name="version_about">GitHub is asked only when you tap this button. Nothing about you or your books is sent.</string>
     <string name="version_newest">This is the newest version.</string>
     <string name="version_ahead">This is a trial version, newer than the last release.</string>
     <string name="version_newer">Version %1$s is available. It installs over this one and keeps everything.</string>

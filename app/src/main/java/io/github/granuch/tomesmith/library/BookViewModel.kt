@@ -1,5 +1,9 @@
 package io.github.granuch.tomesmith.library
 
+import android.graphics.BitmapFactory
+import android.util.Log
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.granuch.tomesmith.book.TextEncoding
@@ -13,16 +17,21 @@ import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.LibraryBook
 import io.github.granuch.tomesmith.data.LibraryDao
 import io.github.granuch.tomesmith.data.NotesDao
+import io.github.granuch.tomesmith.data.OwnCovers
 import io.github.granuch.tomesmith.data.Removal
 import io.github.granuch.tomesmith.data.ShelfBookEntity
 import io.github.granuch.tomesmith.data.ShelfEntity
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class RemovalProblem { PERMISSION, OTHER_FOLDER, FAILED }
 
@@ -43,6 +52,10 @@ class BookViewModel(private val bookId: Long, private val library: LibraryDao, n
 
     fun setStatus(status: BookStatus) {
         viewModelScope.launch { library.setStatus(bookId, status) }
+    }
+
+    fun setFavorite(on: Boolean) {
+        viewModelScope.launch { if (on) library.addFavorite(bookId) else library.removeFavorite(bookId) }
     }
 
     fun setShelf(shelfId: Long, on: Boolean) {
@@ -75,16 +88,57 @@ class BookViewModel(private val bookId: Long, private val library: LibraryDao, n
     }
 }
 
-/** What the form begins with, and what the file says. */
-data class BookForm(val current: BookFields, val file: BookFields)
+/** What the form begins with, and what the file says. [fileCover] is the cover in the book itself, and [ownCover] says whether the user has chosen another. */
+data class BookForm(val current: BookFields, val file: BookFields, val book: LibraryBook, val fileCover: String?, val ownCover: Boolean)
 
-class CorrectionViewModel(private val bookId: Long, private val library: LibraryDao) : ViewModel() {
+/** What happens to the cover when the form is saved. */
+sealed interface CoverChoice {
+    data object Keep : CoverChoice
+
+    data object FromFile : CoverChoice
+
+    class New(val data: ByteArray, val preview: ImageBitmap) : CoverChoice
+}
+
+class CorrectionViewModel(private val bookId: Long, private val library: LibraryDao, private val covers: OwnCovers) : ViewModel() {
+    private val _cover = MutableStateFlow<CoverChoice>(CoverChoice.Keep)
+    val cover: StateFlow<CoverChoice> = _cover.asStateFlow()
+
+    /** The chosen file was not a picture, or could not be stored. */
+    private val _coverFailed = MutableStateFlow(false)
+    val coverFailed: StateFlow<Boolean> = _coverFailed.asStateFlow()
+
+    fun chooseCover(data: ByteArray?) {
+        viewModelScope.launch {
+            val preview = data?.let { withContext(Dispatchers.Default) { previewOf(it) } }
+            _coverFailed.value = preview == null
+            if (data != null && preview != null) _cover.value = CoverChoice.New(data, preview)
+        }
+    }
+
+    fun coverFromFile() {
+        _coverFailed.value = false
+        _cover.value = CoverChoice.FromFile
+    }
+
+    /** A photo may be huge, and only a small copy of it is shown. */
+    private fun previewOf(data: ByteArray): ImageBitmap? {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(data, 0, data.size, options)
+        if (options.outWidth <= 0) return null
+        options.inJustDecodeBounds = false
+        options.inSampleSize = (options.outWidth / 480).coerceAtLeast(1)
+        return BitmapFactory.decodeByteArray(data, 0, data.size, options)?.asImageBitmap()
+    }
+
     private val _form = MutableStateFlow<BookForm?>(null)
     val form: StateFlow<BookForm?> = _form.asStateFlow()
 
     init {
         viewModelScope.launch {
-            library.fileMetadata(bookId)?.let { _form.value = BookForm(it.fields(library.correction(bookId)), it.fields()) }
+            val file = library.fileMetadata(bookId) ?: return@launch
+            val book = library.shownBook(bookId).first() ?: return@launch
+            _form.value = BookForm(file.fields(library.correction(bookId)), file.fields(), book, library.book(bookId)?.coverFile, library.hasOwnCover(bookId))
         }
     }
 
@@ -96,7 +150,21 @@ class CorrectionViewModel(private val bookId: Long, private val library: Library
             val known = entered.authors.lines().firstOrNull { it.isNotBlank() }?.trim()?.let { library.sortName(it) }
             val correction = file.correction(bookId, entered) { known ?: sortNameOf(it) }
             if (correction == null) library.removeCorrection(bookId) else library.saveCorrection(correction)
-            onSaved()
+            if (saveCover()) onSaved() else _coverFailed.value = true
+        }
+    }
+
+    private suspend fun saveCover(): Boolean = when (val choice = _cover.value) {
+        CoverChoice.Keep -> true
+        CoverChoice.FromFile -> {
+            covers.remove(bookId)
+            true
+        }
+        is CoverChoice.New -> try {
+            covers.set(bookId, choice.data)
+        } catch (e: IOException) {
+            Log.e("CorrectionViewModel", "The cover cannot be stored", e)
+            false
         }
     }
 }
