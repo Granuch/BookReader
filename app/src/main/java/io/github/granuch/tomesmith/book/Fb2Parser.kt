@@ -187,6 +187,7 @@ private class ContentReader(private val xml: XmlPullParser, private val onImage:
     private fun section(depth: Int) {
         val end = xml.depth
         out.startSection()
+        xml.attribute("id")?.let(out::anchor)
         while (xml.next() != XmlPullParser.END_DOCUMENT) {
             if (xml.eventType == XmlPullParser.END_TAG && xml.depth == end) break
             if (xml.eventType != XmlPullParser.START_TAG) continue
@@ -215,6 +216,10 @@ private class ContentReader(private val xml: XmlPullParser, private val onImage:
 
     /** Reads one block-level element; [kind] is what its paragraphs become. */
     private fun block(kind: Block) {
+        xml.attribute("id")?.let {
+            out.endBlock()
+            out.anchor(it)
+        }
         when (xml.name.local()) {
             "p" -> paragraph(kind)
             "v" -> paragraph(Block.VERSE)
@@ -262,8 +267,12 @@ private class ContentReader(private val xml: XmlPullParser, private val onImage:
     private fun link() {
         val target = xml.reference()
         val external = target == null || "://" in target
-        val label = xml.elementText()
-        if (external) out.text(label) else out.noteReference(target, label)
+        val note = xml.attribute("type") == "note"
+        val label = collapse(xml.elementText())
+        if (external || label.isEmpty()) return out.text(label)
+        out.startLink(target, raised = note || isNoteLabel(label))
+        out.text(label)
+        out.endStyle()
     }
 
     private fun noteBody() {

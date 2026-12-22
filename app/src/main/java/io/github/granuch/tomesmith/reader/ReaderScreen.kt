@@ -68,7 +68,7 @@ import java.util.Date
 import kotlinx.coroutines.delay
 
 /** What is shown over the page. */
-private enum class Overlay { NONE, MENU, TEXT, CONTENTS }
+private enum class Overlay { NONE, MENU, TEXT, CONTENTS, NOTE }
 
 /** How long the screen stays on without a page turn. After that the phone's own timeout applies. */
 private const val SCREEN_ON_MS = 5 * 60_000L
@@ -129,13 +129,15 @@ private fun OpenedBook(
     onBack: () -> Unit,
 ) {
     var overlay by rememberSaveable { mutableStateOf(Overlay.NONE) }
+    /** The name of the footnote that is shown. */
+    var note by rememberSaveable { mutableStateOf("") }
     var pager by remember { mutableStateOf<BookPagerView?>(null) }
     val jump: (Int) -> Unit = { offset ->
         onJump(offset)
         pager?.goTo(offset)
     }
     val jumpBack: () -> Unit = { onJumpBack()?.let { pager?.goTo(it) } }
-    BackHandler(enabled = overlay == Overlay.TEXT || overlay == Overlay.CONTENTS) { overlay = Overlay.NONE }
+    BackHandler(enabled = overlay != Overlay.NONE && overlay != Overlay.MENU) { overlay = Overlay.NONE }
     FullScreen(barsVisible = overlay == Overlay.MENU || overlay == Overlay.CONTENTS, darkPage = isDark(text.theme, isSystemInDarkTheme()))
     KeepScreenOn(place.page)
     val colors = MaterialTheme.colorScheme
@@ -164,13 +166,35 @@ private fun OpenedBook(
                 },
                 update = {
                     it.onCenterTap = { overlay = if (overlay == Overlay.NONE) Overlay.MENU else Overlay.NONE }
+                    it.onLink = { target ->
+                        overlay = Overlay.NONE
+                        if (target in state.book.content.notes) {
+                            note = target
+                            overlay = Overlay.NOTE
+                        } else {
+                            state.book.content.places[target]?.let(jump)
+                        }
+                    }
                     it.restyle(style)
                 },
             )
             Progress(state, place, jumpBack)
         }
+        val ownFont = remember(text.ownFont) { text.ownFont?.let { fonts.ownFile(it.file) } }
         when (overlay) {
             Overlay.NONE -> Unit
+            Overlay.NOTE -> NotePanel(
+                note = state.book.content.notes[note].orEmpty(),
+                text = text,
+                ownFont = ownFont,
+                onShow = state.book.content.places[note]?.let { place ->
+                    {
+                        overlay = Overlay.NONE
+                        jump(place)
+                    }
+                },
+                onClose = { overlay = Overlay.NONE },
+            )
             Overlay.MENU -> {
                 Menu(state.book.title, onText = { overlay = Overlay.TEXT }, onBack)
                 MenuBottom(
@@ -192,10 +216,7 @@ private fun OpenedBook(
                 },
                 onClose = { overlay = Overlay.NONE },
             )
-            Overlay.TEXT -> {
-                val ownFont = remember(text.ownFont) { text.ownFont?.let { fonts.ownFile(it.file) } }
-                TextPanel(text, ownFont, fontError, onText, onChooseFont, Modifier.align(Alignment.BottomCenter))
-            }
+            Overlay.TEXT -> TextPanel(text, ownFont, fontError, onText, onChooseFont, Modifier.align(Alignment.BottomCenter))
         }
     }
 }

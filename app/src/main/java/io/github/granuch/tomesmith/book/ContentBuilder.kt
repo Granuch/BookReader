@@ -34,7 +34,9 @@ class ContentBuilder(private val partLimit: Int = 40_000, private val mergeBelow
 
     private var block: Block? = null
     private val body = StringBuilder()
-    private val styles = ArrayList<Style>()
+
+    /** The tags that are open inside the block. */
+    private val open = ArrayList<String>()
     private var blockLength = 0
     private var pendingSpace = false
 
@@ -43,12 +45,21 @@ class ContentBuilder(private val partLimit: Int = 40_000, private val mergeBelow
     private var pendingGap = false
     private var hasText = false
 
+    private val anchors = HashMap<String, Int>()
+    private val targets = HashSet<String>()
+
     /** Offset of the next character that will be added. */
     val position: Int get() = offset + blockLength
 
     /** Adds an entry to the table of contents, by default at the current place. */
     fun markChapter(title: String, depth: Int, start: Int = position) {
         chapters += Chapter(collapse(title), start, depth)
+    }
+
+    /** Remembers the current place, so that links to [name] can lead here. The first one counts. */
+    fun anchor(name: String) {
+        // The space that is waiting belongs in front of the place.
+        anchors.putIfAbsent(name, if (pendingSpace) position + 1 else position)
     }
 
     /** Starts a new section, which always begins on a new page. */
@@ -65,7 +76,7 @@ class ContentBuilder(private val partLimit: Int = 40_000, private val mergeBelow
 
     fun endBlock() {
         val kind = block ?: return
-        while (styles.isNotEmpty()) endStyle()
+        while (open.isNotEmpty()) endStyle()
         if (blockLength > 0) {
             flushSeparators()
             hasText = true
@@ -78,17 +89,28 @@ class ContentBuilder(private val partLimit: Int = 40_000, private val mergeBelow
         block = null
     }
 
-    fun startStyle(style: Style) {
-        ensureBlock()
-        flushSpace()
-        styles += style
-        body.append('<').append(style.tag).append('>')
+    fun startStyle(style: Style) = startTag(style.tag, "")
+
+    /** A link to a footnote or to another place in the book. [raised] makes it small, like a footnote mark. */
+    fun startLink(target: String, raised: Boolean) {
+        targets += target
+        startTag("a", (if (raised) " class=\"note\"" else "") + mark(target))
     }
 
+    /** Ends the last style or link. */
     fun endStyle() {
-        val style = styles.removeLastOrNull() ?: return
-        body.append("</").append(style.tag).append('>')
+        val tag = open.removeLastOrNull() ?: return
+        body.append("</").append(tag).append('>')
     }
+
+    private fun startTag(tag: String, attributes: String) {
+        ensureBlock()
+        flushSpace()
+        open += tag
+        body.append('<').append(tag).append(attributes).append('>')
+    }
+
+    private fun mark(target: String) = " data-t=\"${attribute(target)}\""
 
     fun text(raw: String) {
         for (c in raw) {
@@ -121,17 +143,6 @@ class ContentBuilder(private val partLimit: Int = 40_000, private val mergeBelow
         pendingGap = true
     }
 
-    /** Marks [label] as a reference to the note [id]. */
-    fun noteReference(id: String, label: String) {
-        ensureBlock()
-        val text = collapse(label)
-        if (text.isEmpty()) return
-        flushSpace()
-        body.append("<a class=\"note\" data-note=\"").append(attribute(id)).append("\">")
-        text(text)
-        body.append("</a>")
-    }
-
     fun image(id: String) {
         val tag = "<img src=\"/image?id=${java.net.URLEncoder.encode(id, "UTF-8")}\" decoding=\"sync\">"
         if (blockLength > 0) {
@@ -148,7 +159,26 @@ class ContentBuilder(private val partLimit: Int = 40_000, private val mergeBelow
     fun build(notes: Map<String, String>, language: String?): BookContent {
         endPart()
         if (!hasText) throw BookException(BookError.EMPTY, "The book has no text")
-        return BookContent(parts, chapters.filter { it.title.isNotEmpty() }.sortedBy { it.start }, notes, language)
+        val places = HashMap<String, Int>()
+        val lost = ArrayList<String>()
+        for (target in targets) {
+            // Without the exact place the file it is in has to do.
+            val place = anchors[target] ?: anchors[target.substringBefore('#')]
+            if (place != null) places[target] = place.coerceAtMost(offset - 1) else if (target !in notes) lost += target
+        }
+        return BookContent(
+            parts = if (lost.isEmpty()) parts else parts.map { BookPart(withoutLinks(it.html, lost), it.start, it.length) },
+            chapters = chapters.filter { it.title.isNotEmpty() }.sortedBy { it.start },
+            notes = notes.filterKeys { it in targets },
+            places = places,
+            language = language,
+        )
+    }
+
+    /** What leads nowhere must not look like a link. */
+    private fun withoutLinks(html: String, targets: List<String>): String {
+        val marks = targets.mapTo(HashSet(), ::mark)
+        return MARK.replace(html) { if (it.value in marks) "" else it.value }
     }
 
     private fun endPart() {
@@ -180,6 +210,12 @@ class ContentBuilder(private val partLimit: Int = 40_000, private val mergeBelow
 
     private fun attribute(value: String) = value.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;")
 }
+
+/** What a reference to a footnote looks like: `1`, `*`, `[12]`, `(a)`. */
+internal fun isNoteLabel(text: String): Boolean = NOTE_LABEL.matches(collapse(text))
+
+private val NOTE_LABEL = Regex("\\d{1,4}|[*\u2020\u2021\u00A7]{1,4}|[\\[({][^\\])}]{1,6}[\\])}]")
+private val MARK = Regex(" data-t=\"[^\"]*\"")
 
 internal fun collapse(text: String): String = text.trim().replace(WHITE_SPACE, " ")
 

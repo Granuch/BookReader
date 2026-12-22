@@ -5,6 +5,7 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.RectF
 import android.util.Log
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -19,8 +20,10 @@ import android.widget.FrameLayout
 import androidx.core.graphics.toColorInt
 import java.io.InputStream
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sign
+import org.json.JSONArray
 
 /**
  * Shows a book page by page. Every part of the book is a web page of its own whose columns are the
@@ -33,6 +36,9 @@ class BookPagerView(context: Context) : FrameLayout(context) {
     /** Called when a page has come to rest. [turned] is false for the page shown after opening. */
     var onPage: (page: Page, turned: Boolean) -> Unit = { _, _ -> }
     var onCenterTap: () -> Unit = {}
+
+    /** Called with the target of a link that was tapped. */
+    var onLink: (String) -> Unit = {}
 
     /** Called when the text cannot be shown. No page is reported then, so the saved place stays. */
     var onFailure: () -> Unit = {}
@@ -56,6 +62,10 @@ class BookPagerView(context: Context) : FrameLayout(context) {
     /** Turns that wait until the next part is ready: how many, and forward (above 0) or back. */
     private var pendingTurns = 0
     private var reports = 0
+
+    /** The links on the current page, found in advance so that a tap never has to wait. */
+    private var links = emptyList<Pair<String, RectF>>()
+    private val linkReach = 12 * context.resources.displayMetrics.density
 
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     private val flingSpeed = ViewConfiguration.get(context).scaledMinimumFlingVelocity * 4
@@ -160,6 +170,7 @@ class BookPagerView(context: Context) : FrameLayout(context) {
 
     private fun rebuild(keepShown: Boolean = false) {
         if (book == null) return
+        links = emptyList()
         if (width == 0 || height == 0) return
         finishAnimation()
         // While one change is still being prepared, the page from before it stays.
@@ -257,6 +268,7 @@ class BookPagerView(context: Context) : FrameLayout(context) {
     private fun report(turned: Boolean) {
         val part = parts[index] ?: return
         val number = ++reports
+        links = emptyList()
         val partEnd = book!!.content.parts[index].let { it.start + it.length }
         val last = part.page == part.pages - 1
         part.web.evaluateJavascript("firstOn(${part.page})+','+${if (last) "-1" else "firstOn(${part.page + 1})"}") { result ->
@@ -266,7 +278,22 @@ class BookPagerView(context: Context) : FrameLayout(context) {
             if (turned) anchor = page.start
             onPage(page, turned)
         }
+        part.web.evaluateJavascript("linksOn(${part.page})") { result ->
+            if (number != reports || book == null) return@evaluateJavascript
+            // Without text there is no script either, and the failure was reported above.
+            val found = if (result == "null") JSONArray() else JSONArray(result)
+            links = List(found.length()) { i ->
+                val link = found.getJSONArray(i)
+                fun side(n: Int) = link.getDouble(n).toFloat()
+                link.getString(0) to RectF(side(1), side(2), side(3), side(4))
+            }
+        }
     }
+
+    /** The target of the link at this place or close to it: the mark of a footnote is tiny. */
+    private fun linkAt(x: Float, y: Float): String? = links
+        .map { (target, area) -> target to hypot(maxOf(area.left - x, x - area.right, 0f), maxOf(area.top - y, y - area.bottom, 0f)) }
+        .filter { it.second <= linkReach }.minByOrNull { it.second }?.first
 
     /** Every part has text, so a page without any is an error page, and the script answers with null. */
     private fun numbers(result: String, count: Int): List<Double>? =
@@ -322,6 +349,7 @@ class BookPagerView(context: Context) : FrameLayout(context) {
                     release(currentDrag, tracker?.run { computeCurrentVelocity(1000); xVelocity } ?: 0f)
                 } else if (!moved && event.eventTime - event.downTime < ViewConfiguration.getLongPressTimeout()) {
                     downX = event.x
+                    downY = event.y
                     performClick()
                 }
             }
@@ -357,7 +385,9 @@ class BookPagerView(context: Context) : FrameLayout(context) {
 
     override fun performClick(): Boolean {
         super.performClick()
+        val link = linkAt(downX, downY)
         when {
+            link != null -> onLink(link)
             downX < width * 0.3f -> turn(-1)
             downX > width * 0.7f -> turn(1)
             else -> onCenterTap()
