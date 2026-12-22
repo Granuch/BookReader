@@ -99,9 +99,10 @@ class BookOpenerTest {
         fun sha1() = MessageDigest.getInstance("SHA-1").digest(folder.files.getValue("1").second).toHexString()
         val hash = sha1()
         val transfer = ProgressTransfer(database.library(), database.reading(), opener)
-        assertEquals("Another book", TransferPlan(emptyList(), 0), transfer.prepare(listOf(ForeignProgress("0".repeat(40), 1, 2, 9))) { _, _ -> })
+        assertEquals("Another book, and one that was never begun", TransferPlan(emptyList(), 0, missing = 1), transfer.prepare(listOf(ForeignProgress("0".repeat(40), 1, 2, 9), ForeignProgress("1".repeat(40), 0, 2, 9))) { _, _ -> })
 
         val plan = transfer.prepare(listOf(ForeignProgress(hash, 3, 5, 9))) { _, _ -> }
+        assertEquals(0, plan.missing)
         assertEquals(listOf(Triple("Book", 0, 60)), plan.books.map { Triple(it.title, it.from, it.to) })
         assertNull("Looking changes nothing", database.reading().position(id))
         transfer.apply(plan)
@@ -109,9 +110,9 @@ class BookOpenerTest {
         assertEquals(BookStatus.READING, database.library().book(id)?.status)
 
         folder.put("1", "a.fb2", "not a book")
-        assertEquals("A broken file", TransferPlan(emptyList(), 1), transfer.prepare(listOf(ForeignProgress(sha1(), 5, 5, 9))) { _, _ -> })
+        assertEquals("A broken file", TransferPlan(emptyList(), 1, missing = 1), transfer.prepare(listOf(ForeignProgress(sha1(), 5, 5, 9))) { _, _ -> })
         allowed = false
-        assertEquals("The file is out of reach", TransferPlan(emptyList(), 1), transfer.prepare(listOf(ForeignProgress(hash, 5, 5, 9))) { _, _ -> })
+        assertEquals("The file is out of reach", TransferPlan(emptyList(), 1, missing = 1), transfer.prepare(listOf(ForeignProgress(hash, 5, 5, 9))) { _, _ -> })
     }
 
     @Test fun anOpenedBookOpensAgainWithoutTheFolder() = runBlocking {

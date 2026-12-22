@@ -208,10 +208,14 @@
     <string name="transfer_search">Look up progress</string>
     <string name="transfer_searching">Book %1$d of %2$d…</string>
     <string name="transfer_failed">FBReader did not answer. Open it once, then try again.</string>
-    <string name="transfer_nothing">There is nothing to take over: no book is further in FBReader than here.</string>
+    <string name="transfer_nothing">No book in this library is further in FBReader than here.</string>
     <plurals name="transfer_found">
         <item quantity="one">%d book is further in FBReader</item>
         <item quantity="other">%d books are further in FBReader</item>
+    </plurals>
+    <plurals name="transfer_missing">
+        <item quantity="one">%d more book that you began in FBReader is not in this library. Choose the folder with your books under “Book folder”, then look again.</item>
+        <item quantity="other">%d more books that you began in FBReader are not in this library. Choose the folder with your books under “Book folder”, then look again.</item>
     </plurals>
     <!-- The progress now and after the transfer. -->
     <string name="transfer_change">%1$d%% → %2$d%%</string>

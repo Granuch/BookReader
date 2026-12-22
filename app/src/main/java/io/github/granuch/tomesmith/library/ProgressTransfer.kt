@@ -12,8 +12,11 @@ import io.github.granuch.tomesmith.reader.BookOpener
 import java.io.IOException
 import kotlinx.coroutines.flow.first
 
-/** What the user decides about. [failed] files could not be read, so nothing is known about them. */
-data class TransferPlan(val books: List<PlannedBook>, val failed: Int)
+/**
+ * What the user decides about. [failed] files could not be read, so nothing is known about them.
+ * [missing] books were begun in the other reader, but are not in this library.
+ */
+data class TransferPlan(val books: List<PlannedBook>, val failed: Int, val missing: Int = 0)
 
 /** [from] and [to] are percentages. */
 data class PlannedBook(val title: String, val from: Int, val to: Int, val change: TransferredBook)
@@ -44,18 +47,20 @@ class ProgressTransfer(private val library: LibraryDao, private val reading: Rea
         val known = foreign.associateBy { it.sha1 }
         val books = library.books().first()
         val planned = ArrayList<PlannedBook>()
+        val found = HashSet<String>()
         var failed = 0
         books.forEachIndexed { i, book ->
             onProgress(i, books.size)
             try {
                 val (progress, length) = opener.measure(book.id) { known[it] } ?: return@forEachIndexed
+                found += progress.sha1
                 plan(book, progress, length)?.let { planned += it }
             } catch (e: IOException) {
                 Log.w("ProgressTransfer", "A book cannot be read", e)
                 failed++
             }
         }
-        return TransferPlan(planned.sortedByDescending { it.change.position.updatedAt }, failed)
+        return TransferPlan(planned.sortedByDescending { it.change.position.updatedAt }, failed, known.values.count { it.read > 0 && it.sha1 !in found })
     }
 
     suspend fun apply(plan: TransferPlan) = reading.takeOver(plan.books.map { it.change })
