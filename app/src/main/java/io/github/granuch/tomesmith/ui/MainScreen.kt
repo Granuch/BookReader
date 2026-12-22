@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
@@ -153,13 +154,13 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     }
                 }
                 entry<ReaderRoute> { route ->
-                    val model = viewModel { ReaderViewModel(route.bookId, container.opener, container.reading, container.recorder, container.updater::refresh) }
+                    val model = viewModel { ReaderViewModel(route.bookId, container.opener, container.reading, container.recorder, container.updater::refresh, createSavedStateHandle()) }
                     LifecycleResumeEffect(model) {
                         container.recorder.resumed()
                         onPauseOrDispose { container.readingPaused() }
                     }
                     val state by model.state.collectAsStateWithLifecycle()
-                    val page by model.page.collectAsStateWithLifecycle()
+                    val place by model.place.collectAsStateWithLifecycle()
                     val look = viewModel { TextViewModel(container.settings, container.fonts) }
                     val text by look.text.collectAsStateWithLifecycle()
                     val fontError by look.fontError.collectAsStateWithLifecycle()
@@ -169,12 +170,13 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     text?.let {
                         ReaderScreen(
                             state = state,
-                            page = page,
+                            place = place,
                             text = it,
                             fontError = fontError,
                             fonts = container.fonts,
-                            startOffset = model::offset,
                             onPage = model::onPage,
+                            onJump = model::jump,
+                            onJumpBack = model::jumpBack,
                             onFailure = model::onFailure,
                             onText = look::change,
                             // Many file managers do not know the type of a font, so every file is offered.

@@ -1,6 +1,7 @@
 package io.github.granuch.tomesmith.reader
 
 import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.granuch.tomesmith.book.BookError
@@ -29,16 +30,16 @@ class ReaderViewModel(
     private val reading: ReadingDao,
     private val recorder: ReadingRecorder,
     private val onFileChanged: () -> Unit,
+    private val saved: SavedStateHandle,
 ) : ViewModel() {
     private val _state = MutableStateFlow<ReaderState>(ReaderState.Loading)
     val state: StateFlow<ReaderState> = _state.asStateFlow()
 
-    private val _page = MutableStateFlow<Page?>(null)
-    val page: StateFlow<Page?> = _page.asStateFlow()
+    private val _place = MutableStateFlow(Place())
+    val place: StateFlow<Place> = _place.asStateFlow()
 
-    /** The place to show when the screen is created again, for example after a rotation. */
-    var offset = 0
-        private set
+    // Survives when Android stops the app in the background.
+    private val jumps = JumpHistory(saved.get<IntArray>(JUMPS)?.toList().orEmpty(), saved[TURNS] ?: 0)
 
     init {
         viewModelScope.launch { load() }
@@ -46,8 +47,8 @@ class ReaderViewModel(
 
     private suspend fun load() {
         _state.value = try {
-            offset = reading.position(bookId)?.charOffset ?: 0
-            ReaderState.Ready(opener.open(bookId))
+            val offset = reading.position(bookId)?.charOffset ?: 0
+            ReaderState.Ready(opener.open(bookId)).also { setPlace(offset, null) }
         } catch (e: BookChangedException) {
             Log.w(TAG, "The book was replaced", e)
             onFileChanged()
@@ -63,9 +64,29 @@ class ReaderViewModel(
 
     fun onPage(page: Page, turned: Boolean) {
         val book = (state.value as? ReaderState.Ready)?.book ?: return
-        if (turned) offset = page.start
-        _page.value = page
-        recorder.pageShown(bookId, page, offset, book.content.length)
+        if (turned) jumps.turned()
+        val offset = if (turned) page.start else place.value.offset
+        setPlace(offset, page)
+        recorder.pageShown(bookId, page, offset, book.content.length, turned)
+    }
+
+    /** The user goes to [offset] without turning pages. The page itself is reported as usual. */
+    fun jump(offset: Int) {
+        jumps.jumped(from = place.value.offset)
+        setPlace(offset, place.value.page)
+    }
+
+    /** Returns to where the last jump began; null when there was none. */
+    fun jumpBack(): Int? {
+        val offset = jumps.back() ?: return null
+        setPlace(offset, place.value.page)
+        return offset
+    }
+
+    private fun setPlace(offset: Int, page: Page?) {
+        _place.value = Place(offset, page, jumps.places.lastOrNull(), jumps.justJumped)
+        saved[JUMPS] = jumps.places.toIntArray()
+        saved[TURNS] = jumps.turns
     }
 
     /** The text was parsed, but the page engine could not show it. */
@@ -82,5 +103,7 @@ class ReaderViewModel(
 
     private companion object {
         const val TAG = "ReaderViewModel"
+        const val JUMPS = "jumps"
+        const val TURNS = "turns"
     }
 }

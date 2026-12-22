@@ -215,6 +215,38 @@ class BookPagerViewTest {
         }
     }
 
+    @Test fun aJumpShowsThePageWithTheChosenPlace() {
+        val content = text(parts = 4, paragraphs = 40)
+        open(content, 0)
+        var page = next().first
+        // Inside the part, into the next one, far away, back to the start and to the very end.
+        for (offset in listOf(page.end + 700, content.parts[1].start + 900, content.parts[3].start + 5, 0, content.length - 1, content.parts[3].start - 1)) {
+            main { pager.goTo(offset) }
+            val (shown, turned) = next()
+            assertEquals(false, turned)
+            assertTrue("$offset is not on $shown", offset in shown.start until shown.end)
+            assertAligned(shown)
+            page = shown
+        }
+        // The neighbors belong to the new place.
+        main { pager.turn(1) }
+        assertEquals(page.end, next().first.start)
+        main { pager.turn(-1) }
+        assertEquals(page, next().first)
+    }
+
+    @Test fun aJumpWinsOverATurnThatIsStillRunning() {
+        val content = text(parts = 2, paragraphs = 40)
+        open(content, 0)
+        next()
+        main { pager.turn(1) }
+        main { pager.goTo(content.parts[1].start - 300) }
+        val (page, turned) = next()
+        assertEquals(false, turned)
+        assertTrue(content.parts[1].start - 300 in page.start until page.end)
+        assertEquals(null, shown.poll(700, TimeUnit.MILLISECONDS))
+    }
+
     @Test fun aNewLookKeepsThePlace() {
         val content = text(parts = 3, paragraphs = 40)
         val offset = content.parts[1].start + 2_345

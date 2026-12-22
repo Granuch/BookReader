@@ -34,14 +34,14 @@ class ReadingRecorder(
      * opened: with another font the page starts earlier, and saving that would move the place back
      * a little every time.
      */
-    fun pageShown(bookId: Long, page: Page, offset: Int, length: Int) {
+    fun pageShown(bookId: Long, page: Page, offset: Int, length: Int, turned: Boolean) {
         val time = now()
         save(timer.show(bookId, page))
         scope.launch {
             mutex.withLock {
                 reading.savePosition(ReadingPositionEntity(bookId, offset, length, time))
                 val status = library.book(bookId)?.status ?: return@withLock
-                val next = statusAfter(page, length, status)
+                val next = statusAfter(page, length, status, turned)
                 if (next != status) library.setStatus(bookId, next)
             }
         }

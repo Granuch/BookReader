@@ -8,7 +8,6 @@ import android.os.BatteryManager
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -29,10 +28,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,11 +48,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
@@ -74,7 +68,7 @@ import java.util.Date
 import kotlinx.coroutines.delay
 
 /** What is shown over the page. */
-private enum class Overlay { NONE, MENU, TEXT }
+private enum class Overlay { NONE, MENU, TEXT, CONTENTS }
 
 /** How long the screen stays on without a page turn. After that the phone's own timeout applies. */
 private const val SCREEN_ON_MS = 5 * 60_000L
@@ -82,12 +76,13 @@ private const val SCREEN_ON_MS = 5 * 60_000L
 @Composable
 fun ReaderScreen(
     state: ReaderState,
-    page: Page?,
+    place: Place,
     text: TextSettings,
     @StringRes fontError: Int?,
     fonts: FontStore,
-    startOffset: () -> Int,
     onPage: (Page, Boolean) -> Unit,
+    onJump: (Int) -> Unit,
+    onJumpBack: () -> Int?,
     onFailure: () -> Unit,
     onText: ((TextSettings) -> TextSettings) -> Unit,
     onChooseFont: () -> Unit,
@@ -96,7 +91,7 @@ fun ReaderScreen(
     when (state) {
         ReaderState.Loading -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         is ReaderState.Failed -> Failure(state, onBack)
-        is ReaderState.Ready -> OpenedBook(state, page, text, fontError, fonts, startOffset, onPage, onFailure, onText, onChooseFont, onBack)
+        is ReaderState.Ready -> OpenedBook(state, place, text, fontError, fonts, onPage, onJump, onJumpBack, onFailure, onText, onChooseFont, onBack)
     }
 }
 
@@ -121,21 +116,28 @@ private fun Failure(state: ReaderState.Failed, onBack: () -> Unit) {
 @Composable
 private fun OpenedBook(
     state: ReaderState.Ready,
-    page: Page?,
+    place: Place,
     text: TextSettings,
     @StringRes fontError: Int?,
     fonts: FontStore,
-    startOffset: () -> Int,
     onPage: (Page, Boolean) -> Unit,
+    onJump: (Int) -> Unit,
+    onJumpBack: () -> Int?,
     onFailure: () -> Unit,
     onText: ((TextSettings) -> TextSettings) -> Unit,
     onChooseFont: () -> Unit,
     onBack: () -> Unit,
 ) {
     var overlay by rememberSaveable { mutableStateOf(Overlay.NONE) }
-    BackHandler(enabled = overlay == Overlay.TEXT) { overlay = Overlay.NONE }
-    FullScreen(barsVisible = overlay == Overlay.MENU, darkPage = isDark(text.theme, isSystemInDarkTheme()))
-    KeepScreenOn(page)
+    var pager by remember { mutableStateOf<BookPagerView?>(null) }
+    val jump: (Int) -> Unit = { offset ->
+        onJump(offset)
+        pager?.goTo(offset)
+    }
+    val jumpBack: () -> Unit = { onJumpBack()?.let { pager?.goTo(it) } }
+    BackHandler(enabled = overlay == Overlay.TEXT || overlay == Overlay.CONTENTS) { overlay = Overlay.NONE }
+    FullScreen(barsVisible = overlay == Overlay.MENU || overlay == Overlay.CONTENTS, darkPage = isDark(text.theme, isSystemInDarkTheme()))
+    KeepScreenOn(place.page)
     val colors = MaterialTheme.colorScheme
     val style = PageStyle(css(colors.pageText), css(colors.background), css(colors.primary), text)
     val latestOnPage by rememberUpdatedState(onPage)
@@ -151,61 +153,49 @@ private fun OpenedBook(
                         this.onPage = { shown, turned -> latestOnPage(shown, turned) }
                         this.onFailure = { latestOnFailure() }
                         this.fonts = fonts::open
-                        open(state.book, style, startOffset())
+                        open(state.book, style, place.offset)
+                        pager = this
                     }
                 },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                onRelease = BookPagerView::release,
+                onRelease = {
+                    pager = null
+                    it.release()
+                },
                 update = {
                     it.onCenterTap = { overlay = if (overlay == Overlay.NONE) Overlay.MENU else Overlay.NONE }
                     it.restyle(style)
                 },
             )
-            Progress(state, page)
+            Progress(state, place, jumpBack)
         }
         when (overlay) {
             Overlay.NONE -> Unit
             Overlay.MENU -> {
                 Menu(state.book.title, onText = { overlay = Overlay.TEXT }, onBack)
-                MenuBottom(state, page, Modifier.align(Alignment.BottomCenter))
+                MenuBottom(
+                    state = state,
+                    place = place,
+                    onJump = jump,
+                    onJumpBack = jumpBack,
+                    onContents = { overlay = Overlay.CONTENTS },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
             }
+            Overlay.CONTENTS -> ContentsPanel(
+                chapters = state.book.content.chapters,
+                offset = place.offset,
+                length = state.book.content.length,
+                onChoose = {
+                    overlay = Overlay.NONE
+                    jump(it)
+                },
+                onClose = { overlay = Overlay.NONE },
+            )
             Overlay.TEXT -> {
                 val ownFont = remember(text.ownFont) { text.ownFont?.let { fonts.ownFile(it.file) } }
                 TextPanel(text, ownFont, fontError, onText, onChooseFont, Modifier.align(Alignment.BottomCenter))
             }
-        }
-    }
-}
-
-@Composable
-private fun Menu(title: String, onText: () -> Unit, onBack: () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
-        Row(
-            modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MenuButton(R.drawable.ic_back, R.string.back_to_library, onBack)
-            Text(title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-            MenuButton(R.drawable.ic_text, R.string.text_settings, onText)
-        }
-        HorizontalDivider()
-    }
-}
-
-@Composable
-private fun MenuButton(@DrawableRes icon: Int, @StringRes label: Int, onClick: () -> Unit) {
-    Box(Modifier.size(56.dp).clickable(onClick = onClick, role = Role.Button), contentAlignment = Alignment.Center) {
-        Icon(painterResource(icon), stringResource(label), Modifier.size(24.dp))
-    }
-}
-
-/** The system buttons would cover the progress, so the open menu shows it once more above them. */
-@Composable
-private fun MenuBottom(state: ReaderState.Ready, page: Page?, modifier: Modifier) {
-    Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
-        HorizontalDivider()
-        Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
-            Progress(state, page)
         }
     }
 }
@@ -253,35 +243,57 @@ private fun ClockAndBattery() {
     }
 }
 
-/** The bar is divided into chapters, so it shows both the place in the book and in the chapter. */
+/** The line below the page. Right after a jump it also offers the way back. */
 @Composable
-private fun Progress(state: ReaderState.Ready, page: Page?) {
+private fun Progress(state: ReaderState.Ready, place: Place, onJumpBack: () -> Unit) {
+    val length = state.book.content.length
+    // The empty texts keep the height while the first page is not there yet.
+    val shown = place.page != null
+    Box {
+        Column(Modifier.fillMaxWidth().padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 14.dp)) {
+            ChapterBar(state, if (!shown) 0 else if (percentAt(place, length) == 100) length else place.offset)
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                val style = MaterialTheme.typography.labelMedium
+                Text(
+                    text = if (!shown || state.segments.size < 2) "" else stringResource(R.string.chapter_of, segmentAt(state.segments, place.offset) + 1, state.segments.size),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = style,
+                )
+                Text(if (!shown) "" else stringResource(R.string.percent, percentAt(place, length)), fontWeight = FontWeight.Bold, style = style)
+            }
+        }
+        if (place.returnTo != null && place.justJumped) {
+            Text(
+                text = stringResource(R.string.back_to_percent, percentOf(place.returnTo, length)),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .clickable(onClick = onJumpBack, role = Role.Button)
+                    // The place to tap reaches above the words, which stay on the line of the others.
+                    .padding(start = 24.dp, top = 16.dp, end = 24.dp, bottom = 14.dp),
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelMedium,
+            )
+        }
+    }
+}
+
+/** Divided into chapters, so it shows both the place in the book and in the chapter. */
+@Composable
+internal fun ChapterBar(state: ReaderState.Ready, offset: Int, modifier: Modifier = Modifier) {
     val length = state.book.content.length
     val read = MaterialTheme.colorScheme.primary
     val unread = MaterialTheme.colorScheme.pages
-    Column(Modifier.fillMaxWidth().padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 14.dp)) {
-        Canvas(Modifier.fillMaxWidth().height(6.dp)) {
-            val gap = if (state.segments.size > 30) 1.dp.toPx() else 2.dp.toPx()
-            val shown = if (page == null) 0f else size.width * (if (page.end >= length) 1f else page.start.toFloat() / length)
-            state.segments.forEachIndexed { i, start ->
-                val left = size.width * start / length
-                val right = if (i == state.segments.lastIndex) size.width else size.width * state.segments[i + 1] / length - gap
-                if (right <= left) return@forEachIndexed
-                drawRect(unread, Offset(left, 0f), Size(right - left, size.height))
-                if (shown > left) drawRect(read, Offset(left, 0f), Size(minOf(shown, right) - left, size.height))
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            val chapter = page?.let { segmentAt(state.segments, it.start) + 1 }
-            val style = MaterialTheme.typography.labelMedium
-            // The empty text keeps the height while the first page is not there yet.
-            Text(
-                text = if (chapter == null || state.segments.size < 2) "" else stringResource(R.string.chapter_of, chapter, state.segments.size),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = style,
-            )
-            Text(if (page == null) "" else stringResource(R.string.percent, percentAt(page, length)), fontWeight = FontWeight.Bold, style = style)
+    Canvas(modifier.fillMaxWidth().height(6.dp)) {
+        val gap = if (state.segments.size > 30) 1.dp.toPx() else 2.dp.toPx()
+        val shown = size.width * offset / length
+        state.segments.forEachIndexed { i, start ->
+            val left = size.width * start / length
+            val right = if (i == state.segments.lastIndex) size.width else size.width * state.segments[i + 1] / length - gap
+            if (right <= left) return@forEachIndexed
+            drawRect(unread, Offset(left, 0f), Size(right - left, size.height))
+            if (shown > left) drawRect(read, Offset(left, 0f), Size(minOf(shown, right) - left, size.height))
         }
     }
 }

@@ -118,6 +118,26 @@ class BookPagerView(context: Context) : FrameLayout(context) {
         }
     }
 
+    /** Shows the page with the character [offset]. The page that was there stays until the new one is ready. */
+    fun goTo(offset: Int) {
+        finishAnimation()
+        pendingTurns = 0
+        anchor = offset
+        // What is still on its way belongs to the page that is being left.
+        reports++
+        val part = parts[index]?.takeIf { it.pages > 0 && partWith(offset) == index } ?: return rebuild(keepShown = true)
+        part.web.evaluateJavascript("pageOf($offset)") { result ->
+            if (anchor != offset || parts[index] != part) return@evaluateJavascript
+            val page = numbers(result, 1) ?: return@evaluateJavascript fail("The page of $offset was not found: $result")
+            finishAnimation()
+            part.page = page[0].toInt().coerceIn(0, part.pages - 1)
+            show(0f)
+            report(turned = false)
+        }
+    }
+
+    private fun partWith(offset: Int): Int = book!!.content.parts.indexOfLast { it.start <= offset }.coerceAtLeast(0)
+
     fun release() {
         animator?.removeAllListeners()
         animator?.cancel()
@@ -139,7 +159,7 @@ class BookPagerView(context: Context) : FrameLayout(context) {
     }
 
     private fun rebuild(keepShown: Boolean = false) {
-        val content = book?.content ?: return
+        if (book == null) return
         if (width == 0 || height == 0) return
         finishAnimation()
         // While one change is still being prepared, the page from before it stays.
@@ -150,7 +170,7 @@ class BookPagerView(context: Context) : FrameLayout(context) {
         clear()
         outgoing = shown
         pendingTurns = 0
-        index = content.parts.indexOfLast { it.start <= anchor }.coerceAtLeast(0)
+        index = partWith(anchor)
         load(index)
     }
 
