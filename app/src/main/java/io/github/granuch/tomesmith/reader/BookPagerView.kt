@@ -341,7 +341,10 @@ class BookPagerView(context: Context) : FrameLayout(context) {
             web.destroy()
         }
 
-        /** The width of the letters decides about the pages, so the font has to be there first. */
+        /**
+         * The width of the letters decides about the pages, so the font has to be there first. Today
+         * the engine finishes loading only after the fonts, but nothing promises that.
+         */
         private fun awaitFonts(attempts: Int) {
             web.evaluateJavascript("document.fonts.status") { status ->
                 when {
