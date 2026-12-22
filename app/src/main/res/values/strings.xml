@@ -115,6 +115,19 @@
     <string name="catalog_about">These words are sent to openlibrary.org, an open catalogue, when you tap “Search”. Nothing else is sent.</string>
     <string name="catalog_author">Author</string>
     <string name="catalog_search">Search</string>
+    <string name="catalog_isbn">ISBN</string>
+    <string name="catalog_reading">Looking into the book…</string>
+    <string name="catalog_from_page">Title and author were read on the first page of the book. Check them before you search.</string>
+    <!-- With the title and the author. -->
+    <string name="catalog_use_page">Use the first page of the book: %1$s</string>
+    <string name="catalog_by_text">Search by words from the text</string>
+    <string name="catalog_by_title">Search by title and author</string>
+    <string name="catalog_about_text">These words come from the middle of the book. They are sent to Google Books when you tap “Search”. Nothing else about you or your books is sent.</string>
+    <string name="catalog_words">Words from the text</string>
+    <string name="catalog_other_words">Other words</string>
+    <string name="catalog_text_needs_key">With a key for Google Books, which you enter in the settings under “Book data”, a book can also be found by words from its text.</string>
+    <string name="catalog_choose_text">These books contain the words. Collections do too, so look for the title. A tap only fills the form.</string>
+    <string name="catalog_nothing_text">Google Books does not know these words. Try other ones.</string>
     <string name="catalog_choose">Tap the right one. It only fills the form, and nothing is saved yet.</string>
     <string name="catalog_nothing">The catalogue does not know this book. Fewer words or the original title may help.</string>
     <!-- With the name of the catalogue. -->
@@ -398,7 +411,7 @@
         <item quantity="other">The progress of %d books was taken over.</item>
     </plurals>
     <string name="settings_catalog">Book data</string>
-    <string name="catalog_key_about">Books without a title or cover can be looked up in Open Library. With a free key of your own from the Google Cloud console, Google Books is asked as well. It knows more books, and Google then learns what you search for.</string>
+    <string name="catalog_key_about">Books without a title or cover can be looked up in Open Library. With a free key of your own from the Google Cloud console, Google Books is asked as well. It knows more books, also by words from their text, and Google then learns what you search for.</string>
     <string name="catalog_key_there">Google Books is asked with your key. The key stays on this phone and is not a part of the backup.</string>
     <string name="catalog_key">Key for the Google Books API</string>
     <string name="catalog_key_enter">Enter a key</string>

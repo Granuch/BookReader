@@ -11,8 +11,13 @@ class OpenLibrary(private val fetch: Fetch = ::download) : Catalog {
 
     override fun search(title: String, author: String): List<CatalogBook> {
         val words = listOf("title" to title.trim(), "author" to author.trim()).filter { it.second.isNotEmpty() }
-        if (words.isEmpty()) return emptyList()
-        val query = query(*words.toTypedArray(), "fields" to FIELDS, "limit" to "10")
+        return if (words.isEmpty()) emptyList() else ask(*words.toTypedArray())
+    }
+
+    override fun byIsbn(isbn: String): List<CatalogBook> = ask("isbn" to isbn)
+
+    private fun ask(vararg words: Pair<String, String>): List<CatalogBook> {
+        val query = query(*words, "fields" to FIELDS, "limit" to "10")
         return parse(fetch("https://openlibrary.org/search.json?$query", emptyMap(), ANSWER_BYTES).decodeToString())
     }
 

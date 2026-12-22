@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.granuch.tomesmith.book.BookClues
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,21 +33,57 @@ sealed interface CatalogState {
     data class Found(val books: List<CatalogBook>, val silent: List<String> = emptyList(), val keyRefused: Boolean = false, val covers: Map<String, ImageBitmap> = emptyMap()) : CatalogState
 }
 
-/** Looks one book up. Nothing is saved here. [key] is the one for Google Books, or null. */
-class CatalogViewModel(private val key: Flow<String?>, private val fetch: Fetch = ::download) : ViewModel() {
+/**
+ * Looks one book up. Nothing is saved here. [key] is the one for Google Books, or null. [readClues] looks into the
+ * text of the book, which happens on the phone.
+ */
+class CatalogViewModel(private val key: Flow<String?>, private val readClues: suspend () -> BookClues, private val fetch: Fetch = ::download) : ViewModel() {
+    /** Null while the book is being read. */
+    private val _clues = MutableStateFlow<BookClues?>(null)
+    val clues: StateFlow<BookClues?> = _clues.asStateFlow()
+    private var reading: Job? = null
+
+    /** Called when somebody wants to look the book up, because a large book takes a moment. */
+    fun lookInside() {
+        if (reading != null) return
+        reading = viewModelScope.launch {
+            _clues.value = try {
+                readClues()
+            } catch (e: IOException) {
+                // The words can still be typed.
+                Log.w(TAG, "The text of the book cannot be read: ${e.javaClass.simpleName}", e)
+                BookClues()
+            }
+        }
+    }
+
     private val _state = MutableStateFlow<CatalogState>(CatalogState.Idle)
     val state: StateFlow<CatalogState> = _state.asStateFlow()
     private var job: Job? = null
 
-    fun search(title: String, author: String) {
+    /** The number says exactly which book it is, so its answers go first. */
+    fun search(title: String, author: String, isbn: String) = look({ it.flatten().distinct() }) { google ->
+        val number = isbn.filter { it.isLetterOrDigit() }
+        val catalogs = listOfNotNull(google, OpenLibrary(fetch))
+        val exact = if (number.isEmpty()) emptyList() else catalogs.map { Question(it.name) { it.byIsbn(number) } }
+        exact + catalogs.map { Question(it.name) { it.search(title, author) } }
+    }
+
+    /** Asks only Google, because no other catalogue looks into the books. */
+    fun searchText(passages: List<String>) = look(::ranked) { google ->
+        if (google == null) emptyList() else passages.filter { it.isNotBlank() }.distinct().map { Question(google.name) { google.byPassage(it) } }
+    }
+
+    private class Question(val catalog: String, val ask: () -> List<CatalogBook>)
+
+    private fun look(order: (List<List<CatalogBook>>) -> List<CatalogBook>, questions: (GoogleBooks?) -> List<Question>) {
         job?.cancel()
         _state.value = CatalogState.Searching
         job = viewModelScope.launch {
-            val catalogs = listOfNotNull(key.first()?.let { GoogleBooks(it, fetch) }, OpenLibrary(fetch))
-            val answers = catalogs.map { catalog -> async(Dispatchers.IO) { catalog.name to ask(catalog, title, author) } }.awaitAll()
+            val answers = questions(key.first()?.let { GoogleBooks(it, fetch) }).map { question -> async(Dispatchers.IO) { question.catalog to ask(question) } }.awaitAll()
             val found = CatalogState.Found(
-                books = answers.flatMap { (_, answer) -> answer.getOrDefault(emptyList()) },
-                silent = answers.filter { (_, answer) -> answer.isFailure }.map { it.first },
+                books = order(answers.mapNotNull { (_, answer) -> answer.getOrNull() }),
+                silent = answers.filter { (_, answer) -> answer.isFailure }.map { it.first }.distinct(),
                 keyRefused = answers.any { (_, answer) -> answer.exceptionOrNull() is CatalogKeyException },
             )
             _state.value = found
@@ -58,11 +95,11 @@ class CatalogViewModel(private val key: Flow<String?>, private val fetch: Fetch 
         }
     }
 
-    private fun ask(catalog: Catalog, title: String, author: String): Result<List<CatalogBook>> = try {
-        Result.success(catalog.search(title, author))
+    private fun ask(question: Question): Result<List<CatalogBook>> = try {
+        Result.success(question.ask())
     } catch (e: IOException) {
         // Android leaves the reason out when the name of the server was not found.
-        Log.w(TAG, "${catalog.name} did not answer: ${e.javaClass.simpleName}", e)
+        Log.w(TAG, "${question.catalog} did not answer: ${e.javaClass.simpleName}", e)
         Result.failure(e)
     }
 

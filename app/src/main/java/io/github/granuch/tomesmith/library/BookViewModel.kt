@@ -36,7 +36,7 @@ import kotlinx.coroutines.withContext
 enum class RemovalProblem { PERMISSION, OTHER_FOLDER, FAILED }
 
 /** Everything the page of one book shows. [stored] is what the file says. */
-data class BookDetails(val book: LibraryBook, val stored: BookEntity, val files: List<BookFileEntity>, val shelves: List<ShelfEntity>, val encoding: TextEncoding?, val quotes: Int = 0)
+data class BookDetails(val book: LibraryBook, val stored: BookEntity, val files: List<BookFileEntity>, val shelves: List<ShelfEntity>, val encoding: TextEncoding?, val quotes: Int = 0, val annotation: String? = null)
 
 class BookViewModel(private val bookId: Long, private val library: LibraryDao, notes: NotesDao, private val remover: BookRemover) : ViewModel() {
     /** Why the book is still there after the user wanted to delete it. */
@@ -48,7 +48,8 @@ class BookViewModel(private val bookId: Long, private val library: LibraryDao, n
         library.shownBook(bookId), library.bookChanges(bookId), library.fileChanges(bookId), library.shelves(), library.encodingChanges(bookId),
     ) { book, stored, files, shelves, encoding ->
         if (book == null || stored == null) null else BookDetails(book, stored, files, shelves.sortedBy { folded(it.name) }, encoding)
-    }.combine(notes.quotes(bookId)) { details, quotes -> details?.copy(quotes = quotes.size) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    }.combine(notes.quotes(bookId)) { details, quotes -> details?.copy(quotes = quotes.size) }
+        .combine(library.annotationChanges(bookId)) { details, annotation -> details?.copy(annotation = annotation) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun setStatus(status: BookStatus) {
         viewModelScope.launch { library.setStatus(bookId, status) }

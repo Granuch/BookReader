@@ -3,10 +3,10 @@ package io.github.granuch.tomesmith.library
 import io.github.granuch.tomesmith.data.BookCorrectionEntity
 import io.github.granuch.tomesmith.data.FileMetadata
 
-/** The fields of the form as they are typed. [authors] has one name in every line. */
-data class BookFields(val title: String, val authors: String, val series: String, val number: String)
+/** The fields of the form as they are typed. [authors] has one name in every line, and [annotation] one paragraph. */
+data class BookFields(val title: String, val authors: String, val series: String, val number: String, val annotation: String = "")
 
-fun FileMetadata.fields() = BookFields(title, authors.orEmpty(), series.orEmpty(), seriesNumber?.let(::seriesNumber).orEmpty())
+fun FileMetadata.fields() = BookFields(title, authors.orEmpty(), series.orEmpty(), seriesNumber?.let(::seriesNumber).orEmpty(), annotation.orEmpty())
 
 /** What the form shows at first: the corrections, and the file where nothing was corrected. */
 fun FileMetadata.fields(correction: BookCorrectionEntity?): BookFields {
@@ -17,6 +17,7 @@ fun FileMetadata.fields(correction: BookCorrectionEntity?): BookFields {
         authors = correction.authors ?: file.authors,
         series = correction.series ?: file.series,
         number = if (correction.series == null) file.number else correction.seriesNumber?.let(::seriesNumber).orEmpty(),
+        annotation = correction.annotation ?: file.annotation,
     )
 }
 
@@ -38,7 +39,8 @@ fun FileMetadata.correction(bookId: Long, entered: BookFields, sortName: (String
     val name = oneLine(entered.series)
     val number = if (name.isEmpty()) null else parseNumber(entered.number)
     val sameSeries = name == series.orEmpty() && (name.isEmpty() || number == seriesNumber)
-    if (title == null && authors == null && sameSeries) return null
+    val annotation = entered.annotation.trim().takeIf { it != annotation.orEmpty().trim() }
+    if (title == null && authors == null && sameSeries && annotation == null) return null
     return BookCorrectionEntity(
         bookId = bookId,
         title = title,
@@ -46,5 +48,6 @@ fun FileMetadata.correction(bookId: Long, entered: BookFields, sortName: (String
         authorSort = if (authors == null) null else names.firstOrNull()?.let(sortName),
         series = if (sameSeries) null else name,
         seriesNumber = if (sameSeries) null else number,
+        annotation = annotation,
     )
 }

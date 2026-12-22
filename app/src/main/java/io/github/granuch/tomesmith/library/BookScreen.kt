@@ -99,7 +99,7 @@ fun BookScreen(
                 SectionTitle(stringResource(R.string.quotes))
                 TextButton(onQuotes, contentPadding = PaddingValues(0.dp)) { Text(pluralStringResource(R.plurals.quotes_count, details.quotes, details.quotes)) }
             }
-            details.stored.annotation?.let { annotation ->
+            details.annotation?.let { annotation ->
                 SectionTitle(stringResource(R.string.book_annotation))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (paragraph in annotation.lines()) if (paragraph.isNotBlank()) Text(paragraph.trim(), style = MaterialTheme.typography.bodyLarge)

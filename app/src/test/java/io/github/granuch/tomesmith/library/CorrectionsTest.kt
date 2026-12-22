@@ -34,6 +34,16 @@ class CorrectionsTest {
         assertEquals(BookCorrectionEntity(5, series = "", seriesNumber = null), correct({ it.copy(series = "") }))
     }
 
+    @Test fun theAnnotation() {
+        val told = file.copy(annotation = "О поездке")
+        assertNull(correct({ it }, told))
+        assertNull(correct({ it.copy(annotation = " О поездке\n") }, told))
+        assertEquals(BookCorrectionEntity(5, annotation = "Другое"), correct({ it.copy(annotation = "Другое") }, told))
+        assertEquals("Empty means none", BookCorrectionEntity(5, annotation = ""), correct({ it.copy(annotation = "") }, told))
+        assertEquals("", told.fields(BookCorrectionEntity(5, annotation = "")).annotation)
+        assertEquals("A correction of the title leaves it alone", "О поездке", told.fields(BookCorrectionEntity(5, title = "Степь")).annotation)
+    }
+
     @Test fun theFormShowsWhatWasSaved() {
         val changes = listOf<(BookFields) -> BookFields>({ it.copy(title = "Степь") }, { it.copy(authors = "") }, { it.copy(series = "", number = "") }, { it.copy(series = "Другая", number = "2.5") }, { it.copy(number = "") })
         for (change in changes) assertEquals(change(file.fields()), file.fields(correct(change)))

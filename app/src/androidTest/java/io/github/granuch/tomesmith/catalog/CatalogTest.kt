@@ -35,12 +35,12 @@ class CatalogTest {
     @Test fun googleBooksHasTitlesInTwoPartsAndCoversWithACurl() {
         val cover = "http://books.google.com/books/content?id=a&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api"
         answer = """{"items":[
-            {"volumeInfo":{"title":"Mistborn","subtitle":"The Final Empire","authors":["Brandon Sanderson"],"publishedDate":"2006-07-17","imageLinks":{"thumbnail":"$cover"}}},
+            {"volumeInfo":{"title":"Mistborn","subtitle":"The Final Empire","authors":["Brandon Sanderson"],"publishedDate":"2006-07-17","description":"<p>Ash falls.</p><b>A thief</b> &amp; a plan<br/>Why?","imageLinks":{"thumbnail":"$cover"}}},
             {"volumeInfo":{"title":"Кобзар","publishedDate":"?","imageLinks":{"thumbnail":"https://example.com/spy.png"}}}]}"""
         val plain = "https://books.google.com/books/content?id=a&printsec=frontcover&img=1&zoom=1&source=gbs_api"
         assertEquals(
             listOf(
-                CatalogBook("Mistborn. The Final Empire", listOf("Brandon Sanderson"), 2006, plain, "$plain&fife=w600-h900", "Google Books"),
+                CatalogBook("Mistborn. The Final Empire", listOf("Brandon Sanderson"), 2006, plain, "$plain&fife=w600-h900", "Google Books", "Ash falls.\nA thief & a plan\nWhy?"),
                 CatalogBook("Кобзар", emptyList(), null, null, null, "Google Books"),
             ),
             google.search("Mistborn", ""),
@@ -62,6 +62,18 @@ class CatalogTest {
         assertFalse("The key does not belong into an address", "SECRET" in second.toString())
         for (catalog in listOf(open, google)) assertEquals(emptyList<CatalogBook>(), catalog.search(" ", ""))
         assertEquals("Without words nobody is asked", 2, asked.size)
+    }
+
+    @Test fun numbersAndPassagesAreAskedForInTheirOwnWay() {
+        google.byIsbn("9780141439518")
+        assertEquals("isbn:9780141439518", asked.last().first.getQueryParameter("q"))
+        google.byPassage("он \"узнал\" теперь")
+        assertEquals("\"он  узнал  теперь\"", asked.last().first.getQueryParameter("q"))
+        answer = """{"docs":[]}"""
+        open.byIsbn("9780141439518")
+        assertEquals(setOf("isbn", "fields", "limit"), asked.last().first.queryParameterNames)
+        assertEquals("Without words nobody is asked", emptyList<CatalogBook>(), google.byPassage(" "))
+        assertEquals(3, asked.size)
     }
 
     @Test fun anotherAnswerIsAnError() {
