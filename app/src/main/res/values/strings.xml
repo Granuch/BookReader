@@ -27,6 +27,7 @@
     <string name="group_all">All</string>
     <string name="group_authors">Authors</string>
     <string name="group_series">Series</string>
+    <string name="group_shelves">Shelves</string>
     <string name="group_genres">Genres</string>
     <string name="group_status">Status</string>
     <string name="order_recent">Read last</string>
@@ -36,6 +37,18 @@
     <string name="author_unknown">Unknown author</string>
     <string name="series_none">Not in a series</string>
     <string name="genre_none">No genre</string>
+    <string name="shelf_none">On no shelf</string>
+    <string name="shelf_new">New shelf</string>
+    <!-- A button next to the name of a shelf. -->
+    <string name="shelf_change">Change</string>
+    <string name="shelf_empty">No books yet</string>
+    <string name="shelf_edit">Shelf</string>
+    <string name="shelf_name">Name</string>
+    <string name="shelf_name_taken">There is already a shelf with this name</string>
+    <string name="shelf_books">Books on the shelf</string>
+    <string name="shelf_remove">Remove the shelf</string>
+    <string name="shelf_remove_title">Remove the shelf “%1$s”?</string>
+    <string name="shelf_remove_text">All books stay in the library.</string>
     <!-- For example "Discworld, 5". -->
     <string name="series_number">%1$s, %2$s</string>
     <string name="status_planned">Planned</string>

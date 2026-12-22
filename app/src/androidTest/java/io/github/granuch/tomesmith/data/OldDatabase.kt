@@ -27,6 +27,7 @@ object OldDatabase {
             }
             schema.getJSONArray("setupQueries").let { for (i in 0 until it.length()) connection.execSQL(it.getString(i)) }
             HISTORY.trim().lines().forEach { connection.execSQL(it) }
+            if (version >= 2) connection.execSQL("INSERT INTO book_correction (bookId, title, authors, authorSort, series, seriesNumber) VALUES (7, 'Исправлено', NULL, NULL, NULL, NULL)")
             connection.execSQL("PRAGMA user_version = $version")
         } finally {
             connection.close()
@@ -50,12 +51,12 @@ object OldDatabase {
     """
 
     /** Everything from [HISTORY] has to be there in the current version. */
-    suspend fun check(database: AppDatabase) {
+    suspend fun check(database: AppDatabase, shelves: String? = null) {
         val book = database.library().books().first().single()
         assertEquals(
             LibraryBook(
                 7, "Степь", "Антон Чехов", null, BookFormat.FB2, BookStatus.READING, 11, 120, 500, 9,
-                own = false, authorSort = "Чехов, Антон", series = "Повести", seriesNumber = 1.5, genres = "prose_classic",
+                own = false, authorSort = "Чехов, Антон", series = "Повести", seriesNumber = 1.5, genres = "prose_classic", shelves = shelves,
             ),
             book,
         )

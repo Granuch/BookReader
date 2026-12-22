@@ -48,23 +48,8 @@ fun CorrectionScreen(form: BookForm, onSave: (BookFields) -> Unit, onBack: () ->
     val number = rememberTextFieldState(form.current.number)
     val entered = BookFields(title.text.toString(), authors.text.toString(), series.text.toString(), number.text.toString())
     val numberFits = series.text.isBlank() || isSeriesNumber(entered.number)
-    var leaving by rememberSaveable { mutableStateOf(false) }
-    val leave = { if (entered == form.current) onBack() else leaving = true }
-    BackHandler(enabled = entered != form.current, leave)
-    if (leaving) {
-        AlertDialog(
-            onDismissRequest = { leaving = false },
-            confirmButton = { TextButton(onBack) { Text(stringResource(R.string.discard)) } },
-            dismissButton = { TextButton({ leaving = false }) { Text(stringResource(R.string.cancel)) } },
-            text = { Text(stringResource(R.string.discard_title), color = MaterialTheme.colorScheme.onSurface) },
-        )
-    }
     Column(Modifier.fillMaxSize().padding(contentPadding)) {
-        Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            MenuButton(R.drawable.ic_back, R.string.cancel, leave)
-            Text(stringResource(R.string.correct_title), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            TextButton({ onSave(entered) }, enabled = numberFits) { Text(stringResource(R.string.save)) }
-        }
+        FormHeader(stringResource(R.string.correct_title), changed = entered != form.current, valid = numberFits, onSave = { onSave(entered) }, onBack)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(stringResource(R.string.correct_about), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Field(title, R.string.field_title, form.file.title)
@@ -89,6 +74,27 @@ fun CorrectionScreen(form: BookForm, onSave: (BookFields) -> Unit, onBack: () ->
             }
             Spacer(Modifier.height(10.dp))
         }
+    }
+}
+
+/** The top of a form: the way back, which asks when something would be lost, and the button that saves. */
+@Composable
+internal fun FormHeader(title: String, changed: Boolean, valid: Boolean, onSave: () -> Unit, onBack: () -> Unit) {
+    var leaving by rememberSaveable { mutableStateOf(false) }
+    val leave = { if (changed) leaving = true else onBack() }
+    BackHandler(enabled = changed, leave)
+    if (leaving) {
+        AlertDialog(
+            onDismissRequest = { leaving = false },
+            confirmButton = { TextButton(onBack) { Text(stringResource(R.string.discard)) } },
+            dismissButton = { TextButton({ leaving = false }) { Text(stringResource(R.string.cancel)) } },
+            text = { Text(stringResource(R.string.discard_title), color = MaterialTheme.colorScheme.onSurface) },
+        )
+    }
+    Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        MenuButton(R.drawable.ic_back, R.string.cancel, leave)
+        Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        TextButton(onSave, enabled = valid) { Text(stringResource(R.string.save)) }
     }
 }
 

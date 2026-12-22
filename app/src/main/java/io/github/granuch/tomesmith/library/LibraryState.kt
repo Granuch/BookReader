@@ -4,6 +4,7 @@ import io.github.granuch.tomesmith.book.folded
 import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.BrokenFile
 import io.github.granuch.tomesmith.data.LibraryBook
+import io.github.granuch.tomesmith.data.ShelfEntity
 import io.github.granuch.tomesmith.settings.BookOrder
 import io.github.granuch.tomesmith.settings.LibraryGroup
 import io.github.granuch.tomesmith.settings.LibraryView
@@ -19,24 +20,26 @@ data class LibraryState(
     val broken: List<BrokenFile>,
     val scan: ScanState,
     val view: LibraryView,
+    val shelves: List<ShelfEntity> = emptyList(),
 )
 
 /** [books] come from the database with the book read last at the top. */
-fun libraryState(folder: String?, books: List<LibraryBook>, broken: List<BrokenFile>, scan: ScanState, view: LibraryView): LibraryState {
+fun libraryState(folder: String?, books: List<LibraryBook>, broken: List<BrokenFile>, scan: ScanState, view: LibraryView, shelves: List<ShelfEntity> = emptyList()): LibraryState {
     val current = books.firstOrNull { it.status == BookStatus.READING && it.lastReadAt != null }
-    return LibraryState(folder, books.size, current, books, broken, scan, view)
+    return LibraryState(folder, books.size, current, books, broken, scan, view, shelves)
 }
 
 /**
  * Books under one heading. [name] is null for all books together, and for those without an author or
  * a series, which come last.
  */
-data class Section(val name: String?, val status: BookStatus?, val books: List<LibraryBook>) {
+data class Section(val name: String?, val status: BookStatus?, val books: List<LibraryBook>, val shelf: Long? = null) {
     /** Different for every section on the screen, and the same after the books have changed. */
-    val key: String get() = "$status/${name?.let(::folded)}"
+    val key: String get() = "$status/$shelf/${name?.let(::folded)}"
 }
 
-/** The books in the chosen form. A book with several genres is under each of them. Every word of [query] has to occur in the title, the authors or the series. */
+/** The books in the chosen form. A book with several genres or on several shelves
+ * is under each of them. Every word of [query] has to occur in the title, the authors or the series. */
 fun LibraryState.sections(query: String = "", genres: GenreNames = GenreNames()): List<Section> {
     val words = folded(query).split(' ').filter { it.isNotEmpty() }
     // The current book is shown above all others already.
@@ -64,6 +67,12 @@ fun LibraryState.sections(query: String = "", genres: GenreNames = GenreNames())
         LibraryGroup.ALL -> if (shown.isEmpty()) emptyList() else listOf(Section(null, null, shown.sortedWith(order)))
         LibraryGroup.AUTHORS -> named({ listOfNotNull(it.authorSort) }, byTitle)
         LibraryGroup.SERIES -> named({ listOfNotNull(it.series) }, compareBy<LibraryBook> { it.seriesNumber ?: Double.MAX_VALUE }.then(byTitle))
+        LibraryGroup.SHELVES -> {
+            val own = shelves.sortedWith(compareBy(alphabet, ShelfEntity::name)).map { shelf -> Section(shelf.name, null, shown.filter { it.isOn(shelf.id) }.sortedWith(order), shelf.id) }
+            val others = Section(null, null, shown.filter { it.shelves == null }.sortedWith(order))
+            // An empty shelf is shown too, but not among the results of a search.
+            own.filter { words.isEmpty() || it.books.isNotEmpty() } + listOf(others).filter { it.books.isNotEmpty() }
+        }
         LibraryGroup.GENRES -> named(genres::of, byTitle)
         LibraryGroup.STATUS -> listOf(BookStatus.READING, BookStatus.PLANNED, BookStatus.FINISHED, BookStatus.DROPPED)
             .map { status -> Section(null, status, shown.filter { it.status == status }.sortedWith(order)) }.filter { it.books.isNotEmpty() }

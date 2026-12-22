@@ -32,7 +32,11 @@ data class LibraryBook(
     val seriesNumber: Double? = null,
     /** Codes or names as they are in the file, one in every line. */
     val genres: String? = null,
-)
+    /** Ids of the shelves, one in every line. */
+    val shelves: String? = null,
+) {
+    fun isOn(shelfId: Long): Boolean = shelves != null && shelfId.toString() in shelves.lines()
+}
 
 data class BrokenFile(val name: String, val path: String, val error: BookError)
 
@@ -53,7 +57,8 @@ private const val BOOK_COLUMNS = """
             ELSE (SELECT a.sortName FROM book_author ba JOIN author a ON a.id = ba.authorId WHERE ba.bookId = b.id ORDER BY ba.position LIMIT 1) END AS authorSort,
         CASE WHEN c.series IS NOT NULL THEN NULLIF(c.series, '') ELSE (SELECT s.name FROM series s WHERE s.id = b.seriesId) END AS series,
         CASE WHEN c.series IS NOT NULL THEN c.seriesNumber ELSE b.seriesNumber END AS seriesNumber,
-        (SELECT group_concat(g.genre, char(10)) FROM book_genre g WHERE g.bookId = b.id) AS genres
+        (SELECT group_concat(g.genre, char(10)) FROM book_genre g WHERE g.bookId = b.id) AS genres,
+        (SELECT group_concat(h.shelfId, char(10)) FROM shelf_book h WHERE h.bookId = b.id) AS shelves
     FROM book b LEFT JOIN reading_position p ON p.bookId = b.id LEFT JOIN book_correction c ON c.bookId = b.id
 """
 
@@ -104,6 +109,36 @@ interface LibraryDao {
 
     @Query("DELETE FROM book_correction WHERE bookId = :bookId")
     suspend fun removeCorrection(bookId: Long)
+
+    @Query("SELECT * FROM shelf")
+    fun shelves(): Flow<List<ShelfEntity>>
+
+    /**
+     * Saves the name and the books of a shelf, or makes a new one when [id] is null. Only the books in
+     * [shown] are touched: one whose file is gone at the moment stays on its shelf. Returns the id.
+     */
+    @Transaction
+    suspend fun saveShelf(id: Long?, name: String, shown: Collection<Long>, chosen: Set<Long>): Long {
+        val shelf = if (id == null) insertShelf(ShelfEntity(name = name)) else id.also { renameShelf(it, name) }
+        for (book in shown) if (book in chosen) putOnShelf(ShelfBookEntity(shelf, book)) else takeFromShelf(shelf, book)
+        return shelf
+    }
+
+    @Insert
+    suspend fun insertShelf(shelf: ShelfEntity): Long
+
+    @Query("UPDATE shelf SET name = :name WHERE id = :id")
+    suspend fun renameShelf(id: Long, name: String)
+
+    /** The books themselves stay in the library. */
+    @Query("DELETE FROM shelf WHERE id = :id")
+    suspend fun removeShelf(id: Long)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun putOnShelf(link: ShelfBookEntity)
+
+    @Query("DELETE FROM shelf_book WHERE shelfId = :shelfId AND bookId = :bookId")
+    suspend fun takeFromShelf(shelfId: Long, bookId: Long)
 
     @Query("SELECT sortName FROM author WHERE name = :name")
     suspend fun sortName(name: String): String?

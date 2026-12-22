@@ -66,6 +66,22 @@ data class SeriesEntity(@PrimaryKey(autoGenerate = true) val id: Long = 0, val n
 @Entity(tableName = "book_genre", primaryKeys = ["bookId", "genre"])
 data class BookGenreEntity(val bookId: Long, val genre: String)
 
+/** A shelf made by the user. */
+@Entity(tableName = "shelf", indices = [Index("name", unique = true)])
+data class ShelfEntity(@PrimaryKey(autoGenerate = true) val id: Long = 0, val name: String)
+
+/** A book may stand on several shelves. */
+@Entity(
+    tableName = "shelf_book",
+    primaryKeys = ["shelfId", "bookId"],
+    foreignKeys = [
+        ForeignKey(entity = ShelfEntity::class, parentColumns = ["id"], childColumns = ["shelfId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["bookId"]),
+    ],
+    indices = [Index("bookId")],
+)
+data class ShelfBookEntity(val shelfId: Long, val bookId: Long)
+
 /**
  * What the user has corrected by hand. It is kept apart from what the file says, so a new scan cannot
  * erase it and every field can go back. Null means "as in the file", and an empty text "none".

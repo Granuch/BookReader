@@ -6,10 +6,12 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -22,6 +24,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,12 +57,13 @@ import io.github.granuch.tomesmith.ui.SearchField
 import java.io.File
 
 @Composable
-internal fun LibraryButtons(view: LibraryView, onSearch: () -> Unit, onView: ((LibraryView) -> LibraryView) -> Unit) {
+internal fun LibraryButtons(view: LibraryView, onSearch: () -> Unit, onNewShelf: () -> Unit, onView: ((LibraryView) -> LibraryView) -> Unit) {
     var choosing by remember { mutableStateOf(false) }
     Row {
         MenuButton(R.drawable.ic_search, R.string.library_search, onSearch)
+        if (view.group == LibraryGroup.SHELVES) MenuButton(R.drawable.ic_plus, R.string.shelf_new, onNewShelf)
         // Authors, series and genres have an order of their own.
-        if (view.group == LibraryGroup.ALL || view.group == LibraryGroup.STATUS) {
+        if (view.group == LibraryGroup.ALL || view.group == LibraryGroup.STATUS || view.group == LibraryGroup.SHELVES) {
             Box {
                 MenuButton(R.drawable.ic_sort, R.string.library_order, { choosing = true })
                 DropdownMenu(choosing, onDismissRequest = { choosing = false }) {
@@ -132,22 +136,32 @@ internal fun Groups(current: LibraryGroup, onChoose: (LibraryGroup) -> Unit) {
 }
 
 @Composable
-internal fun SectionHeader(section: Section, group: LibraryGroup) {
+internal fun SectionHeader(section: Section, group: LibraryGroup, onShelf: (Long) -> Unit) {
     val name = section.name ?: stringResource(
         when {
             section.status != null -> section.status.label
             group == LibraryGroup.SERIES -> R.string.series_none
             group == LibraryGroup.GENRES -> R.string.genre_none
+            group == LibraryGroup.SHELVES -> R.string.shelf_none
             else -> R.string.author_unknown
         },
     )
-    Text(
-        text = name,
-        modifier = Modifier.padding(top = 10.dp).semantics { heading() },
-        color = MaterialTheme.colorScheme.primary,
-        style = MaterialTheme.typography.titleSmall,
-    )
+    if (section.shelf == null) {
+        SectionName(name, Modifier.padding(top = 10.dp))
+        return
+    }
+    Column {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            SectionName(name, Modifier.weight(1f))
+            TextButton({ onShelf(section.shelf) }, contentPadding = PaddingValues(start = 16.dp)) { Text(stringResource(R.string.shelf_change)) }
+        }
+        if (section.books.isEmpty()) Text(stringResource(R.string.shelf_empty), Modifier.padding(bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
+
+@Composable
+private fun SectionName(name: String, modifier: Modifier) =
+    Text(name, modifier.semantics { heading() }, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
 
 /** One book as a line. What the heading above already says is left out. */
 @Composable
@@ -227,6 +241,7 @@ private val LibraryGroup.label: Int
         LibraryGroup.ALL -> R.string.group_all
         LibraryGroup.AUTHORS -> R.string.group_authors
         LibraryGroup.SERIES -> R.string.group_series
+        LibraryGroup.SHELVES -> R.string.group_shelves
         LibraryGroup.GENRES -> R.string.group_genres
         LibraryGroup.STATUS -> R.string.group_status
     }
