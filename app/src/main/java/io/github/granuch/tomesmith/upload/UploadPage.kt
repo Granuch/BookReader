@@ -15,7 +15,7 @@ fun uploadPage(resources: Resources, nonce: String): String {
 private val WORDS = mapOf(
     "title" to R.string.upload_page_title, "code" to R.string.upload_page_code, "enter" to R.string.upload_page_enter, "wrong" to R.string.upload_page_wrong,
     "drop" to R.string.upload_page_drop, "choose" to R.string.upload_page_choose, "formats" to R.string.upload_page_formats, "waiting" to R.string.upload_page_waiting,
-    "gone" to R.string.upload_page_gone, "ADDED" to R.string.upload_added, "NOT_A_BOOK" to R.string.upload_not_a_book, "PROTECTED" to R.string.error_protected,
+    "gone" to R.string.upload_page_gone, "locked" to R.string.upload_page_locked, "folder" to R.string.upload_page_folder, "ADDED" to R.string.upload_added, "NOT_A_BOOK" to R.string.upload_not_a_book, "PROTECTED" to R.string.error_protected,
     "TOO_LARGE" to R.string.error_too_large, "NO_SPACE" to R.string.upload_no_space, "FAILED" to R.string.upload_failed,
 )
 
@@ -43,21 +43,23 @@ progress{width:100%;height:6px;margin-top:8px;accent-color:var(--accent)}
 (function(){var W=WORDS,E=function(i){return document.getElementById(i)},key=null,queue=[],busy=false;
 [['title','title'],['ask','code'],['enter','enter'],['drop','drop'],['choose','choose'],['formats','formats']].forEach(function(p){E(p[0]).textContent=W[p[1]]});
 function door(text){key=null;E('door').hidden=false;E('room').hidden=true;E('message').textContent=text;E('code').value='';E('code').focus()}
-E('door').addEventListener('submit',function(e){e.preventDefault();
-fetch('/enter',{method:'POST',headers:{'X-Code':E('code').value.replace(/\D/g,'')},body:''}).then(function(r){
-if(!r.ok)return door(r.status==403?W.wrong:W.gone);return r.text().then(function(k){key=k;E('door').hidden=true;E('room').hidden=false;E('message').textContent='';next()})}).catch(function(){E('message').textContent=W.gone})});
+E('door').addEventListener('submit',function(e){e.preventDefault();var c=E('code').value.replace(/\D/g,'');if(c.length!=6)return door(W.wrong);
+fetch('/enter',{method:'POST',headers:{'X-Code':c},body:''}).then(function(r){
+if(!r.ok)return door(r.status==403?W.wrong:r.status==429?W.locked:W.gone);return r.text().then(function(k){key=k;E('door').hidden=true;E('room').hidden=false;E('message').textContent='';next()})}).catch(function(){E('message').textContent=W.gone})});
 function add(files){[].forEach.call(files,function(f){var li=document.createElement('li'),row=document.createElement('div'),name=document.createElement('span'),state=document.createElement('span');
 name.textContent=f.name;state.textContent=W.waiting;row.append(name,state);li.append(row);E('list').prepend(li);queue.push({file:f,li:li,state:state})});next()}
+function called(f){try{return encodeURIComponent(f.name)}catch(e){return 'book'}}
 function next(){if(busy||!key||!queue.length)return;busy=true;var q=queue.shift(),x=new XMLHttpRequest(),p=document.createElement('progress');p.max=1;p.value=0;q.li.append(p);
-function done(word,bad){busy=false;p.remove();q.state.textContent=W[word]||W.FAILED;q.li.classList.toggle('bad',bad);next()}
-x.open('PUT','/book');x.setRequestHeader('X-Key',key);x.setRequestHeader('X-Name',encodeURIComponent(q.file.name));
+function done(word,bad){busy=false;p.remove();q.state.textContent=W[word]||W.FAILED;q.li.classList.toggle('bad',bad);if(!bad)E('message').textContent='';next()}
+x.open('PUT','/book');x.setRequestHeader('X-Key',key);x.setRequestHeader('X-Name',called(q.file));
 x.upload.onprogress=function(e){if(e.lengthComputable){p.value=e.loaded/e.total;q.state.textContent=Math.floor(100*e.loaded/e.total)+'%'}};
 x.onload=function(){if(x.status==401){queue.unshift(q);busy=false;p.remove();q.state.textContent=W.waiting;return door(W.wrong)}done(x.status==200?'ADDED':x.responseText,x.status!=200)};
 x.onerror=function(){done('FAILED',true);E('message').textContent=W.gone};x.send(q.file)}
 E('choose').addEventListener('click',function(){E('files').click()});E('files').addEventListener('change',function(){add(this.files);this.value=''});
 ['dragover','drop'].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()})});
 var A=E('area');A.addEventListener('dragover',function(){A.classList.add('over')});A.addEventListener('dragleave',function(){A.classList.remove('over')});
-A.addEventListener('drop',function(e){A.classList.remove('over');add(e.dataTransfer.files)});
+A.addEventListener('drop',function(e){A.classList.remove('over');var files=[],folder=false;[].forEach.call(e.dataTransfer.items,function(i){
+var n=i.webkitGetAsEntry&&i.webkitGetAsEntry();if(n&&n.isDirectory)folder=true;else if(i.kind=='file')files.push(i.getAsFile())});add(files);if(folder)E('message').textContent=W.folder});
 window.addEventListener('beforeunload',function(e){if(busy||queue.length)e.preventDefault()});
 })();
 </script></body></html>"""

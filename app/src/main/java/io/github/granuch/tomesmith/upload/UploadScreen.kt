@@ -69,6 +69,7 @@ fun UploadScreen(state: UploadState, events: List<UploadEvent>, allowed: Boolean
 private fun Server(state: UploadState, onStart: () -> Unit) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     when (state) {
+        UploadState.Starting -> Text(stringResource(R.string.please_wait), color = quiet)
         UploadState.NoWifi -> Text(stringResource(R.string.upload_no_wifi))
         UploadState.Failed -> Again(R.string.upload_cannot_start, onStart)
         is UploadState.Ended -> Again(if (state.guessed) R.string.upload_guessed else R.string.upload_forgotten, onStart)

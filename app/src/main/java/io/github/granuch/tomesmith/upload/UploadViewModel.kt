@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import java.io.IOException
 import java.net.Inet4Address
 import java.security.GeneralSecurityException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -17,6 +18,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 sealed interface UploadState {
+    data object Starting : UploadState
+
     data object NoWifi : UploadState
 
     data class Running(val address: String, val code: String, val fingerprint: String) : UploadState
@@ -29,7 +32,7 @@ sealed interface UploadState {
 
 /** Runs the server exactly as long as its screen is visible. */
 class UploadViewModel(private val wifi: Flow<Inet4Address?>, private val page: (nonce: String) -> String, private val receiver: BookReceiver) : ViewModel() {
-    private val _state = MutableStateFlow<UploadState>(UploadState.NoWifi)
+    private val _state = MutableStateFlow<UploadState>(UploadState.Starting)
     val state: StateFlow<UploadState> = _state.asStateFlow()
 
     private val _events = MutableStateFlow(emptyList<UploadEvent>())
@@ -40,9 +43,14 @@ class UploadViewModel(private val wifi: Flow<Inet4Address?>, private val page: (
     private var server: UploadServer? = null
     private var job: Job? = null
 
+    /** Does nothing when it runs already, for example after the phone was turned around. */
     fun start() {
-        stop()
+        if (job?.isActive == true) return
+        val before = job
+        _state.value = UploadState.Starting
         job = viewModelScope.launch {
+            // It may still be closing, and the easy address is free only after that.
+            before?.join()
             // Another Wi-Fi has another address, and gets another code as well.
             wifi.collect { address ->
                 server?.close()
@@ -54,13 +62,20 @@ class UploadViewModel(private val wifi: Flow<Inet4Address?>, private val page: (
 
     private suspend fun open(address: Inet4Address): UploadState {
         val gate = UploadGate()
+        var opened: UploadServer? = null
         return try {
-            val (opened, fingerprint) = withContext(Dispatchers.IO) {
+            val (typed, fingerprint) = withContext(Dispatchers.IO) {
                 val tls = TlsIdentity.load()
-                UploadServer(address, tls.context, gate, page, receiver::receive, onEvent = ::add, onEnd = { ended(gate) }) to tls.fingerprint
+                val new = UploadServer(address, tls.context, gate, page, receiver::receive, onEvent = ::add, onEnd = { ended(gate) }, onError = { Log.e(TAG, "A request failed", it) })
+                opened = new
+                new.address to tls.fingerprint
             }
             server = opened
-            UploadState.Running(opened.address, gate.code, fingerprint)
+            UploadState.Running(typed, gate.code, fingerprint)
+        } catch (e: CancellationException) {
+            // The screen was left while the server was being opened. Nobody else knows it, so nobody else would close it.
+            opened?.close()
+            throw e
         } catch (e: IOException) {
             failed(e)
         } catch (e: GeneralSecurityException) {
@@ -70,7 +85,7 @@ class UploadViewModel(private val wifi: Flow<Inet4Address?>, private val page: (
     }
 
     private fun failed(reason: Exception): UploadState {
-        Log.e("UploadViewModel", "The server cannot be started", reason)
+        Log.e(TAG, "The server cannot be started", reason)
         return UploadState.Failed
     }
 
@@ -85,10 +100,19 @@ class UploadViewModel(private val wifi: Flow<Inet4Address?>, private val page: (
 
     fun stop() {
         job?.cancel()
-        job = null
         server?.close()
         server = null
     }
 
+    /** With a new code. */
+    fun again() {
+        stop()
+        start()
+    }
+
     override fun onCleared() = stop()
+
+    private companion object {
+        const val TAG = "UploadViewModel"
+    }
 }

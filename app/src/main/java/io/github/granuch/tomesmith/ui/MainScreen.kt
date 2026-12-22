@@ -3,6 +3,7 @@ package io.github.granuch.tomesmith.ui
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Uri
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
@@ -347,13 +348,15 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     }
                     var allowed by remember { mutableStateOf(!needsLocalNetworkPermission || context.checkSelfPermission(LOCAL_NETWORK_PERMISSION) == PackageManager.PERMISSION_GRANTED) }
                     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
+                    val activity = LocalActivity.current
                     LifecycleStartEffect(model, allowed) {
                         if (allowed) model.start()
-                        onStopOrDispose { model.stop() }
+                        // Turning the phone around is not leaving.
+                        onStopOrDispose { if (activity?.isChangingConfigurations != true) model.stop() }
                     }
                     val state by model.state.collectAsStateWithLifecycle()
                     val events by model.events.collectAsStateWithLifecycle()
-                    UploadScreen(state, events, allowed, { permission.launch(LOCAL_NETWORK_PERMISSION) }, model::start, { backStack.remove(UploadRoute) }, padding)
+                    UploadScreen(state, events, allowed, { permission.launch(LOCAL_NETWORK_PERMISSION) }, model::again, { backStack.remove(UploadRoute) }, padding)
                 }
                 entry<SettingsRoute> {
                     val theme by container.settings.theme.collectAsStateWithLifecycle(null)

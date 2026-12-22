@@ -52,6 +52,8 @@ class UploadServer(
     private val onEvent: (UploadEvent) -> Unit,
     /** The server has ended by itself: nobody used it, or somebody was guessing the code. */
     private val onEnd: () -> Unit,
+    /** A mistake of our own. The other connections go on. */
+    private val onError: (RuntimeException) -> Unit = { throw it },
     private val now: () -> Long = { System.nanoTime() / 1_000_000 },
     private val idleMs: Long = 10 * 60_000L,
     private val silenceMs: Int = 15_000,
@@ -68,11 +70,13 @@ class UploadServer(
     /** What the user types into the browser. */
     val address: String = "${address.hostAddress}:${signpost.localPort}"
 
+    /** The signpost has places of its own, so that nobody can block the real door through it. */
     private val places = Semaphore(MAX_CONNECTIONS)
+    private val signpostPlaces = Semaphore(MAX_CONNECTIONS_EACH)
 
     /** With the time by which the head of the request has to be there, or [Long.MAX_VALUE] when it is. */
     private val clients = ConcurrentHashMap<Socket, Long>()
-    private val files = AtomicInteger()
+    private val uploads = AtomicInteger()
     private val random = SecureRandom()
 
     @Volatile private var lastUse = now()
@@ -80,54 +84,76 @@ class UploadServer(
 
     init {
         (server as? SSLServerSocket)?.enabledProtocols = arrayOf("TLSv1.3", "TLSv1.2")
-        thread(name = "upload-accept", isDaemon = true) { accept(server, ::serve) }
-        thread(name = "upload-signpost", isDaemon = true) { accept(signpost, ::point) }
+        thread(name = "upload-accept", isDaemon = true) { accept(server, places, ::serve) }
+        thread(name = "upload-signpost", isDaemon = true) { accept(signpost, signpostPlaces, ::point) }
     }
 
     override fun close() {
         closed = true
         server.close()
         signpost.close()
-        clients.keys.forEach { it.close() }
+        clients.keys.forEach(::drop)
     }
 
-    private fun accept(door: ServerSocket, serve: (Socket) -> Unit) {
+    /**
+     * Saying goodbye in an encrypted connection means sending something. Android forbids that on the main
+     * thread, and it could take long when the other side does not listen.
+     */
+    private fun drop(client: Socket) {
+        thread(name = "upload-drop", isDaemon = true) {
+            try {
+                client.close()
+            } catch (e: IOException) {
+                // It is gone already.
+            }
+        }
+    }
+
+    private fun accept(door: ServerSocket, places: Semaphore, serve: (Socket) -> Unit) {
         // Woken up now and then to look after the time.
         door.soTimeout = minOf(idleMs, 1_000L).toInt()
         while (!closed) {
             // Also in the middle of the handshake, where every single byte would win new time.
-            clients.forEach { (client, deadline) -> if (now() > deadline) client.close() }
+            clients.forEach { (client, deadline) -> if (now() > deadline && clients.replace(client, deadline, Long.MAX_VALUE)) drop(client) }
             val client = try {
                 door.accept()
             } catch (e: SocketTimeoutException) {
-                if (now() - lastUse > idleMs && clients.isEmpty()) return end()
+                // Open connections alone do not count: a stranger could keep them open forever.
+                if (now() - lastUse > idleMs && uploads.get() == 0) return end()
                 continue
             } catch (e: IOException) {
                 return if (closed) Unit else end()
             }
-            if (!places.tryAcquire()) {
-                client.close()
+            // Nobody may take all places. Nothing was said yet, so closing does not have to wait for anything.
+            if (clients.keys.count { it.inetAddress == client.inetAddress && it.localPort == client.localPort } >= MAX_CONNECTIONS_EACH || !places.tryAcquire()) {
+                drop(client)
                 continue
             }
             clients[client] = now() + HEAD_LIMIT_MS
             // Closed between the two lines above.
-            if (closed) client.close()
+            if (closed) drop(client)
             thread(name = "upload-client", isDaemon = true) {
                 try {
                     client.use(serve)
                 } catch (e: IOException) {
                     // The other side is gone or was too slow. An upload that broke off is reported by itself.
+                } catch (e: RuntimeException) {
+                    onError(e)
                 } finally {
                     clients -= client
                     places.release()
-                    if (gate.isClosed) end()
+                    // Whoever is in already may go on.
+                    if (gate.isClosed && !gate.isUsed) end()
                 }
             }
         }
     }
 
     private fun end() {
-        if (closed) return
+        synchronized(this) {
+            if (closed) return
+            closed = true
+        }
         close()
         onEnd()
     }
@@ -146,7 +172,6 @@ class UploadServer(
         } catch (e: RefusedException) {
             client.getOutputStream().answer(e.status, TEXT, ByteArray(0))
         }
-        finish(client, input)
     }
 
     private fun serve(client: Socket) {
@@ -182,8 +207,11 @@ class UploadServer(
     }
 
     private fun enter(request: HttpRequest, from: String): String {
-        if (gate.isClosed) throw RefusedException(429, "Too many wrong codes")
-        val key = gate.enter(request.header("x-code").orEmpty())
+        if (gate.isLocked(from)) throw RefusedException(429, "Too many wrong codes")
+        val entered = request.header("x-code").orEmpty()
+        // An empty field is not a guess.
+        if (entered.length != 6) throw RefusedException(403, "The code has six digits")
+        val key = gate.enter(entered, from)
         if (key == null) {
             onEvent(UploadEvent.WrongCode(from))
             throw RefusedException(403, "Wrong code")
@@ -196,9 +224,9 @@ class UploadServer(
     private fun book(request: HttpRequest, input: InputStream, from: String): Received {
         if (!gate.knows(request.header("x-key"))) throw RefusedException(401, "The code is needed first")
         val size = request.length ?: throw RefusedException(411, "The length has to be announced")
-        if (files.incrementAndGet() > MAX_FILES) throw RefusedException(429, "Too many files at once")
         lastUse = now()
         val name = cleanName(request.header("x-name").orEmpty())
+        uploads.incrementAndGet()
         val result = try {
             receive(name, size, BodyStream(input, size))
         } catch (e: IOException) {
@@ -207,6 +235,7 @@ class UploadServer(
         } finally {
             // A large file over a slow Wi-Fi may take longer than the time after which nobody is there.
             lastUse = now()
+            uploads.decrementAndGet()
         }
         onEvent(UploadEvent.File(from, name, result))
         // What was refused before it was read still has to be answered.
@@ -240,7 +269,7 @@ class UploadServer(
 
     private companion object {
         const val MAX_CONNECTIONS = 8
-        const val MAX_FILES = 500
+        const val MAX_CONNECTIONS_EACH = 4
         const val TEXT = "text/plain; charset=utf-8"
         val PATHS = setOf("/", "/enter", "/book")
 

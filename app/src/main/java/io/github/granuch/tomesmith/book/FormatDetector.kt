@@ -26,6 +26,9 @@ fun detectFormat(file: File): BookFormat? {
             }
         } catch (e: ZipException) {
             null
+        } catch (e: IllegalArgumentException) {
+            // Older versions of Android answer this way to names in another encoding.
+            null
         }
     }
     // The name of the root element is plain Latin in every encoding; UTF-16 only adds zeros.

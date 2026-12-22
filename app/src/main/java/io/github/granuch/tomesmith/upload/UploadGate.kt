@@ -8,29 +8,42 @@ internal fun randomKey(random: SecureRandom): String = ByteArray(16).also(random
 
 /**
  * Decides who may send books. [code] is on the screen of the phone; whoever knows it gets a key that no one
- * can guess. After [MAX_WRONG] wrong codes, from whomever they come, nobody gets in any more.
+ * can guess. A device that guesses is locked out alone, so that it cannot keep the owner away.
  */
 class UploadGate(random: SecureRandom = SecureRandom()) {
-    val code: String = "%06d".format(random.nextInt(1_000_000))
+    val code: String = random.nextInt(1_000_000).toString().padStart(6, '0')
     private val key: String = randomKey(random)
-    private var wrong = 0
 
-    @get:Synchronized val isClosed: Boolean get() = wrong >= MAX_WRONG
+    /** Wrong codes by the address of the device. */
+    private val wrong = HashMap<String, Int>()
+
+    /** Whether somebody has got in. */
+    @get:Synchronized var isUsed = false
+        private set
+
+    /** So many devices are guessing that it cannot be chance. Nobody new gets in any more. */
+    @get:Synchronized val isClosed: Boolean get() = wrong.values.sum() >= MAX_WRONG
+
+    @Synchronized fun isLocked(from: String): Boolean = isClosed || (wrong[from] ?: 0) >= MAX_WRONG_EACH
 
     /** The key for the right code, and null for a wrong one. */
-    @Synchronized fun enter(entered: String): String? {
-        if (isClosed) return null
-        if (same(entered, code)) return key
-        wrong++
+    @Synchronized fun enter(entered: String, from: String): String? {
+        if (isLocked(from)) return null
+        if (same(entered, code)) {
+            isUsed = true
+            return key
+        }
+        wrong[from] = (wrong[from] ?: 0) + 1
         return null
     }
 
-    fun knows(key: String?): Boolean = key != null && !isClosed && same(key, this.key)
+    fun knows(key: String?): Boolean = key != null && same(key, this.key)
 
     /** Takes equally long wherever the first difference is, so that the time gives nothing away. */
     private fun same(a: String, b: String) = MessageDigest.isEqual(a.toByteArray(), b.toByteArray())
 
     companion object {
-        const val MAX_WRONG = 5
+        const val MAX_WRONG_EACH = 5
+        const val MAX_WRONG = 20
     }
 }

@@ -20,6 +20,7 @@ class UploadServerTest {
     private val events = CopyOnWriteArrayList<UploadEvent>()
     private val stored = CopyOnWriteArrayList<Pair<String, String>>()
     private val ended = CountDownLatch(1)
+    private val mistakes = CopyOnWriteArrayList<RuntimeException>()
     private var answer = Received.ADDED
     private var server = start()
 
@@ -28,9 +29,10 @@ class UploadServerTest {
         tls = null,
         gate = gate,
         page = { nonce -> "<script nonce=\"$nonce\"></script>" },
-        receive = { name, _, content -> if (answer == Received.ADDED) stored += name to content.readBytes().decodeToString(); answer },
+        receive = { name, _, content -> if (name == "bug") error("A bug"); if (answer == Received.ADDED) stored += name to content.readBytes().decodeToString(); answer },
         onEvent = { events += it },
         onEnd = { ended.countDown() },
+        onError = { mistakes += it },
         idleMs = idleMs,
         silenceMs = silenceMs,
     )
@@ -45,16 +47,17 @@ class UploadServerTest {
         socket.getInputStream().readBytes().decodeToString()
     }
 
-    private fun connect() = Socket("127.0.0.1", host.substringAfter(':').toInt()).apply { soTimeout = 10_000 }
+    /** [from] is the address of the other device. The whole network 127 belongs to this computer. */
+    private fun connect(from: String = "127.0.0.1") = Socket("127.0.0.1", host.substringAfter(':').toInt(), InetAddress.getByName(from), 0).apply { soTimeout = 10_000 }
 
     /** Sends exactly [text] and returns the whole answer. */
-    private fun raw(text: String): String = connect().use { socket ->
+    private fun raw(text: String, from: String = "127.0.0.1"): String = connect(from).use { socket ->
         socket.getOutputStream().write(text.toByteArray())
         socket.getInputStream().readBytes().decodeToString()
     }
 
-    private fun send(line: String, vararg headers: String, host: String = this.host, body: String? = null): String =
-        raw("$line HTTP/1.1\r\nHost: $host\r\n" + headers.joinToString("") { "$it\r\n" } + (body?.let { "Content-Length: ${it.length}\r\n" } ?: "") + "\r\n" + body.orEmpty())
+    private fun send(line: String, vararg headers: String, host: String = this.host, from: String = "127.0.0.1", body: String? = null): String =
+        raw("$line HTTP/1.1\r\nHost: $host\r\n" + headers.joinToString("") { "$it\r\n" } + (body?.let { "Content-Length: ${it.length}\r\n" } ?: "") + "\r\n" + body.orEmpty(), from)
 
     private fun status(answer: String) = answer.split(' ')[1].toInt()
 
@@ -90,13 +93,38 @@ class UploadServerTest {
         assertEquals(0, stored.size)
     }
 
-    @Test fun guessingEndsTheServer() {
-        val key = key()
-        val wrong = "%06d".format((gate.code.toInt() + 1) % 1_000_000)
-        repeat(UploadGate.MAX_WRONG) { assertEquals(403, status(send("POST /enter", "X-Code: $wrong", body = ""))) }
+    private val wrong get() = "X-Code: %06d".format((gate.code.toInt() + 1) % 1_000_000)
+
+    private fun guess(from: String, times: Int = UploadGate.MAX_WRONG_EACH) = List(times) { status(send("POST /enter", wrong, from = from, body = "")) }
+
+    @Test fun whoeverGuessesIsLockedOutAlone() {
+        assertEquals(List(5) { 403 } + 429, guess("127.0.0.2", times = 6))
+        assertEquals("Not even the right code helps now", 429, status(send("POST /enter", "X-Code: ${gate.code}", from = "127.0.0.2", body = "")))
+        // An empty field or half a code is not a guess.
+        repeat(9) { assertEquals(403, status(send("POST /enter", "X-Code: 12", body = ""))) }
+        assertEquals("The owner has another device", 200, status(put(key())))
+        assertEquals(5, events.count { it is UploadEvent.WrongCode })
+    }
+
+    @Test fun manyWhoGuessEndTheServer() {
+        for (i in 2..5) guess("127.0.0.$i")
         assertTrue(ended.await(5, TimeUnit.SECONDS))
-        assertEquals(UploadGate.MAX_WRONG, events.count { it is UploadEvent.WrongCode })
-        assertFalse("Not even the right code helps now", gate.knows(key) || gate.enter(gate.code) != null)
+        assertEquals(null, gate.enter(gate.code, "127.0.0.9"))
+    }
+
+    @Test fun manyWhoGuessDoNotDisturbWhoeverIsIn() {
+        val key = key()
+        for (i in 2..5) guess("127.0.0.$i")
+        assertEquals(429, status(send("POST /enter", "X-Code: ${gate.code}", from = "127.0.0.9", body = "")))
+        assertEquals(200, status(put(key)))
+        assertFalse(ended.await(300, TimeUnit.MILLISECONDS))
+    }
+
+    @Test fun aMistakeOfOurOwnDoesNotEndTheServer() {
+        val key = key()
+        connect().use { it.getOutputStream().write("PUT /book HTTP/1.1\r\nHost: $host\r\nX-Key: $key\r\nX-Name: bug\r\nContent-Length: 1\r\n\r\na".toByteArray()); try { it.getInputStream().readBytes() } catch (e: java.io.IOException) { } }
+        assertEquals(200, status(put(key)))
+        assertEquals(listOf("A bug"), mistakes.map { it.message })
     }
 
     @Test fun anotherWebsiteGetsNothing() {
@@ -144,16 +172,23 @@ class UploadServerTest {
         }
     }
 
-    @Test fun silentClientsDoNotBlockTheOthers() {
-        val silent = List(20) { connect() }
-        // The first eight take all places, and lose them after the time of silence.
+    @Test fun aSilentDeviceDoesNotBlockTheOthers() {
+        val port = server.address.substringAfter(':').toInt()
+        val door = host.substringAfter(':').toInt()
+        val silent = List(20) { Socket("127.0.0.1", if (it % 2 == 0) door else port, InetAddress.getByName("127.0.0.2"), 0) }
+        Thread.sleep(200)
         val start = System.nanoTime()
-        var reply = ""
-        while (!reply.startsWith("HTTP/1.1 200") && System.nanoTime() - start < 8_000_000_000) {
-            reply = try { send("GET /") } catch (e: java.io.IOException) { "" }
-            if (reply.isEmpty()) Thread.sleep(100)
-        }
-        assertEquals(200, status(reply))
+        repeat(3) { assertEquals(200, status(send("GET /"))) }
+        assertTrue("The others had to wait", System.nanoTime() - start < 1_500_000_000)
+        silent.forEach { it.close() }
+    }
+
+    @Test fun openConnectionsDoNotKeepAForgottenServerAlive() {
+        server.close()
+        server = start(idleMs = 700, silenceMs = 10_000)
+        val port = server.address.substringAfter(':').toInt()
+        val silent = List(3) { Socket("127.0.0.1", port) }
+        assertTrue(ended.await(4, TimeUnit.SECONDS))
         silent.forEach { it.close() }
     }
 
