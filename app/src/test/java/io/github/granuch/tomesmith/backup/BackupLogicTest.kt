@@ -23,6 +23,23 @@ class BackupLogicTest {
         assertFalse("Nothing new", isBackupDue(at(20, 9), at(20, 8), at(22, 12), zone))
     }
 
+    @Test fun aNewBookNeedsABackupWithoutReading() {
+        assertTrue(isBackupDue(null, null, at(22, 12), zone, newBooks = true))
+        assertTrue(isBackupDue(at(21, 9), at(20, 8), at(22, 12), zone, newBooks = true))
+        assertTrue("Nothing was ever read", isBackupDue(at(21, 9), null, at(22, 12), zone, newBooks = true))
+        assertFalse("Already done today", isBackupDue(at(22, 9), null, at(22, 12), zone, newBooks = true))
+    }
+
+    @Test fun copiesOfBooksAreToldFromEverythingElse() {
+        val hash = "0123456789abcdef".repeat(4)
+        val copy = file(bookCopyName(hash))
+        val part = file("${copy.name}.part")
+        val foreign = listOf(file("Tomesmith-book-notes.book"), file("$hash.book"), file("Tomesmith-book-$hash.epub"))
+        assertEquals(mapOf(hash to copy), bookCopies(foreign + copy + part))
+        assertEquals(listOf(part), unfinishedBooks(foreign + copy + part))
+        assertEquals("They are no backups", emptyList<BackupFile>(), backups(listOf(copy, part)) + outdated(listOf(copy, part)))
+    }
+
     @Test fun namesAreRecognizedAndSortedByTime() {
         val old = backupName(at(9, 23), zone, beforeRestore = false)
         val new = backupName(at(10, 1), zone, beforeRestore = true)

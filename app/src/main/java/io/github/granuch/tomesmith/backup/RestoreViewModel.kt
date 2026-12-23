@@ -34,7 +34,8 @@ class RestoreViewModel(private val backups: BackupManager, private val restartAp
     fun choose(file: BackupFile) = work(RestoreStep.Failed.FOLDER) { RestoreStep.Confirm(backups.prepare(file)) }
 
     fun confirm(prepared: PreparedRestore) = work(RestoreStep.Failed.NOT_SAVED) {
-        backups.restore(prepared)
+        // A book was damaged, and the user has to know before anything is replaced.
+        backups.restore(prepared)?.let { return@work RestoreStep.Confirm(it) }
         restartApp()
         RestoreStep.Working
     }

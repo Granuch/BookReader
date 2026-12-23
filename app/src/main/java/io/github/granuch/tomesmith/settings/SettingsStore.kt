@@ -52,6 +52,9 @@ class SettingsStore(private val store: DataStore<Preferences>) {
 
     val lastBackupAt: Flow<Long?> = store.data.map { it[LAST_BACKUP] }.distinctUntilChanged()
 
+    /** Every book that came before this time and that only the app has is in the backup folder. */
+    val booksSavedAt: Flow<Long?> = store.data.map { it[BOOKS_SAVED] }.distinctUntilChanged()
+
     suspend fun setFolder(folder: String) {
         store.edit { it[FOLDER] = folder }
     }
@@ -96,6 +99,10 @@ class SettingsStore(private val store: DataStore<Preferences>) {
 
     suspend fun setLastBackupAt(time: Long) {
         store.edit { it[LAST_BACKUP] = time }
+    }
+
+    suspend fun setBooksSavedAt(time: Long) {
+        store.edit { it[BOOKS_SAVED] = time }
     }
 
     /** Changes are given as a function, so that two quick taps on "larger" are never counted as one. */
@@ -186,6 +193,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         private val FOLDER = stringPreferencesKey("folder")
         private val BACKUP_FOLDER = stringPreferencesKey("backupFolder")
         private val LAST_BACKUP = longPreferencesKey("lastBackupAt")
+        private val BOOKS_SAVED = longPreferencesKey("booksSavedAt")
         private val THEME = stringPreferencesKey("theme")
         private val FONT = stringPreferencesKey("font")
         private val OWN_FONT = stringPreferencesKey("ownFont")

@@ -2,6 +2,11 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Backup
+- Books that came over Wi-Fi or from another app are saved in the backup folder too, each of them once, and return with a backup. Until now only their progress and quotes did. Before restoring you see how many of them are there.
+
 ## [0.6.0] - 2026-12-23
 
 Books that say nothing about themselves find their title, their author and their series.
