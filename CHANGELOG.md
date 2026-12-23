@@ -26,7 +26,6 @@ From one volume straight to the next, pictures on the whole screen, and backups 
 
 ### Good to know
 - This version changes the database. An older version cannot be installed over it.
-- Version 0.6.0 was not published on its own. Its news are a part of this version: books without a title or an author can be recognized by what is inside of them, volumes of one series by their names, and annotations can be corrected.
 
 ## [0.6.0] - 2026-12-23
 
