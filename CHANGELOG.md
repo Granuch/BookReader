@@ -19,6 +19,9 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 ### Backup
 - Books that came over Wi-Fi or from another app are saved in the backup folder too, each of them once, and return with a backup. Until now only their progress and quotes did. Before restoring you see how many of them are there.
 
+### Fixed
+- The app could close by itself when the screen for books over Wi-Fi was left right after it had been opened.
+
 ## [0.6.0] - 2026-12-23
 
 Books that say nothing about themselves find their title, their author and their series.

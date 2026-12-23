@@ -29,7 +29,9 @@ class MainActivity : ComponentActivity() {
 
     val volumeKeys = VolumeKeys()
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean = volumeKeys.handle(event) || super.dispatchKeyEvent(event)
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = volumeKeys.handle(event) || super.onKeyDown(keyCode, event)
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean = volumeKeys.handle(event) || super.onKeyUp(keyCode, event)
 
     private val imports by viewModels<ImportViewModel> {
         viewModelFactory { initializer { ImportViewModel(contentResolver, (application as TomesmithApp).container.ownBooks) } }
