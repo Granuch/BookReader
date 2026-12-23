@@ -2,7 +2,9 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.6.0] - 2026-12-23
+
+Books that say nothing about themselves find their title, their author and their series.
 
 ### Library
 - Books whose file says nothing about them: when you look one up online, Tomesmith reads the title, the author and the ISBN in the book itself and puts them into the search. This happens on the phone.
