@@ -84,6 +84,9 @@ class UploadServer(
 
     init {
         (server as? SSLServerSocket)?.enabledProtocols = arrayOf("TLSv1.3", "TLSv1.2")
+        // Woken up now and then to look after the time. Not in their threads: whoever closes the server at once would
+        // be quicker, and a closed door takes no settings.
+        for (door in listOf(server, signpost)) door.soTimeout = minOf(idleMs, 1_000L).toInt()
         thread(name = "upload-accept", isDaemon = true) { accept(server, places, ::serve) }
         thread(name = "upload-signpost", isDaemon = true) { accept(signpost, signpostPlaces, ::point) }
     }
@@ -110,8 +113,6 @@ class UploadServer(
     }
 
     private fun accept(door: ServerSocket, places: Semaphore, serve: (Socket) -> Unit) {
-        // Woken up now and then to look after the time.
-        door.soTimeout = minOf(idleMs, 1_000L).toInt()
         while (!closed) {
             // Also in the middle of the handshake, where every single byte would win new time.
             clients.forEach { (client, deadline) -> if (now() > deadline && clients.replace(client, deadline, Long.MAX_VALUE)) drop(client) }
