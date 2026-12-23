@@ -408,6 +408,45 @@ class BookPagerViewTest {
         assertEquals(page.end, next().first.start)
     }
 
+    /** One long paragraph, so every page ends inside of it: with a space that the line swallowed or in a divided word. */
+    @Test fun theEndsFollowTheFingerWhereAPageDividesAParagraph() {
+        val sentence = "Дорога тянулась по холмам, и бричка медленно катилась вдоль поля, пока солнце не опустилось за далёкую мельницу. "
+        val out = ContentBuilder(mergeBelow = 0)
+        out.startSection()
+        out.startBlock(ContentBuilder.Block.PARAGRAPH)
+        out.text(sentence.repeat(80).trim())
+        val content = out.build(emptyMap(), "ru")
+        val radius = 9 * activity.resources.displayMetrics.density
+        open(content, 0)
+        next()
+        main { pager.onSelection = { selections += listOfNotNull(it) } }
+        for (size in 14..24 step 2) {
+            main { pager.restyle(style(TextSettings(size = size))) }
+            val page = next().first
+            assertTrue("$page", page.end < content.length)
+            selections.clear()
+            val word = find("бричка")[1]
+            hold(word.x, word.y).lift()
+            assertEquals("Size $size", word.range, settled()!!.range)
+
+            val end = find("поля").first { it.range.start > word.range.end }
+            Finger(word.right, word.bottom + radius).run {
+                moveTo(end.right, end.bottom + radius)
+                assertEquals("The finger is far from the end of the page", null, shown.poll(1_000, TimeUnit.MILLISECONDS))
+                lift()
+            }
+            assertEquals("Size $size", TextRange(word.range.start, end.range.end), settled()!!.range)
+
+            val start = find("холмам").first()
+            Finger(word.left, word.bottom + radius).run {
+                moveTo(start.left, start.bottom + radius)
+                assertEquals("Nor is it at its beginning", null, shown.poll(1_000, TimeUnit.MILLISECONDS))
+                lift()
+            }
+            assertEquals("Size $size", TextRange(start.range.start, end.range.end), settled()!!.range)
+        }
+    }
+
     @Test fun aSelectionGoesOnOverTheNextPartAndBecomesAQuote() {
         // Two short parts, a page each.
         val content = text(parts = 2, paragraphs = 3)

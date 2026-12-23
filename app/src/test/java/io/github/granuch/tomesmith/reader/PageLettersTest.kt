@@ -77,6 +77,29 @@ class PageLettersTest {
         assertEquals(TextRange(106, 123), selector.range)
     }
 
+    /** The space behind the last line used to come with the place where the next page begins. */
+    @Test fun aLetterWithAWrongPlaceIsNotTheEndOfThePage() {
+        val divided = PageLetters(
+            listOf(run(0, 100, 0, "One two"), run(0, 107, 1, " three four"), run(0, 118, 2, " five six"), LetterRun(0, 127, " ", 0f, 20f, floatArrayOf(400f, 400f))),
+        )
+        val selector = TextSelector()
+        selector.begin(divided, 25f, 30f)
+        assertEquals(TextRange(108, 113), selector.range)
+        selector.grab(end = true)
+        selector.drag(divided, 110f, 30f)
+        assertEquals("Along the line", TextRange(108, 118), selector.range)
+        assertEquals(0, selector.wantedTurn)
+        selector.drag(divided, 45f, 50f)
+        assertEquals("One line further", TextRange(108, 123), selector.range)
+        selector.grab(end = false)
+        selector.drag(divided, 40f, 10f)
+        assertEquals("The beginning goes up", TextRange(104, 123), selector.range)
+        assertEquals(0, selector.wantedTurn)
+        selector.grab(end = true)
+        selector.drag(divided, 45f, 70f)
+        assertEquals("The end of the page is still below its last line", 1, selector.wantedTurn)
+    }
+
     @Test fun onlyTheEndOfThePageAsksForTheNextOne() {
         val selector = TextSelector()
         selector.begin(page, 5f, 50f)

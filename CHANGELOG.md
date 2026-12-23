@@ -2,6 +2,11 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- The round ends of a selection follow the finger. On a page that ended in the middle of a paragraph, pulling one of them selected everything up to the end of the page and then turned it.
+
 ## [0.7.0] - 2026-12-23
 
 From one volume straight to the next, pictures on the whole screen, and backups that hold your books too.
