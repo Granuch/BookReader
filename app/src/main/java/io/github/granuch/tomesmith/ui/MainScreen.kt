@@ -210,7 +210,11 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     state?.let {
                         LibraryScreen(
                             state = it,
-                            backupFailed = backupState == BackupState.FAILED,
+                            backupProblem = when (backupState) {
+                                BackupState.FAILED -> R.string.backup_failed_notice
+                                BackupState.BOOKS_FAILED -> R.string.backup_books_failed_notice
+                                BackupState.IDLE, BackupState.RUNNING -> null
+                            },
                             coverFile = container.covers::file,
                             onOpen = { id -> backStack.add(ReaderRoute(id)) },
                             onAbout = { id -> backStack.add(BookRoute(id)) },

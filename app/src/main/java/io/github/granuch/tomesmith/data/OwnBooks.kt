@@ -22,6 +22,10 @@ internal const val OWN_PREFIX = "tomesmith-own:"
 val BookFileEntity.isOwn: Boolean
     get() = documentId.startsWith(OWN_PREFIX)
 
+/** The hash of the content of a file that the app keeps itself. */
+val BookFileEntity.ownHash: String
+    get() = documentId.removePrefix(OWN_PREFIX)
+
 /**
  * Books that were opened from another app. The access to such a file ends soon, so the book is
  * copied and stays in the library even when the original is deleted.
@@ -65,6 +69,30 @@ class OwnBooks(
                     // A parser that stumbles over a strange file must not close the app.
                     throw if (e is RuntimeException && e !is CancellationException) BookException(BookError.DAMAGED, "A parser failed", e) else e
                 }
+            } finally {
+                copy.delete()
+            }
+        }
+    }
+
+    /** All books of which the app keeps the only copy. */
+    suspend fun kept(): List<BookFileEntity> = library.files().filter { it.isOwn }
+
+    /** The content of a kept book, or null when it is not on this phone. */
+    fun content(hash: String): File? = File(directory, hash).takeIf { it.exists() }
+
+    /**
+     * Puts the content of a book from a backup back in its place. The library shows it as soon as its database
+     * knows the book. Throws [IOException] when it is not exactly the same content.
+     */
+    suspend fun bringBack(hash: String, open: () -> InputStream) = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            if (content(hash) != null) return@withContext
+            directory.mkdirs()
+            val copy = File.createTempFile(TEMPORARY, null, directory)
+            try {
+                if (open().use { BookIndexer.copyWithHash(it, copy) } != hash) throw IOException("The copy of the book is damaged")
+                if (!copy.renameTo(File(directory, hash))) throw IOException("Cannot put the book back")
             } finally {
                 copy.delete()
             }

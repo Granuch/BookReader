@@ -77,7 +77,7 @@ class AppContainer(private val context: Context) {
     val versionCleaner = VersionCleaner(library, reading, notes, opener, remover)
     val recorder = ReadingRecorder(scope, library, reading)
     val backups = BackupManager(
-        scope, database, settings, access, BackupArchive(context), File(context.cacheDir, "backup"), AppDatabase.pendingRestore(context),
+        scope, database, settings, access, BackupArchive(context), ownBooks, File(context.cacheDir, "backup"), AppDatabase.pendingRestore(context),
     )
 
     /**

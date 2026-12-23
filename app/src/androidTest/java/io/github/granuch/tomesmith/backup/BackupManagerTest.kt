@@ -1,16 +1,22 @@
 package io.github.granuch.tomesmith.backup
 
+import android.util.Xml
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.granuch.tomesmith.book.BookFormat
+import io.github.granuch.tomesmith.book.EpubParser
+import io.github.granuch.tomesmith.book.Fb2Parser
 import io.github.granuch.tomesmith.data.AppDatabase
 import io.github.granuch.tomesmith.data.BackupFile
 import io.github.granuch.tomesmith.data.BackupFolder
 import io.github.granuch.tomesmith.data.BookCorrectionEntity
 import io.github.granuch.tomesmith.data.BookEntity
+import io.github.granuch.tomesmith.data.BookIndexer
 import io.github.granuch.tomesmith.data.BookStatus
+import io.github.granuch.tomesmith.data.CoverStore
 import io.github.granuch.tomesmith.data.FolderAccess
 import io.github.granuch.tomesmith.data.OldDatabase
+import io.github.granuch.tomesmith.data.OwnBooks
 import io.github.granuch.tomesmith.data.PageVisitEntity
 import io.github.granuch.tomesmith.data.ReadingPositionEntity
 import io.github.granuch.tomesmith.data.ReadingSessionEntity
@@ -40,16 +46,18 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class BackupManagerTest {
-    /** A folder in memory. [limit] cuts files off silently, like a full memory card may do. */
+    /** A folder in memory. [limit] cuts files off silently, like a full memory card may do, and [bookLimit] only books. */
     private class MemoryFolder : BackupFolder {
         val files = LinkedHashMap<String, ByteArray>()
         var limit = Int.MAX_VALUE
+        var bookLimit = Int.MAX_VALUE
+        val books get() = files.keys.filter { "-book-" in it }
 
         override fun list() = files.keys.map { BackupFile(it, it) }
         override fun create(name: String) = BackupFile(name, name).also { files[name] = ByteArray(0) }
         override fun write(file: BackupFile): OutputStream = object : ByteArrayOutputStream() {
             override fun close() {
-                files[file.name] = toByteArray().let { it.copyOf(minOf(it.size, limit)) }
+                files[file.name] = toByteArray().let { it.copyOf(minOf(it.size, limit, if ("-book-" in file.name) bookLimit else limit)) }
             }
         }
         override fun read(file: BackupFile): InputStream = files.getValue(file.name).inputStream()
@@ -65,6 +73,8 @@ class BackupManagerTest {
     private val pending = File(directory, "pending.db")
     private val settings = SettingsStore.open(File(directory, "test.preferences_pb"))
     private val folder = MemoryFolder()
+    private val kept = File(directory, "own")
+    private val own = OwnBooks(database.library(), BookIndexer(database.library(), CoverStore(File(directory, "covers")), Fb2Parser { Xml.newPullParser() }, EpubParser()), kept, { true }, { time })
     private var allowed = true
     private var time = 1_797_900_000_000L
     private val job = Job()
@@ -77,7 +87,7 @@ class BackupManagerTest {
             override fun open(folder: String) = error("Not used")
             override fun openForBackup(folder: String) = this@BackupManagerTest.folder
         },
-        BackupArchive(context), File(directory, "tmp"), pending, { time },
+        BackupArchive(context), own, File(directory, "tmp"), pending, { time },
     )
 
     @After fun close() {
@@ -97,6 +107,16 @@ class BackupManagerTest {
         database.reading().savePosition(ReadingPositionEntity(book, 77, 500, time))
         val session = database.reading().startSession(ReadingSessionEntity(bookId = book, startedAt = time, zone = "UTC"))
         database.reading().addVisit(PageVisitEntity(sessionId = session, openedAt = time, shownMs = minutes * 60_000L, countedMs = minutes * 60_000L, startOffset = 0, endOffset = 5))
+    }
+
+    private fun fb2(title: String) = "<FictionBook><description><title-info><book-title>$title</book-title></title-info></description><body><section><p>Текст книги $title</p></section></body></FictionBook>".toByteArray()
+
+    /** A book that came from another app. Returns the hash of its content. */
+    private fun receive(title: String): String = runBlocking { database.library().book(own.add("$title.fb2") { fb2(title).inputStream() })!!.contentHash }
+
+    private fun nextDay() {
+        time += 86_400_000
+        work { backUpNow() }
     }
 
     private fun prepareNewest() = runBlocking { manager.prepare(manager.list().first()) }
@@ -265,6 +285,85 @@ class BackupManagerTest {
         work { backUpIfDue() }
         work { backUpIfDue() }
         assertEquals(1, folder.files.size)
+    }
+
+    @Test fun booksThatOnlyTheAppHasReturn() = runBlocking {
+        val hashes = listOf(receive("Первая"), receive("Вторая"))
+        work { chooseFolder("folder") }
+        assertEquals(hashes.map(::bookCopyName), folder.books)
+        // Another phone: the app has nothing.
+        kept.deleteRecursively()
+        val prepared = prepareNewest()
+        assertEquals(hashes.toSet() to emptySet<String>(), prepared.info.books to prepared.missing)
+        assertFalse("Looking must not change anything", kept.exists())
+        assertEquals(null, manager.restore(prepared))
+        assertEquals(listOf("Первая", "Вторая").map { fb2(it).decodeToString() }, hashes.map { own.content(it)!!.readText() })
+        val restored = AppDatabase.open(context, pending.path)
+        OwnBooks(restored.library(), BookIndexer(restored.library(), CoverStore(File(directory, "covers")), Fb2Parser { Xml.newPullParser() }, EpubParser()), kept, { true }).tidy()
+        assertEquals(setOf("Первая", "Вторая"), restored.library().books().first().map { it.title }.toSet())
+        restored.close()
+    }
+
+    @Test fun theUserDecidesAgainWhenABookIsDamaged() = runBlocking {
+        val (gone, damaged, good) = listOf(receive("Нет"), receive("Плохая"), receive("Хорошая"))
+        work { chooseFolder("folder") }
+        kept.deleteRecursively()
+        folder.files.remove(bookCopyName(gone))
+        folder.files[bookCopyName(damaged)] = fb2("Другая")
+        val prepared = prepareNewest()
+        assertEquals(setOf(gone), prepared.missing)
+        val again = manager.restore(prepared)
+        assertEquals(setOf(gone, damaged), again?.missing)
+        assertFalse("Nothing may be replaced before the user knows", pending.exists())
+        assertEquals(null, manager.restore(again!!))
+        assertTrue(pending.exists())
+        assertEquals(listOf(false, false, true), listOf(gone, damaged, good).map { own.content(it) != null })
+    }
+
+    @Test fun aRemovedBookStaysAsLongAsABackupNeedsIt() {
+        val removed = receive("Старая")
+        val stays = receive("Новая")
+        work { chooseFolder("folder") }
+        runBlocking { own.remove(database.library().bookByHash(removed)!!.id) }
+        repeat(9) { nextDay() }
+        assertEquals(setOf(bookCopyName(removed), bookCopyName(stays)), folder.books.toSet())
+        nextDay()
+        assertEquals("The last backup with the book is gone", listOf(bookCopyName(stays)), folder.books)
+    }
+
+    @Test fun noBookIsDeletedWhileABackupCannotBeRead() {
+        val removed = receive("Старая")
+        work { chooseFolder("folder") }
+        runBlocking { own.remove(database.library().bookByHash(removed)!!.id) }
+        repeat(9) { nextDay() }
+        val damaged = runBlocking { manager.list()[4].name }
+        folder.files[damaged] = "not a zip".toByteArray()
+        nextDay()
+        assertEquals(listOf(bookCopyName(removed)), folder.books)
+        assertEquals("The backup itself is good", BackupState.IDLE, manager.state.value)
+    }
+
+    @Test fun progressIsSavedAlsoWhenThereIsNoRoomForTheBooks() = runBlocking {
+        read("a", minutes = 30)
+        val hash = receive("Большая")
+        folder.bookLimit = 50
+        work { chooseFolder("folder") }
+        assertEquals(BackupState.BOOKS_FAILED, manager.state.value)
+        assertEquals("Neither a whole copy nor a part of one", emptyList<String>(), folder.books)
+        val prepared = prepareNewest()
+        assertEquals(30 * 60_000L to setOf(hash), prepared.info.summary.readMs to emptySet<String>().plus(prepared.info.books))
+        assertThrows("The current books have to be safe before a restore", IOException::class.java) { runBlocking { manager.restore(prepared) } }
+        assertFalse(pending.exists())
+        // Nothing was read, but the next day the app tries again.
+        folder.bookLimit = Int.MAX_VALUE
+        time += 86_400_000
+        work { backUpIfDue() }
+        assertEquals(BackupState.IDLE, manager.state.value)
+        assertEquals(listOf(bookCopyName(hash)), folder.books)
+        val files = folder.files.size
+        time += 86_400_000
+        work { backUpIfDue() }
+        assertEquals("Everything is saved already", files, folder.files.size)
     }
 
     private fun zip(vararg entries: Pair<String, String>): ByteArray = ByteArrayOutputStream().also { out ->

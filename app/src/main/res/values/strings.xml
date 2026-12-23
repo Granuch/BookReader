@@ -373,12 +373,14 @@
     <string name="upload_page_folder">A folder cannot be sent. Open it and choose the books in it.</string>
     <string name="upload_page_gone">The phone does not answer. Look at its screen: “Add books over Wi-Fi” has to be open.</string>
     <string name="settings_backup">Backup</string>
-    <string name="backup_about">Once a day your progress, statistics and settings are saved to a folder of your choice. The last ten copies are kept.</string>
+    <string name="backup_about">Once a day your progress, statistics and settings are saved to a folder of your choice. The last ten copies are kept. Books that came over Wi-Fi or from another app are saved there too, each of them once.</string>
     <string name="backup_folder">Folder: %1$s</string>
     <string name="backup_last">Last backup: %1$s</string>
     <string name="backup_never">No backup yet</string>
     <string name="backup_running">Saving a backup…</string>
     <string name="backup_failed">The backup could not be saved to “%1$s”. Check the folder or choose another one.</string>
+    <string name="backup_books_failed">Your progress is saved in “%1$s”, but not every book that came over Wi-Fi or from another app. There may be too little space.</string>
+    <string name="backup_books_failed_notice">Not every book that came over Wi-Fi or from another app could be saved in the backup folder. There may be too little space.</string>
     <string name="backup_failed_notice">The backup of your progress could not be saved. The backup folder can be changed in the settings.</string>
     <string name="back_up_now">Back up now</string>
     <string name="choose_backup_folder">Choose backup folder</string>
@@ -389,6 +391,12 @@
     <string name="restore_confirm">Restore</string>
     <string name="restore_statuses">Reading: %1$d, finished: %2$d</string>
     <string name="restore_time">Reading time: %1$s</string>
+    <!-- Books that came over Wi-Fi or from another app, for example "12 of 13". -->
+    <string name="restore_books">Books kept by Tomesmith itself: %1$d of %2$d</string>
+    <plurals name="restore_books_missing">
+        <item quantity="one">%d of them is missing or damaged in the backup folder. Its progress and quotes return, and the book as well when you add its file again.</item>
+        <item quantity="other">%d of them are missing or damaged in the backup folder. Their progress and quotes return, and the books as well when you add their files again.</item>
+    </plurals>
     <string name="restore_warning">This replaces your current progress and statistics. They are saved as one more backup first. The app will start again.</string>
     <string name="restore_failed_folder">The backup folder cannot be read. Nothing was changed.</string>
     <string name="restore_failed_file">This file is damaged, or it was made by a newer version of the app. Nothing was changed.</string>

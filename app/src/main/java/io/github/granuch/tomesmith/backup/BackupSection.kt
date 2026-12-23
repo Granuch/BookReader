@@ -41,6 +41,7 @@ fun BackupSection(backup: BackupSettings, onChooseFolder: () -> Unit, onBackUp: 
             when {
                 backup.state == BackupState.RUNNING -> stringResource(R.string.backup_running)
                 backup.state == BackupState.FAILED -> stringResource(R.string.backup_failed, backup.folderName)
+                backup.state == BackupState.BOOKS_FAILED -> stringResource(R.string.backup_books_failed, backup.folderName)
                 backup.lastBackupAt == null -> stringResource(R.string.backup_never)
                 else -> stringResource(R.string.backup_last, dateAndTime(backup.lastBackupAt))
             },
@@ -100,6 +101,9 @@ fun RestoreDialog(step: RestoreStep, onChoose: (BackupFile) -> Unit, onConfirm: 
                         Text(pluralStringResource(R.plurals.book_count, info.summary.books, info.summary.books))
                         Text(stringResource(R.string.restore_statuses, info.summary.reading, info.summary.finished))
                         Text(stringResource(R.string.restore_time, duration(info.summary.readMs)))
+                        val missing = step.prepared.missing.size
+                        if (info.books.isNotEmpty()) Text(stringResource(R.string.restore_books, info.books.size - missing, info.books.size))
+                        if (missing > 0) Text(pluralStringResource(R.plurals.restore_books_missing, missing, missing))
                         Text(stringResource(R.string.restore_warning), Modifier.padding(top = 8.dp))
                     }
                 },

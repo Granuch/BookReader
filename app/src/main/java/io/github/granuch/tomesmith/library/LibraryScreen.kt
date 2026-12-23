@@ -1,5 +1,6 @@
 package io.github.granuch.tomesmith.library
 
+import androidx.annotation.StringRes
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -69,7 +70,8 @@ private val Side = 20.dp
 @Composable
 fun LibraryScreen(
     state: LibraryState,
-    backupFailed: Boolean,
+    /** Why the last backup is not complete, or null when it is. */
+    @StringRes backupProblem: Int?,
     coverFile: (String) -> File,
     onOpen: (Long) -> Unit,
     onAbout: (Long) -> Unit,
@@ -128,7 +130,7 @@ fun LibraryScreen(
                     // an item of its own would appear above the edge of the screen.
                     item(key = "top", span = { GridItemSpan(maxLineSpan) }) {
                         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            if (backupFailed) Notice(stringResource(R.string.backup_failed_notice), stringResource(R.string.try_again), onBackUp)
+                            if (backupProblem != null) Notice(stringResource(backupProblem), stringResource(R.string.try_again), onBackUp)
                             if (state.oldVersions > 0) Notice(pluralStringResource(R.plurals.versions_found, state.oldVersions, state.oldVersions), stringResource(R.string.versions_look), onVersions)
                             Top(state, showCurrent, coverFile, onOpen, onAbout, onChooseFolder, onRefresh)
                             if (query.isNotBlank() && sections.isEmpty()) Text(stringResource(R.string.library_nothing), color = MaterialTheme.colorScheme.onSurfaceVariant)
