@@ -40,6 +40,9 @@ interface Pager {
     /** Shows the page with the character [offset]. */
     fun goTo(offset: Int)
 
+    /** Goes one page or screen forward (1) or back (-1). */
+    fun turn(step: Int)
+
     /** Takes the selection away and leaves the text as it is. */
     fun clearSelection()
 }
@@ -215,7 +218,7 @@ class FixedPagerView(context: Context) : View(context), Pager {
     private val nextSide get() = if (look?.rightToLeft == true) -1 else 1
 
     /** Goes one page forward (1) or back (-1). A page that is not drawn yet appears empty for a moment. */
-    fun turn(step: Int) {
+    override fun turn(step: Int) {
         finishAnimation()
         clearSelection()
         if (canTurn(step)) animate(0f, step) else if (step > 0 && isAtEnd) onEnd()

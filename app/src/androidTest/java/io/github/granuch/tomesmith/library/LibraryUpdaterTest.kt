@@ -146,6 +146,15 @@ class LibraryUpdaterTest {
         assertEquals(TextSettings(size = 20, margin = 8, theme = PageTheme.PAPER, justify = false), settings.text.first())
     }
 
+    @Test fun everyTextSettingReturnsFromABackup() = runBlocking {
+        val changed = TextSettings(TextFont.LITERATA, null, 23, 170, 32, justify = false, hyphens = false, theme = PageTheme.BLACK, animation = false, scroll = true, volumeKeys = true)
+        settings.updateText { changed }
+        val saved = settings.export()
+        settings.updateText { TextSettings() }
+        settings.import(saved)
+        assertEquals(changed, settings.text.first())
+    }
+
     private companion object {
         const val NAME = "updater-test.db"
     }

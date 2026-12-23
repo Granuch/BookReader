@@ -351,6 +351,7 @@
     <!-- For the pages of a PDF or a comic: the next page is on the left. -->
     <string name="text_right_to_left">Right to left, as in manga</string>
     <string name="text_animation">Slide pages</string>
+    <string name="text_volume_keys">Turn pages with the volume keys</string>
     <!-- For screen readers, for example "Size: less". -->
     <string name="less">%1$s: less</string>
     <string name="more">%1$s: more</string>

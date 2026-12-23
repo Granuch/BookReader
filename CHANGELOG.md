@@ -11,12 +11,16 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 
 ### Reading
 - Hold a finger on a picture in a book to see it on the whole screen. Two fingers or a double tap enlarge it, a swipe leads to the other pictures of the book, and it can be shared. Your place in the book stays.
+- Turn pages with the volume keys, in every kind of book. Switch it on in the text settings; outside of a page the keys change the volume as always.
 
 ### Statistics
 - A month and a year show which books you have finished, and how many.
 
 ### Backup
 - Books that came over Wi-Fi or from another app are saved in the backup folder too, each of them once, and return with a backup. Until now only their progress and quotes did. Before restoring you see how many of them are there.
+
+### Fixed
+- The app could close by itself when the screen for books over Wi-Fi was left right after it had been opened.
 
 ## [0.6.0] - 2026-12-23
 

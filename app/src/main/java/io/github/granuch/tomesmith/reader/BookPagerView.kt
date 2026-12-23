@@ -63,8 +63,7 @@ class BookPagerView(context: Context) : BookView(context) {
         if (style == this.style) return
         val before = this.style
         this.style = style
-        // The way of turning pages is not a part of the page.
-        if (before != null && before.copy(settings = before.settings.copy(animation = style.settings.animation)) == style) return
+        if (before != null && style.looksLike(before)) return
         setBackgroundColor(style.background.toColorInt())
         rebuild(keepShown = true)
     }

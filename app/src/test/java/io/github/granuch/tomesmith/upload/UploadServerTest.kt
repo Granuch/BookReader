@@ -65,6 +65,21 @@ class UploadServerTest {
 
     private fun put(key: String, vararg headers: String) = send("PUT /book", "X-Key: $key", *headers, body = "text of a book")
 
+    /** The screen may be left in the moment when it appears. An error in a thread of the server closes the whole app. */
+    @Test fun closingAtOnceIsNoError() {
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        val crashes = CopyOnWriteArrayList<Throwable>()
+        Thread.setDefaultUncaughtExceptionHandler { _, e -> crashes += e }
+        try {
+            server.close()
+            repeat(300) { start().close() }
+            Thread.sleep(300)
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(before)
+        }
+        assertEquals(emptyList<Throwable>(), crashes)
+    }
+
     @Test fun aBookArrivesWithTheCodeAndWithItsName() {
         val page = send("GET /")
         assertEquals(200, status(page))
