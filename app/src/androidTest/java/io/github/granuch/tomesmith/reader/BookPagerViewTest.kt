@@ -579,6 +579,38 @@ class BookPagerViewTest {
         assertTrue("The picture takes no space", with.end < without.end || without.end == content.length)
     }
 
+    @Test fun aFingerHeldOnAPictureOpensIt() {
+        val picture = ByteArrayOutputStream().also { Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        open(text(parts = 1, paragraphs = 30, picture = true), 0, image = picture)
+        next()
+        val opened = LinkedBlockingQueue<String>()
+        var taps = 0
+        main {
+            pager.onPicture = { opened += it }
+            pager.onCenterTap = { taps++ }
+            pager.onSelection = { selections += listOfNotNull(it) }
+        }
+        val answer = LinkedBlockingQueue<String>()
+        main { (pager.getChildAt(pager.childCount - 1) as WebView).evaluateJavascript("(function(){var r=document.querySelector('img').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()") { answer += it } }
+        val place = JSONArray(answer.poll(20, TimeUnit.SECONDS))
+        val density = activity.resources.displayMetrics.density
+        val (x, y) = List(2) { place.getDouble(it).toFloat() * density }
+        hold(x, y).run {
+            assertEquals("a picture & more.png", opened.poll(5, TimeUnit.SECONDS))
+            // The finger is still there and moves a little before it goes.
+            moveTo(x - pager.width / 3f, y)
+            lift()
+        }
+        assertEquals("The page stays", null, shown.poll(700, TimeUnit.MILLISECONDS))
+        assertEquals(0 to 0, taps to selections.size)
+        Finger(x, y).lift()
+        main { assertEquals("A tap is still for the menu", 1, taps) }
+        val word = find("бричка")[1]
+        hold(word.x, word.y).lift()
+        assertEquals(word.range, settled()!!.range)
+        assertEquals(0, opened.size)
+    }
+
     /** A tall cover, a title page and chapters in one web page. */
     @Test fun aCoverHasAPageOfItsOwnAndSectionsBeginOnNewPages() {
         val picture = ByteArrayOutputStream().also { Bitmap.createBitmap(200, 300, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()

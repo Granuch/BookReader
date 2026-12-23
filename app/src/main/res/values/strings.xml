@@ -237,6 +237,10 @@
     <!-- Which of the found places is shown, for example "3 of 27". -->
     <string name="search_position">%1$d of %2$d</string>
     <string name="page_of">Page %1$d of %2$d</string>
+    <!-- Which picture of a book is shown, for example "Picture 2 of 7". -->
+    <string name="picture_of">Picture %1$d of %2$d</string>
+    <string name="picture_share">Share the picture</string>
+    <string name="picture_not_shared">This picture could not be shared.</string>
     <string name="page_broken">This page cannot be shown</string>
     <string name="chapter_of">%1$d of %2$d</string>
 

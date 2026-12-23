@@ -9,6 +9,9 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 - A page for every series: the volumes in their order, how many you have finished, how long you have read, and which numbers are not in the library. Tap the name of a series in the library or on the page of a book.
 - The page of a book tells when you finished it. Tomesmith remembers the day by itself, also when you read a book again, and finds it for books that you have finished here before. You can add, change or remove a day, for example for a book from FBReader.
 
+### Reading
+- Hold a finger on a picture in a book to see it on the whole screen. Two fingers or a double tap enlarge it, a swipe leads to the other pictures of the book, and it can be shared. Your place in the book stays.
+
 ### Statistics
 - A month and a year show which books you have finished, and how many.
 

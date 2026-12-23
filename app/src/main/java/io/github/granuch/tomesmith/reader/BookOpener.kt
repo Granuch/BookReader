@@ -4,6 +4,7 @@ import io.github.granuch.tomesmith.book.BookClues
 import io.github.granuch.tomesmith.book.BookContent
 import io.github.granuch.tomesmith.book.BookException
 import io.github.granuch.tomesmith.book.BookFormat
+import io.github.granuch.tomesmith.book.BookPictures
 import io.github.granuch.tomesmith.book.BookText
 import io.github.granuch.tomesmith.book.ComicBook
 import io.github.granuch.tomesmith.book.ComicParser
@@ -54,6 +55,9 @@ class OpenBook(
 
     /** Returns null for an unknown picture. May be called from any thread. */
     fun image(id: String): ByteArray? = images.read(id)
+
+    /** The pictures inside of the text. Found only when somebody wants to look at one. */
+    val pictures by lazy { BookPictures(content, ::image) }
 
     override fun close() = images.close()
 }

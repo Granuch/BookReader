@@ -18,8 +18,8 @@ import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.LibraryBook
 import io.github.granuch.tomesmith.data.LibraryDao
 import io.github.granuch.tomesmith.data.NotesDao
-import io.github.granuch.tomesmith.data.ReadingDao
 import io.github.granuch.tomesmith.data.OwnCovers
+import io.github.granuch.tomesmith.data.ReadingDao
 import io.github.granuch.tomesmith.data.Removal
 import io.github.granuch.tomesmith.data.ShelfBookEntity
 import io.github.granuch.tomesmith.data.ShelfEntity

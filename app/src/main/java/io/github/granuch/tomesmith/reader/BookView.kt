@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.RectF
 import android.util.Log
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import android.webkit.RenderProcessGoneDetail
@@ -15,6 +16,8 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.core.graphics.toColorInt
 import io.github.granuch.tomesmith.book.SearchHit
+import io.github.granuch.tomesmith.book.isDrawable
+import io.github.granuch.tomesmith.book.pictureOf
 import java.io.InputStream
 import kotlin.math.hypot
 import org.json.JSONArray
@@ -30,6 +33,9 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
 
     /** Called with the target of a link that was tapped. */
     var onLink: (String) -> Unit = {}
+
+    /** Called with the picture on which a finger was held. */
+    var onPicture: (String) -> Unit = {}
 
     /** Called with the quote that was tapped. */
     var onQuote: (Long) -> Unit = {}
@@ -60,7 +66,13 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
     protected val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
 
     /** The links on the current page, found in advance so that a tap never has to wait. */
-    protected var links = emptyList<Pair<String, RectF>>()
+    private var links = emptyList<Pair<String, RectF>>()
+
+    /** The pictures on the current page, in the same way. */
+    private var pictures = emptyList<Pair<String, RectF>>()
+
+    /** A picture was opened by the finger that is still there, so nothing else follows from it. */
+    private var pictureHeld = false
     private val linkReach = 12 * context.resources.displayMetrics.density
 
     /** Whether the text is moving on the screen. */
@@ -97,6 +109,7 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
     /** Another piece of the text is on the screen. */
     protected fun screenChanged() {
         links = emptyList()
+        pictures = emptyList()
         selection.letters = null
         // The selection goes on where the finger is.
         if (selecting) withLetters { drag() }
@@ -178,6 +191,7 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
     protected fun touchBegins(event: MotionEvent) {
         touching = true
         moved = false
+        pictureHeld = false
         downX = event.x
         downY = event.y
         dismissing = selection.range != null && !selection.grab(event.x, event.y)
@@ -186,6 +200,7 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
 
     /** Whether the movement changes the selection and nothing else. */
     protected fun touchSelects(event: MotionEvent): Boolean {
+        if (pictureHeld) return true
         if (!selecting) return false
         selection.follow(event.x, event.y)
         // A trembling finger must not move the end of the word.
@@ -211,6 +226,7 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
         touching = false
         removeCallbacks(hold)
         when {
+            pictureHeld -> pictureHeld = false
             selecting -> endSelecting()
             dismissing && !moved -> clearSelection()
             else -> return false
@@ -265,6 +281,12 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
 
     private fun beginSelection() {
         if (isMoving) return
+        pictures.find { (_, area) -> area.contains(downX, downY) }?.let { (picture, _) ->
+            pictureHeld = true
+            clearSelection()
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            return onPicture(picture)
+        }
         withLetters {
             // The finger may be gone or moving by now.
             if (!touching || moved) return@withLetters
@@ -306,15 +328,22 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
         onFailure()
     }
 
-    /** The links in the answer of `linksOn` or `linksBetween`, moved down by [shift]. */
-    protected fun parseLinks(result: String, shift: Float = 0f): List<Pair<String, RectF>> {
-        // Without text there is no script either, and that failure is reported elsewhere.
-        val found = if (result == "null") JSONArray() else JSONArray(result)
-        return List(found.length()) { i ->
-            val link = found.getJSONArray(i)
-            fun side(n: Int) = link.getDouble(n).toFloat()
-            link.getString(0) to RectF(side(1), side(2) + shift, side(3), side(4) + shift)
+    /** Takes the links and pictures from the answers of `linksOn` or `linksBetween`, each moved down by its own distance. */
+    protected fun placeLinks(answers: List<Pair<String, Float>>) {
+        val links = ArrayList<Pair<String, RectF>>()
+        val pictures = ArrayList<Pair<String, RectF>>()
+        for ((result, shift) in answers) {
+            // Without text there is no script either, and that failure is reported elsewhere.
+            val found = if (result == "null") JSONArray() else JSONArray(result)
+            for (i in 0 until found.length()) {
+                val link = found.getJSONArray(i)
+                fun side(n: Int) = link.getDouble(n).toFloat()
+                val area = RectF(side(1), side(2) + shift, side(3), side(4) + shift)
+                if (link.getString(5) == "IMG") pictureOf(link.getString(0))?.takeIf(::isDrawable)?.let { pictures += it to area } else links += link.getString(0) to area
+            }
         }
+        this.links = links
+        this.pictures = pictures
     }
 
     /** A web page with one part of the book. */

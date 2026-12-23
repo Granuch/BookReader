@@ -263,7 +263,7 @@ class BookPagerView(context: Context) : BookView(context) {
         }
         part.web.evaluateJavascript("linksOn(${part.page})") { result ->
             if (number != reports || book == null) return@evaluateJavascript
-            links = parseLinks(result)
+            placeLinks(listOf(result to 0f))
         }
     }
 

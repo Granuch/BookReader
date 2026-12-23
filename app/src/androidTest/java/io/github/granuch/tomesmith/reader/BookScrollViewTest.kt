@@ -146,6 +146,35 @@ class BookScrollViewTest {
         assertTrue("$second $third", movedOn && third.start > second.start)
     }
 
+    @Test fun aPictureBelowAnotherPartIsOpened() {
+        val picture = java.io.ByteArrayOutputStream().also { android.graphics.Bitmap.createBitmap(400, 400, android.graphics.Bitmap.Config.ARGB_8888).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        val pictured = ContentBuilder(mergeBelow = 0).run {
+            startSection()
+            startBlock(ContentBuilder.Block.PARAGRAPH)
+            text("Дорога тянулась по холмам.")
+            startSection()
+            image("map.png")
+            startBlock(ContentBuilder.Block.PARAGRAPH)
+            text("Дорога тянулась по холмам. ".repeat(80))
+            build(emptyMap(), "ru")
+        }
+        val opened = LinkedBlockingQueue<String>()
+        main {
+            view = BookScrollView(activity)
+            view.onRest = { page, moved -> shown += page to moved }
+            view.onPicture = { opened += it }
+            activity.setContentView(FrameLayout(activity).apply { addView(view) })
+            view.open(OpenBook("Test", pictured, BookImages({ picture }, {}), BookFormat.FB2), style(), 0)
+        }
+        last()
+        val second = (0 until view.childCount).map { view.getChildAt(it) as WebView }.first { it.translationZ > 0 && it.translationY > 0 }
+        val start = SystemClock.uptimeMillis()
+        val (x, y) = view.width / 2f to second.translationY + 60 * activity.resources.displayMetrics.density
+        send(start, MotionEvent.ACTION_DOWN, x, y)
+        assertEquals("map.png", opened.poll(5, TimeUnit.SECONDS))
+        send(start, MotionEvent.ACTION_UP, x, y)
+    }
+
     @Test fun aFingerScrollsAndSelectsOnBothSidesOfAPartEnd() {
         open(content.parts[1].start)
         last()
