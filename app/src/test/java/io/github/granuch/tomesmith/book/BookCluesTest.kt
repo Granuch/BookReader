@@ -37,6 +37,22 @@ class BookCluesTest {
         assertNull(readTitlePage(emptyList()))
     }
 
+    @Test fun volumesHaveTitlesOfTheirOwn() {
+        assertEquals("Школа у моря. Второй год. Девятый том" to null, page("Школа у моря", "Второй год", "Девятый том", "Перевод выполнен Кем-то", "t.me/somebody"))
+        assertEquals("Второй год 9.5 том" to null, page("Второй год 9.5 том", "ПЕРЕВОД ВЫПОЛНЕН", "КЕМ-ТО"))
+        assertEquals("The School. Volume 2" to "Ann Example", page("The School", "Volume 2", "by Ann Example"))
+        assertEquals("The author stands between them", "The School" to "Ann Example", page("The School", "by Ann Example", "Volume 2"))
+        assertNull("A chapter is no title", page("Монолог Марены", "Мне было холодно."))
+        assertNull(page("Пролог: «Начало»"))
+    }
+
+    @Test fun readsWhichVolumeItIs() {
+        fun volume(vararg lines: String) = findClues(lines.toList()).volume
+        for ((line, number) in listOf("Второй год 9.5 том" to 9.5, "2 ГОД 12 ТОМ" to 12.0, "Восьмой том второй год" to 8.0, "Девятый\u00A0том" to 9.0, "Том 3" to 3.0, "The School, Vol. 4" to 4.0, "Volume 7,5" to 7.5, "Том первый" to 1.0)) assertEquals(line, number, volume("Школа", line))
+        for (line in listOf("Второй год", "Томск 12", "Volume of trade", "Собрание сочинений, том 10")) assertNull(line, volume(line))
+        assertNull("In the text it may be any book", volume("Она читала весь вечер и никак не могла остановиться, потому что книга была о ней самой и о море.", "Том 3"))
+    }
+
     @Test fun findsTheNumberOfTheBook() {
         assertEquals("9780141439518", findIsbn(listOf("Printed in 2003", "ISBN 978-0-14-143951-8 (paperback)")))
         assertEquals("With an X", "080442957X", findIsbn(listOf("ISBN: 0-8044-2957-X")))

@@ -19,6 +19,7 @@ import io.github.granuch.tomesmith.data.OwnCovers
 import io.github.granuch.tomesmith.data.SafFolderAccess
 import io.github.granuch.tomesmith.library.LibraryUpdater
 import io.github.granuch.tomesmith.library.ProgressTransfer
+import io.github.granuch.tomesmith.library.SeriesFinder
 import io.github.granuch.tomesmith.library.VersionCleaner
 import io.github.granuch.tomesmith.reader.BookOpener
 import io.github.granuch.tomesmith.reader.FontStore
@@ -72,6 +73,7 @@ class AppContainer(private val context: Context) {
     val opener = BookOpener(library, settings, access, ownBooks, fb2, epub, File(context.cacheDir, "reader"))
     val fonts = FontStore(context.assets, context.contentResolver, File(context.filesDir, "fonts"))
     val transfer = ProgressTransfer(library, reading, opener)
+    val series = SeriesFinder(library, opener)
     val versionCleaner = VersionCleaner(library, reading, notes, opener, remover)
     val recorder = ReadingRecorder(scope, library, reading)
     val backups = BackupManager(

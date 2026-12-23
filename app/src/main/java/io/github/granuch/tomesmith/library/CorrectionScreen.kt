@@ -50,6 +50,7 @@ import io.github.granuch.tomesmith.catalog.CatalogPanel
 import io.github.granuch.tomesmith.catalog.CatalogState
 import io.github.granuch.tomesmith.ui.BookCover
 import io.github.granuch.tomesmith.ui.MenuButton
+import io.github.granuch.tomesmith.data.LibraryBook
 import java.io.File
 
 /** A form for what the file says wrong about the book. */
@@ -64,6 +65,7 @@ fun CorrectionScreen(
     catalog: CatalogState,
     hasKey: Boolean,
     clues: BookClues?,
+    kin: LibraryBook?,
     onLookInside: () -> Unit,
     onSearch: (title: String, author: String, isbn: String) -> Unit,
     onSearchText: (List<String>) -> Unit,
@@ -96,6 +98,7 @@ fun CorrectionScreen(
                 author = entered.authors.lineSequence().firstOrNull().orEmpty(),
                 hasKey = hasKey,
                 clues = clues,
+                kin = kin,
                 state = catalog,
                 onLookInside = onLookInside,
                 onSearch = onSearch,
@@ -110,6 +113,14 @@ fun CorrectionScreen(
                     }
                     searching = false
                     onChoose(book)
+                },
+                onKin = { book ->
+                    val filled = entered.like(book, clues ?: BookClues())
+                    title.setTextAndPlaceCursorAtEnd(filled.title)
+                    authors.setTextAndPlaceCursorAtEnd(filled.authors)
+                    series.setTextAndPlaceCursorAtEnd(filled.series)
+                    number.setTextAndPlaceCursorAtEnd(filled.number)
+                    close()
                 },
                 onClear = onCloseCatalog,
                 onClose = close,

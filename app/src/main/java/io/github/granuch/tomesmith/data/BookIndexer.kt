@@ -81,7 +81,7 @@ class BookIndexer(
 
     companion object {
         /** Increase it when the parsers learn to extract more, and every book will be read again. */
-        const val METADATA_VERSION = 3
+        const val METADATA_VERSION = 4
 
         fun copyWithHash(input: InputStream, target: File): String {
             val digest = MessageDigest.getInstance("SHA-256")

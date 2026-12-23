@@ -6,12 +6,23 @@ import kotlin.random.Random
  * What the text of a book says about the book itself, for files that have no useful data. All of it is a guess
  * that the user sees and can change. [passages] are short pieces from the middle of the text.
  */
-data class BookClues(val title: String? = null, val author: String? = null, val isbn: String? = null, val passages: List<String> = emptyList())
+data class BookClues(
+    val title: String? = null, 
+    val author: String? = null,
+    val isbn: String? = null,
+    val passages: List<String> = emptyList(),
+    /** Which volume of a series it is. */
+    val volume: Double? = null,
+    /** As [namesIn] finds them. */
+    val names: Map<String, Int> = emptyMap(),
+)
 
-/** [lines] are the paragraphs of the book from its beginning. [identifier] is the number that the file gives itself. */
-fun findClues(lines: List<String>, identifier: String? = null): BookClues {
+/** [paragraphs] are those of the book from its beginning. [identifier] is the number that the file gives itself. */
+fun findClues(paragraphs: List<String>, identifier: String? = null): BookClues {
+    // Spaces that hold two words together look like all others.
+    val lines = paragraphs.map { it.replace('\u00A0', ' ').replace('\u202F', ' ') }
     val page = readTitlePage(lines)
-    return BookClues(page?.title, page?.author, identifier?.let(::readIsbn) ?: findIsbn(lines), findPassages(lines))
+    return BookClues(page?.title, page?.author, identifier?.let(::readIsbn) ?: findIsbn(lines), findPassages(lines), findVolume(lines), namesIn(lines))
 }
 
 /** The short lines in front of the first chapter. Null when the text begins at once. */
@@ -23,6 +34,13 @@ internal fun readTitlePage(lines: List<String>): NamedFile? {
         if (line.length > 90 || BEGINNING.matches(line)) break
         if (!PUBLISHER.containsMatchIn(line)) short += line
         if (short.size == 8) break
+    }
+    // "The Road", "Second year", "Volume nine": without the last one all volumes would have the same title.
+    val volume = short.indexOfFirst { volumeIn(it) != null }
+    if (volume in 1..2 && short.take(volume).none { BY.matches(it) || isSurelyPerson(it) }) {
+        val whole = short.take(volume + 1).joinToString(". ")
+        repeat(volume + 1) { short.removeAt(0) }
+        short.add(0, whole)
     }
     var title: String? = null
     var author: String? = null
@@ -52,6 +70,14 @@ internal fun readTitlePage(lines: List<String>): NamedFile? {
         }
     }
     return title?.trim(' ', ';', ':', ',')?.takeIf { text -> text.any(Char::isLetter) && !isPlaceholder(text) }?.let { NamedFile(it.replace(BRACKETS, "").ifEmpty { it }, author?.replace(BRACKETS, "")?.trim(' ', ',')?.ifEmpty { null }) }
+}
+
+/** Only in front of the text: later a volume may be the one that somebody reads. */
+internal fun findVolume(lines: List<String>): Double? = lines.asSequence().map(::collapse).filter { it.isNotBlank() && !PUBLISHER.containsMatchIn(it) }.take(8).takeWhile { it.length <= 90 }.firstNotNullOfOrNull(::volumeIn)
+
+private fun volumeIn(line: String): Double? {
+    val number = VOLUME.find(line)?.let { match -> match.groupValues.drop(1).first { it.isNotEmpty() } } ?: return null
+    return number.replace(',', '.').toDoubleOrNull() ?: ORDINALS.indexOfFirst { folded(number).startsWith(it) }.takeIf { it >= 0 }?.let { it + 1.0 }
 }
 
 /** Two to four words that begin with capital letters. */
@@ -92,8 +118,11 @@ private const val PASSAGE_WORDS = 8
 private const val PASSAGES = 20
 
 private val IGNORE = RegexOption.IGNORE_CASE
-private val BEGINNING = Regex("contents|содержание|оглавление|зміст|preface|foreword|introduction|предисловие|введение|вступ(ление)?|передмова|prologue|пролог|(chapter|book|volume|part|глава|часть|том|книга|розділ|частина) .*|.* (часть|частина)|[ivxlc]+\\.?|\\d+\\.?", IGNORE)
-private val PUBLISHER = Regex("illustrat|^cover$|copyright|\u00A9|publish|isbn|\\bocr\\b|издательств|видавництв|собрание сочинений|полное собрание|http|www\\.|\\bpress\\b", IGNORE)
+private val BEGINNING = Regex("contents|содержание|оглавление|зміст|preface|foreword|introduction|предисловие|введение|вступ(ление)?|передмова|(prologue|пролог|monologue|монолог|chapter|book|part|глава|часть|книга|розділ|частина)\\b.*|.* (часть|частина)|[ivxlc]+\\.?|\\d+\\.?", IGNORE)
+private val PUBLISHER = Regex("illustrat|иллюстрац|^cover$|copyright|\u00A9|publish|isbn|\\bocr\\b|издательств|видавництв|собрание сочинений|полное собрание|перевод|переклад|translat|http|t\\.me/|www\\.|\\bpress\\b", IGNORE)
+// Beginnings, because the endings change.
+private val ORDINALS = listOf("перв", "втор", "трет", "четверт", "пят", "шест", "седьм", "восьм", "девят", "десят", "одиннадцат", "двенадцат", "тринадцат", "четырнадцат", "пятнадцат")
+private val VOLUME = Regex("(?:\\b(?:том|volume|vol\\.?)\\s*(?:№\\s*)?(\\d{1,3}(?:[.,]\\d)?)(?!\\d))|(?:(?<![\\d.,])(\\d{1,3}(?:[.,]\\d)?)(?:-?й)?\\s+том(?!\\p{L}))|(?:(\\p{L}+)\\s+том(?!\\p{L}))|(?:(?<!\\p{L})том\\s+(\\p{L}+))", IGNORE)
 private val KIND = Regex("(a )?(novel|novella|stories|story|poems|a play|роман|повесть|повести|рассказ|рассказы|очерк|поэма|пьеса|повість|оповідання)\\b.*", IGNORE)
 private val BY = Regex("by\\b\\s*(.*)", IGNORE)
 private val BRACKETS = Regex("\\s*[\\[(].*")

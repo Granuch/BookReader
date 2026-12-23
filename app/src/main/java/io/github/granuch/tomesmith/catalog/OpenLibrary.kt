@@ -64,7 +64,6 @@ class OpenLibrary(private val fetch: Fetch = ::download) : Catalog {
     private fun JSONObject.number(name: String) = optLong(name).takeIf { it > 0 }
 
     private companion object {
-        val TITLE_END = Regex("[.:;(]")
         val PATRONYMIC = Regex("(вич|вна|івна|ївна)$")
 
         // The edition is the one that fits the words: it has the title and the cover in the same language.

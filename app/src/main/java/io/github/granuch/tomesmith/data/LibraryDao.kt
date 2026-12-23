@@ -179,6 +179,12 @@ interface LibraryDao {
     @Query("INSERT OR IGNORE INTO left_as_is (bookId) VALUES (:bookId)")
     suspend fun leaveAsIs(bookId: Long)
 
+    @Query("SELECT * FROM book_names")
+    suspend fun names(): List<BookNamesEntity>
+
+    @Upsert
+    suspend fun saveNames(names: BookNamesEntity)
+
     @Query("SELECT bookId FROM left_as_is")
     fun leftAsIs(): Flow<List<Long>>
 

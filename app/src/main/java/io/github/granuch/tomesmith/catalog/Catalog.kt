@@ -52,6 +52,9 @@ internal fun ranked(answers: List<List<CatalogBook>>): List<CatalogBook> {
 /** Loads an address with these headers and gives up after so many bytes. */
 typealias Fetch = (address: String, headers: Map<String, String>, limit: Int) -> ByteArray
 
+/** Behind it a title goes on with a subtitle or a volume. */
+internal val TITLE_END = Regex("[.:;(]")
+
 internal const val ANSWER_BYTES = 2 * 1024 * 1024
 internal const val COVER_BYTES = 8 * 1024 * 1024
 

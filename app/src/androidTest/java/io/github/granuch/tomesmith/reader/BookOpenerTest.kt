@@ -32,7 +32,9 @@ import io.github.granuch.tomesmith.data.OwnBooks
 import io.github.granuch.tomesmith.data.ReadingPositionEntity
 import io.github.granuch.tomesmith.data.ScanResult
 import io.github.granuch.tomesmith.library.ProgressTransfer
+import io.github.granuch.tomesmith.library.SeriesFinder
 import io.github.granuch.tomesmith.library.TransferPlan
+import io.github.granuch.tomesmith.library.withoutData
 import io.github.granuch.tomesmith.settings.SettingsStore
 import java.io.File
 import java.io.IOException
@@ -43,6 +45,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -121,6 +124,29 @@ class BookOpenerTest {
         val expected = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) BookClues("The Steppe", "Anton Chekhov") else BookClues()
         assertEquals(expected, opener.clues(ids.getValue("2")))
         assertEquals(BookClues(), opener.clues(ids.getValue("3")))
+    }
+
+    @Test fun aVolumeFindsItsSeriesByTheNames() = runBlocking {
+        settings.setFolder("folder")
+        fun volume(vararg names: String) = List(5) { names.joinToString(" ") { "then $it went on, and the road was long." } }.joinToString("</p><p>")
+        fun named(title: String, author: String, text: String) = book(text).replace("<book-title>Book</book-title>", "<author><nickname>$author</nickname></author><book-title>$title</book-title>")
+        val people = arrayOf("Maren", "Oswin", "Tilda", "Brannoc", "Ysolde", "Kestrel")
+        folder.put("1", "Unknown.fb2", named("Unknown", "Adm123", volume(*people, "Harrow")))
+        folder.put("2", "a.fb2", named("The School", "Ann Example", volume(*people, "Lorimer")))
+        folder.put("3", "b.fb2", named("The Road", "Somebody Else", volume("Vesper", "Quill", "Ambrose", "Maren", "Oswin", "Tilda", "Rowan")))
+        folder.put("4", "9f86d081884c7d659a2feaa0c55ad015.fb2", named("9f86d081884c7d659a2feaa0c55ad015", "Alex", volume(*people, "Harrow", "Finch")))
+        LibraryScanner(database.library(), indexer, File(directory, "tmp")).scan(folder)
+        val library = database.library()
+        val bare = withoutData(library.books().first(), emptyList()).map { it.title }
+        assertEquals("Whoever has made a file is not its author", listOf("9f86d081884c7d659a2feaa0c55ad015", "Unknown"), bare)
+        val id = library.files().single { it.documentId == "1" }.bookId!!
+        val names = opener.clues(id).names
+        val finder = SeriesFinder(library, opener)
+        assertEquals("Not the one that knows nothing itself", listOf("The School"), finder.find(id, names).toList().map { it.title })
+        assertEquals("Every book is read once", 2, library.names().size)
+        allowed = false
+        assertEquals("And then it does not have to be there", listOf("The School"), finder.find(id, names).toList().map { it.title })
+        assertEquals(0, finder.find(id, emptyMap()).toList().size)
     }
 
     @Test fun progressOfAnotherReaderIsTakenOver() = runBlocking {

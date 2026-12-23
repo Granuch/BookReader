@@ -436,8 +436,9 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
 private fun CorrectionEntry(container: AppContainer, bookId: Long, onSaved: () -> Unit, onBack: () -> Unit, contentPadding: PaddingValues, searchFirst: Boolean = false) {
     val model = viewModel(key = "form $bookId") { CorrectionViewModel(bookId, container.library, container.ownCovers) }
     val form by model.form.collectAsStateWithLifecycle()
-    val catalog = viewModel(key = "catalogue $bookId") { CatalogViewModel(container.settings.googleKey, { container.opener.clues(bookId) }) }
+    val catalog = viewModel(key = "catalogue $bookId") { CatalogViewModel(container.settings.googleKey, { container.opener.clues(bookId) }, findKin = { container.series.find(bookId, it.names) }) }
     val clues by catalog.clues.collectAsStateWithLifecycle()
+    val kin by catalog.kin.collectAsStateWithLifecycle()
     val catalogState by catalog.state.collectAsStateWithLifecycle()
     val googleKey by container.settings.googleKey.collectAsStateWithLifecycle(null)
     val cover by model.cover.collectAsStateWithLifecycle()
@@ -458,6 +459,7 @@ private fun CorrectionEntry(container: AppContainer, bookId: Long, onSaved: () -
             catalog = catalogState,
             hasKey = googleKey != null,
             clues = clues,
+            kin = kin,
             onLookInside = catalog::lookInside,
             onSearch = catalog::search,
             onSearchText = catalog::searchText,

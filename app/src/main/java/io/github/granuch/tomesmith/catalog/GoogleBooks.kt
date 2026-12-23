@@ -14,6 +14,12 @@ class GoogleBooks(private val key: String, private val fetch: Fetch = ::download
     override val name = "Google Books"
 
     override fun search(title: String, author: String): List<CatalogBook> {
+        // A title with its volume or its subtitle is often written in another way there.
+        val short = title.split(TITLE_END).first().trim()
+        return find(title, author).ifEmpty { if (short.isEmpty() || short == title.trim()) emptyList() else find(short, author) }
+    }
+
+    private fun find(title: String, author: String): List<CatalogBook> {
         // The quotation marks keep several words together, so there must be none inside.
         val words = listOf("intitle" to title, "inauthor" to author).mapNotNull { (field, text) -> text.replace('"', ' ').trim().ifEmpty { null }?.let { "$field:\"$it\"" } }
         return if (words.isEmpty()) emptyList() else ask(words.joinToString(" "))

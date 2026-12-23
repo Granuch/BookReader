@@ -33,7 +33,7 @@ class FileNameTest {
     }
 
     @Test fun knowsTheWordsOfLazyPrograms() {
-        for (text in listOf("Unknown", "[Неизвестный автор]", " UNTITLED ", "", "???")) assertTrue(text, isPlaceholder(text))
-        for (text in listOf("The Unknown Soldier", "Без вины виноватые", "Я")) assertFalse(text, isPlaceholder(text))
+        for (text in listOf("Unknown", "[Неизвестный автор]", " UNTITLED ", "", "???", "897466496f6d01493e42c5c6c5e520fa", "somebody@example.com")) assertTrue(text, isPlaceholder(text))
+        for (text in listOf("The Unknown Soldier", "Без вины виноватые", "Я", "deadbeefdeadbeefdeadbeef", "1234567")) assertFalse(text, isPlaceholder(text))
     }
 }
