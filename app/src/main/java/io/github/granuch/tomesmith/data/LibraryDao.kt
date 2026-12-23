@@ -86,8 +86,8 @@ interface LibraryDao {
     @Query("$BOOK_COLUMNS WHERE EXISTS (SELECT 1 FROM book_file f WHERE f.bookId = b.id) ORDER BY COALESCE(p.updatedAt, 0) DESC, b.addedAt DESC, b.title")
     fun books(): Flow<List<LibraryBook>>
 
-    /** Books with recorded time, also those whose file is gone. */
-    @Query("$BOOK_COLUMNS WHERE EXISTS (SELECT 1 FROM reading_session s WHERE s.bookId = b.id)")
+    /** Books with recorded time or a day when they were finished, also those whose file is gone. */
+    @Query("$BOOK_COLUMNS WHERE EXISTS (SELECT 1 FROM reading_session s WHERE s.bookId = b.id) OR EXISTS (SELECT 1 FROM book_finish e WHERE e.bookId = b.id)")
     fun readBooks(): Flow<List<LibraryBook>>
 
     /** Books with quotes, also those whose file is gone. */
@@ -161,6 +161,7 @@ interface LibraryDao {
         inheritFavorite(from, to)
         inheritCover(from, to)
         inheritLeftAsIs(from, to)
+        moveFinishes(from, to)
         if (correction(to) == null) correction(from)?.let { saveCorrection(it.copy(bookId = to)) }
     }
 
@@ -175,6 +176,10 @@ interface LibraryDao {
 
     @Query("INSERT OR IGNORE INTO left_as_is (bookId) SELECT :to FROM left_as_is WHERE bookId = :from")
     suspend fun inheritLeftAsIs(from: Long, to: Long)
+
+    /** Moved and not copied, or the statistics would count the book twice. */
+    @Query("UPDATE book_finish SET bookId = :to WHERE bookId = :from")
+    suspend fun moveFinishes(from: Long, to: Long)
 
     @Query("INSERT OR IGNORE INTO left_as_is (bookId) VALUES (:bookId)")
     suspend fun leaveAsIs(bookId: Long)

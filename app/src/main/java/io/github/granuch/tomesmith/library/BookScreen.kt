@@ -23,11 +23,16 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,13 +55,18 @@ import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.book.TextEncoding
 import io.github.granuch.tomesmith.data.BookFileEntity
+import io.github.granuch.tomesmith.data.BookFinishEntity
 import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.isOwn
 import io.github.granuch.tomesmith.ui.CheckRow
 import io.github.granuch.tomesmith.ui.MenuButton
 import io.github.granuch.tomesmith.ui.SectionTitle
 import io.github.granuch.tomesmith.ui.dateAndTime
+import io.github.granuch.tomesmith.ui.dateOf
 import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Locale
 
 /** The page about one book. */
@@ -67,6 +77,8 @@ fun BookScreen(
     scan: ScanState,
     onOpen: (Long) -> Unit,
     onStatus: (BookStatus) -> Unit,
+    onFinish: (BookFinishEntity?, LocalDate) -> Unit,
+    onRemoveFinish: (BookFinishEntity) -> Unit,
     onShelf: (Long, Boolean) -> Unit,
     onNewShelf: () -> Unit,
     onEncoding: (TextEncoding?) -> Unit,
@@ -94,6 +106,7 @@ fun BookScreen(
             }
             SectionTitle(stringResource(R.string.book_status))
             Statuses(book.status, onStatus)
+            if (book.status == BookStatus.FINISHED || details.finishes.isNotEmpty()) Finishes(details.finishes, onFinish, onRemoveFinish)
             Shelves(details, onShelf, onNewShelf)
             if (details.quotes > 0) {
                 SectionTitle(stringResource(R.string.quotes))
@@ -143,6 +156,56 @@ private fun Statuses(current: BookStatus, onChoose: (BookStatus) -> Unit) {
         }
     }
 }
+
+/** The days on which the book was finished. A tap changes one of them. */
+@Composable
+private fun Finishes(finishes: List<BookFinishEntity>, onSave: (BookFinishEntity?, LocalDate) -> Unit, onRemove: (BookFinishEntity) -> Unit) {
+    // The id of the day that is being changed, or 0 for a new one.
+    var changing by rememberSaveable { mutableStateOf<Long?>(null) }
+    Column(Modifier.padding(top = 6.dp)) {
+        for (finish in finishes) {
+            TextButton({ changing = finish.id }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.finish_on, dateOf(finish.day))) }
+        }
+        TextButton({ changing = 0 }, contentPadding = PaddingValues(0.dp)) {
+            Text(stringResource(if (finishes.isEmpty()) R.string.finish_add else R.string.finish_another))
+        }
+    }
+    val id = changing ?: return
+    val close = { changing = null }
+    val old = finishes.find { it.id == id }
+    FinishDialog(old?.day, onSave = { close(); onSave(old, it) }, onRemove = old?.let { { close(); onRemove(it) } }, onClose = close)
+}
+
+private val BookFinishEntity.day: LocalDate get() = Instant.ofEpochMilli(finishedAt).atZone(ZoneId.of(zone)).toLocalDate()
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FinishDialog(day: LocalDate?, onSave: (LocalDate) -> Unit, onRemove: (() -> Unit)?, onClose: () -> Unit) {
+    // The picker counts days in UTC, whatever the zone of the phone is.
+    val today = LocalDate.now()
+    val past = remember(today) {
+        object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis / DAY_MS <= today.toEpochDay()
+            override fun isSelectableYear(year: Int) = year <= today.year
+        }
+    }
+    val state = rememberDatePickerState((day ?: today).toEpochDay() * DAY_MS, yearRange = 1950..today.year, selectableDates = past)
+    DatePickerDialog(
+        onDismissRequest = onClose,
+        confirmButton = {
+            val chosen = state.selectedDateMillis
+            TextButton({ chosen?.let { onSave(LocalDate.ofEpochDay(it / DAY_MS)) } }, enabled = chosen != null) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = {
+            if (onRemove != null) TextButton(onRemove) { Text(stringResource(R.string.remove)) }
+            TextButton(onClose) { Text(stringResource(R.string.cancel)) }
+        },
+    ) {
+        DatePicker(state, title = { Text(stringResource(R.string.finish_title), Modifier.padding(start = 24.dp, top = 16.dp)) }, showModeToggle = false)
+    }
+}
+
+private const val DAY_MS = 86_400_000L
 
 @Composable
 private fun Shelves(details: BookDetails, onShelf: (Long, Boolean) -> Unit, onNewShelf: () -> Unit) {

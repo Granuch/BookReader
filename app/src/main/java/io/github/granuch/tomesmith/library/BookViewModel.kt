@@ -12,16 +12,20 @@ import io.github.granuch.tomesmith.book.sortNameOf
 import io.github.granuch.tomesmith.data.BookEncodingEntity
 import io.github.granuch.tomesmith.data.BookEntity
 import io.github.granuch.tomesmith.data.BookFileEntity
+import io.github.granuch.tomesmith.data.BookFinishEntity
 import io.github.granuch.tomesmith.data.BookRemover
 import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.LibraryBook
 import io.github.granuch.tomesmith.data.LibraryDao
 import io.github.granuch.tomesmith.data.NotesDao
+import io.github.granuch.tomesmith.data.ReadingDao
 import io.github.granuch.tomesmith.data.OwnCovers
 import io.github.granuch.tomesmith.data.Removal
 import io.github.granuch.tomesmith.data.ShelfBookEntity
 import io.github.granuch.tomesmith.data.ShelfEntity
 import java.io.IOException
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -36,9 +40,9 @@ import kotlinx.coroutines.withContext
 enum class RemovalProblem { PERMISSION, OTHER_FOLDER, FAILED }
 
 /** Everything the page of one book shows. [stored] is what the file says. */
-data class BookDetails(val book: LibraryBook, val stored: BookEntity, val files: List<BookFileEntity>, val shelves: List<ShelfEntity>, val encoding: TextEncoding?, val quotes: Int = 0, val annotation: String? = null)
+data class BookDetails(val book: LibraryBook, val stored: BookEntity, val files: List<BookFileEntity>, val shelves: List<ShelfEntity>, val encoding: TextEncoding?, val quotes: Int = 0, val annotation: String? = null, val finishes: List<BookFinishEntity> = emptyList())
 
-class BookViewModel(private val bookId: Long, private val library: LibraryDao, notes: NotesDao, private val remover: BookRemover) : ViewModel() {
+class BookViewModel(private val bookId: Long, private val library: LibraryDao, private val reading: ReadingDao, notes: NotesDao, private val remover: BookRemover) : ViewModel() {
     /** Why the book is still there after the user wanted to delete it. */
     private val _problem = MutableStateFlow<RemovalProblem?>(null)
     val problem: StateFlow<RemovalProblem?> = _problem.asStateFlow()
@@ -49,10 +53,22 @@ class BookViewModel(private val bookId: Long, private val library: LibraryDao, n
     ) { book, stored, files, shelves, encoding ->
         if (book == null || stored == null) null else BookDetails(book, stored, files, shelves.sortedBy { folded(it.name) }, encoding)
     }.combine(notes.quotes(bookId)) { details, quotes -> details?.copy(quotes = quotes.size) }
-        .combine(library.annotationChanges(bookId)) { details, annotation -> details?.copy(annotation = annotation) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        .combine(library.annotationChanges(bookId)) { details, annotation -> details?.copy(annotation = annotation) }
+        .combine(reading.finishesOf(bookId)) { details, finishes -> details?.copy(finishes = finishes) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun setStatus(status: BookStatus) {
         viewModelScope.launch { library.setStatus(bookId, status) }
+    }
+
+    /** The user knows the day but not the hour, so it is noon. Null for [old] adds a day. */
+    fun setFinish(old: BookFinishEntity?, day: LocalDate) {
+        val zone = ZoneId.systemDefault()
+        val time = day.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+        viewModelScope.launch { reading.saveFinish(BookFinishEntity(old?.id ?: 0, bookId, time, zone.id)) }
+    }
+
+    fun removeFinish(finish: BookFinishEntity) {
+        viewModelScope.launch { reading.removeFinish(finish.id) }
     }
 
     fun setFavorite(on: Boolean) {

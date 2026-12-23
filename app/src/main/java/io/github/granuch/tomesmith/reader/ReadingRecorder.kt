@@ -1,6 +1,7 @@
 package io.github.granuch.tomesmith.reader
 
 import android.os.SystemClock
+import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.LibraryDao
 import io.github.granuch.tomesmith.data.PageVisitEntity
 import io.github.granuch.tomesmith.data.ReadingDao
@@ -53,7 +54,8 @@ class ReadingRecorder(
                 reading.savePosition(ReadingPositionEntity(bookId, offset, length, time))
                 val status = library.book(bookId)?.status ?: return@withLock
                 val next = statusAfter(page, length, status, turned)
-                if (next != status) library.setStatus(bookId, next)
+                if (next == status) return@withLock
+                if (next == BookStatus.FINISHED) reading.finish(bookId, time, ZoneId.systemDefault().id, length) else library.setStatus(bookId, next)
             }
         }
     }

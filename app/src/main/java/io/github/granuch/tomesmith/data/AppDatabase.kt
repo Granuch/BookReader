@@ -5,19 +5,22 @@ import androidx.room3.AutoMigration
 import androidx.room3.Database
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
+import androidx.room3.migration.AutoMigrationSpec
+import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 
 @Database(
-    version = 13,
+    version = 14,
     entities = [
         BookEntity::class, BookFileEntity::class, AuthorEntity::class, BookAuthorEntity::class, SeriesEntity::class,
         BookGenreEntity::class, ReadingPositionEntity::class, ReadingSessionEntity::class, PageVisitEntity::class,
         BookCorrectionEntity::class, ShelfEntity::class, ShelfBookEntity::class, BookEncodingEntity::class, VersionKeptEntity::class,
         BookmarkEntity::class, QuoteEntity::class, BookDirectionEntity::class,
-        FavoriteEntity::class, OwnCoverEntity::class, LeftAsIsEntity::class, BookNamesEntity::class,
+        FavoriteEntity::class, OwnCoverEntity::class, LeftAsIsEntity::class, BookNamesEntity::class, BookFinishEntity::class,
     ],
     // Room writes these from the schemas in Git. A schema that was released must never change.
     autoMigrations = [
@@ -33,6 +36,7 @@ import kotlinx.coroutines.Dispatchers
         AutoMigration(from = 10, to = 11),
         AutoMigration(from = 11, to = 12),
         AutoMigration(from = 12, to = 13),
+        AutoMigration(from = 13, to = 14, spec = AppDatabase.FinishDays::class),
     ],
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -41,6 +45,21 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun reading(): ReadingDao
 
     abstract fun notes(): NotesDao
+
+    /** The days of books that are finished already: when their last page was shown for the first time. */
+    class FinishDays : AutoMigrationSpec {
+        override suspend fun onPostMigrate(connection: SQLiteConnection) = connection.execSQL(
+            // With MIN, SQLite takes the other columns from the same row.
+            """
+            INSERT INTO book_finish (bookId, zone, finishedAt)
+            SELECT s.bookId, s.zone, MIN(v.openedAt)
+            FROM page_visit v JOIN reading_session s ON s.id = v.sessionId
+                JOIN book b ON b.id = s.bookId JOIN reading_position p ON p.bookId = s.bookId
+            WHERE b.status = 'FINISHED' AND v.countedMs > 0 AND v.endOffset >= p.bookLength
+            GROUP BY s.bookId
+            """,
+        )
+    }
 
     companion object {
         private const val NAME = "library.db"

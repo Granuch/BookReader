@@ -167,6 +167,22 @@ data class ReadingSessionEntity(
     val zone: String,
 )
 
+/**
+ * A day on which a book was read to the end. A book that was read again has several, and one that was finished
+ * in another reader has none until the user adds it. [zone] is the time zone where it happened.
+ */
+@Entity(
+    tableName = "book_finish",
+    foreignKeys = [ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["bookId"])],
+    indices = [Index("bookId")],
+)
+data class BookFinishEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val bookId: Long,
+    val finishedAt: Long,
+    val zone: String,
+)
+
 /** One page that was shown. All statistics are derived from these rows. */
 @Entity(
     tableName = "page_visit",

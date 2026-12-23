@@ -1,5 +1,6 @@
 package io.github.granuch.tomesmith.stats
 
+import io.github.granuch.tomesmith.data.BookFinishEntity
 import io.github.granuch.tomesmith.data.BookPace
 import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.LibraryBook
@@ -51,8 +52,17 @@ data class CurrentBook(val book: LibraryBook, val leftMs: Long?, val finish: Loc
 
 data class BookTime(val book: LibraryBook, val readMs: Long)
 
+/** A book that was read to the end. */
+data class FinishedBook(val book: LibraryBook, val date: LocalDate)
+
 /** Everything that was ever read. */
-class History(times: List<ReadTime>, books: List<LibraryBook>, sessions: List<SessionTime>, private val paces: List<BookPace> = emptyList()) {
+class History(
+    times: List<ReadTime>,
+    books: List<LibraryBook>,
+    sessions: List<SessionTime>,
+    private val paces: List<BookPace> = emptyList(),
+    finishes: List<BookFinishEntity> = emptyList(),
+) {
     private val zones = HashMap<String, ZoneId>()
     private val byId = books.associateBy { it.id }
 
@@ -65,8 +75,11 @@ class History(times: List<ReadTime>, books: List<LibraryBook>, sessions: List<Se
     val sessions: List<Session> = sessions.mapNotNull { session -> byId[session.bookId]?.let { Session(session.id, it, local(session.startedAt, session.zone), session.readMs) } }
     val totalMs: Long = moments.sumOf { it.readMs }
 
+    /** In the order of time. A book that was read again is there again. */
+    val finished: List<FinishedBook> = finishes.sortedBy { it.finishedAt }.mapNotNull { finish -> byId[finish.bookId]?.let { FinishedBook(it, local(finish.finishedAt, finish.zone).toLocalDate()) } }
+
     /** The first day with a book, or null when nothing was read yet. */
-    val firstDay: LocalDate? = moments.minOfOrNull { it.date }
+    val firstDay: LocalDate? = (moments.map { it.date } + finished.map { it.date }).minOrNull()
 
     /** The five books that were read last and are not over yet. */
     fun current(today: LocalDate): List<CurrentBook> = byId.values
@@ -118,6 +131,8 @@ class PeriodStatistics(
     val firstDay: DayOfWeek = DayOfWeek.MONDAY,
     /** An estimate; null while there is little to say. */
     val wordsPerMinute: Int? = null,
+    /** For a month and a year. */
+    val finished: List<FinishedBook> = emptyList(),
 ) {
     val hasLater: Boolean get() = period.end <= today
     val perReadingDayMs: Long get() = if (readingDays == 0) 0 else readMs / readingDays
@@ -161,5 +176,6 @@ fun History.statistics(period: Period, today: LocalDate, firstDayOfWeek: DayOfWe
         },
         firstDay = firstDayOfWeek,
         wordsPerMinute = wordsPerMinute(inside),
+        finished = if (period.span == Span.MONTH || period.span == Span.YEAR) finished.filter { it.date in period } else emptyList(),
     )
 }

@@ -51,6 +51,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.granuch.tomesmith.R
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -142,6 +143,10 @@ fun dateAndTime(time: Long): String {
     val format = DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm", Locale.forLanguageTag(stringResource(R.string.language)))
     return format.format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()))
 }
+
+/** A day, for example "22 December 2026". */
+@Composable
+fun dateOf(day: LocalDate): String = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag(stringResource(R.string.language))).format(day)
 
 @Composable
 fun MenuButton(@DrawableRes icon: Int, @StringRes label: Int, onClick: () -> Unit, enabled: Boolean = true) {

@@ -44,6 +44,40 @@ interface ReadingDao {
     @Query("UPDATE book SET status = :status WHERE id = :bookId")
     suspend fun setStatus(bookId: Long, status: BookStatus)
 
+    /**
+     * The last page of a book of this [length] was turned to. Somebody who only leafs back and forth has not read
+     * the book again: that takes at least half of it since the last time.
+     */
+    @Transaction
+    suspend fun finish(bookId: Long, time: Long, zone: String, length: Int) {
+        setStatus(bookId, BookStatus.FINISHED)
+        val last = lastFinish(bookId)
+        if (last == null || readSince(bookId, last) >= length / 2) saveFinish(BookFinishEntity(bookId = bookId, finishedAt = time, zone = zone))
+    }
+
+    @Query("SELECT MAX(finishedAt) FROM book_finish WHERE bookId = :bookId")
+    suspend fun lastFinish(bookId: Long): Long?
+
+    @Query(
+        """
+        SELECT COALESCE(SUM(v.endOffset - v.startOffset), 0) FROM page_visit v JOIN reading_session s ON s.id = v.sessionId
+        WHERE s.bookId = :bookId AND v.countedMs > 0 AND v.openedAt > :time
+        """,
+    )
+    suspend fun readSince(bookId: Long, time: Long): Long
+
+    @Upsert
+    suspend fun saveFinish(finish: BookFinishEntity)
+
+    @Query("DELETE FROM book_finish WHERE id = :id")
+    suspend fun removeFinish(id: Long)
+
+    @Query("SELECT * FROM book_finish ORDER BY finishedAt")
+    fun finishes(): Flow<List<BookFinishEntity>>
+
+    @Query("SELECT * FROM book_finish WHERE bookId = :bookId ORDER BY finishedAt")
+    fun finishesOf(bookId: Long): Flow<List<BookFinishEntity>>
+
     @Query("SELECT * FROM reading_position WHERE bookId = :bookId")
     suspend fun position(bookId: Long): ReadingPositionEntity?
 
