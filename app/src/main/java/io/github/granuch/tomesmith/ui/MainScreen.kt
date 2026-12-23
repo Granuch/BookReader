@@ -229,7 +229,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     }
                 }
                 entry<BookRoute> { route ->
-                    val model = viewModel { BookViewModel(route.bookId, container.library, container.notes, container.remover) }
+                    val model = viewModel { BookViewModel(route.bookId, container.library, container.reading, container.notes, container.remover) }
                     val removed: () -> Unit = { backStack.remove(route) }
                     val problem by model.problem.collectAsStateWithLifecycle()
                     val currentFolder by container.settings.folder.collectAsStateWithLifecycle(null)
@@ -247,6 +247,8 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             scan = scan,
                             onOpen = { id -> backStack.add(ReaderRoute(id)) },
                             onStatus = model::setStatus,
+                            onFinish = model::setFinish,
+                            onRemoveFinish = model::removeFinish,
                             onShelf = model::setShelf,
                             onFavorite = model::setFavorite,
                             onEncoding = model::setEncoding,

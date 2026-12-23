@@ -1,6 +1,7 @@
 package io.github.granuch.tomesmith.stats
 
 import io.github.granuch.tomesmith.book.BookFormat
+import io.github.granuch.tomesmith.data.BookFinishEntity
 import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.LibraryBook
 import io.github.granuch.tomesmith.data.ReadTime
@@ -27,6 +28,18 @@ class StatisticsTest {
 
     private fun of(span: Span, vararg times: ReadTime, date: LocalDate = tuesday, firstDay: DayOfWeek = DayOfWeek.MONDAY) =
         History(times.toList(), books, emptyList()).statistics(periodOf(span, date, firstDay), tuesday)
+
+    @Test fun finishedBooksBelongToTheirLocalDay() {
+        fun finish(id: Long, book: Long, month: Int, day: Int, hour: Int, zone: String = "Europe/Kyiv") = BookFinishEntity(id, book, at(month, day, hour, 0, zone), zone)
+        // The last one happened in January by the clock in Kyiv, but not where the user was.
+        val finishes = listOf(finish(1, 2, 12, 5, 20), finish(2, 1, 11, 30, 23), finish(3, 1, 12, 31, 23, "America/New_York"), finish(4, 9, 12, 6, 9))
+        val history = History(emptyList(), books, emptyList(), finishes = finishes)
+        fun of(span: Span) = history.statistics(periodOf(span, tuesday, DayOfWeek.MONDAY), tuesday).finished.map { it.book.id to it.date.dayOfYear }
+        assertEquals(listOf(2L to 339, 1L to 365), of(Span.MONTH))
+        assertEquals("A book that was read twice is there twice", listOf(1L, 2L, 1L), of(Span.YEAR).map { it.first })
+        assertEquals(emptyList<Any>(), of(Span.WEEK))
+        assertEquals("Earlier months can be reached", LocalDate.of(2026, 11, 30), history.firstDay)
+    }
 
     private fun minutes(ms: Long) = (ms / 60_000).toInt()
 

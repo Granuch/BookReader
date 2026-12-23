@@ -45,6 +45,30 @@ class ReadingDaoTest {
         assertEquals(ReadTime(8, "UTC", 0, readMs = 270_000, length = 160, paceMs = 230_000), reading.readTimes().first().single { it.bookId == 8L })
     }
 
+    @Test fun leafingBackIsNotReadingAgain() = runBlocking {
+        suspend fun read(at: Long, from: Int, to: Int, counted: Long = 5_000) = reading.addVisit(PageVisitEntity(sessionId = 1, openedAt = at, shownMs = counted, countedMs = counted, startOffset = from, endOffset = to))
+        suspend fun days() = reading.finishesOf(7).first().map { it.finishedAt }
+        reading.finish(7, 10_000, "UTC", length = 500)
+        assertEquals("The first time counts, however little was read here", listOf(10_000L), days())
+        assertEquals(BookStatus.FINISHED, database.library().book(7)?.status)
+        read(11_000, 0, 200)
+        read(12_000, 200, 499, counted = 0)
+        reading.finish(7, 13_000, "UTC", length = 500)
+        assertEquals("Two fifths were read and the rest leafed through", listOf(10_000L), days())
+        read(14_000, 200, 250)
+        reading.finish(7, 15_000, "UTC", length = 500)
+        assertEquals(listOf(10_000L, 15_000L), days())
+        read(16_000, 0, 200)
+        reading.finish(7, 17_000, "UTC", length = 500)
+        assertEquals("What was read before the last time does not count again", listOf(10_000L, 15_000L), days())
+    }
+
+    @Test fun aNewVersionOfABookTakesTheDaysOver() = runBlocking {
+        reading.finish(8, 10_000, "UTC", length = 60)
+        database.library().inherit(from = 8, to = 7)
+        assertEquals(listOf(7L), reading.finishes().first().map { it.bookId })
+    }
+
     @Test fun sessionsHaveTheirTimeAndEmptyOnesAreLeftOut() = runBlocking {
         // A page that was only leafed through does not count.
         val leafed = reading.startSession(ReadingSessionEntity(bookId = 7, startedAt = 3000, zone = "UTC"))

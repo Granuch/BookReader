@@ -65,6 +65,11 @@
     <string name="book_about">About the book</string>
     <string name="book_correct">Correct the book data</string>
     <string name="book_status">Status</string>
+    <!-- With a date. -->
+    <string name="finish_on">Finished on %1$s</string>
+    <string name="finish_add">Add the day when you finished it</string>
+    <string name="finish_another">Add another day</string>
+    <string name="finish_title">When did you finish it?</string>
     <string name="book_annotation">Annotation</string>
     <string name="book_facts">Details</string>
     <string name="fact_genres">Genres</string>
@@ -301,6 +306,8 @@
     <string name="hours_minutes">%1$d h %2$d min</string>
     <string name="less_than_minute">under 1 min</string>
     <string name="finished">Finished</string>
+    <!-- Above the books that were read to the end in a month or a year. -->
+    <string name="finished_books">Finished books</string>
 
     <string name="text_settings">Text settings</string>
     <string name="text_sample">Aa</string>

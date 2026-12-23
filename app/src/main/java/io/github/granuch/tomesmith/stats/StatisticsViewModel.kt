@@ -25,7 +25,7 @@ class StatisticsViewModel(private val reading: ReadingDao, library: LibraryDao, 
     /** A day in the period that is shown; null follows the calendar, also after midnight. */
     private val day = saved.getStateFlow<Long?>(DAY, null)
 
-    private val history = combine(reading.readTimes(), library.readBooks(), reading.sessionTimes(), reading.paces(), ::History)
+    private val history = combine(reading.readTimes(), library.readBooks(), reading.sessionTimes(), reading.paces(), reading.finishes(), ::History)
 
     /** Null until the first data has arrived from the disk. */
     val state: StateFlow<StatisticsState?> = combine(history, span, day) { history, name, day ->

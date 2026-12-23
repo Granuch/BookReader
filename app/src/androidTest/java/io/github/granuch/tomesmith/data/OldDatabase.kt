@@ -41,6 +41,11 @@ object OldDatabase {
             }
             if (version >= 11) connection.execSQL("UPDATE book_correction SET annotation = 'Другое' WHERE bookId = 7")
             if (version >= 12) connection.execSQL("INSERT INTO left_as_is (bookId) VALUES (8)")
+            if (version >= 13) {
+                connection.execSQL("INSERT INTO book_names (bookId, names) VALUES (7, 'егору 40')")
+                // The second book was read to its end.
+                connection.execSQL("INSERT INTO reading_position (bookId, charOffset, bookLength, updatedAt) VALUES (8, 0, 60, 3)")
+            }
             if (version >= 3) {
                 connection.execSQL("INSERT INTO shelf (id, name) VALUES (5, 'Дача')")
                 connection.execSQL("INSERT INTO shelf_book (shelfId, bookId) VALUES (5, 7)")

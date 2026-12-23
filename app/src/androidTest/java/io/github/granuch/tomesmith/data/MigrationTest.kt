@@ -1,5 +1,7 @@
 package io.github.granuch.tomesmith.data
 
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.granuch.tomesmith.book.ReadingDirection
@@ -29,6 +31,36 @@ class MigrationTest {
         OldDatabase.check(database)
         database.library().saveCorrection(BookCorrectionEntity(7, title = "Степь. История одной поездки"))
         assertEquals("Степь. История одной поездки", database.library().books().first().single().title)
+        database.close()
+    }
+
+    @Test fun theThirteenthVersionKeepsNamesAndLearnsWhenBooksWereFinished() = runBlocking {
+        val file = File(directory, "library.db")
+        OldDatabase.create(file, version = 13)
+        val database = AppDatabase.open(context, file.path)
+        val library = database.library()
+        assertEquals(listOf(BookNamesEntity(7, "егору 40")), library.names())
+        assertEquals(listOf(BookFinishEntity(1, 8, 2000, "UTC")), database.reading().finishes().first())
+        library.removeFavorite(7)
+        library.removeOwnCover(7)
+        library.removeCorrection(7)
+        OldDatabase.check(database, shelves = "5")
+        database.close()
+    }
+
+    @Test fun onlyTheEndOfAFinishedBookBecomesADay() = runBlocking {
+        val file = File(directory, "library.db")
+        OldDatabase.create(file, version = 13)
+        BundledSQLiteDriver().open(file.path).use { old ->
+            // A book that is still being read, although its end was looked at.
+            old.execSQL("INSERT INTO page_visit (id, sessionId, openedAt, shownMs, countedMs, startOffset, endOffset) VALUES (3, 1, 1500, 9000, 9000, 450, 500)")
+            // The end of the finished one was leafed through before, shown again later, and one page was in the middle.
+            old.execSQL("INSERT INTO page_visit (id, sessionId, openedAt, shownMs, countedMs, startOffset, endOffset) VALUES (4, 2, 1000, 500, 0, 30, 60)")
+            old.execSQL("INSERT INTO page_visit (id, sessionId, openedAt, shownMs, countedMs, startOffset, endOffset) VALUES (5, 2, 1100, 5000, 5000, 0, 30)")
+            old.execSQL("INSERT INTO page_visit (id, sessionId, openedAt, shownMs, countedMs, startOffset, endOffset) VALUES (6, 2, 9000, 5000, 5000, 30, 60)")
+        }
+        val database = AppDatabase.open(context, file.path)
+        assertEquals(listOf(BookFinishEntity(1, 8, 2000, "UTC")), database.reading().finishes().first())
         database.close()
     }
 

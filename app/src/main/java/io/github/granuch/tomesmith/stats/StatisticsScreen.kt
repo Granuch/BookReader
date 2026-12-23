@@ -95,6 +95,12 @@ fun StatisticsScreen(
                     HorizontalDivider()
                 }
             }
+            if (shown.finished.isNotEmpty()) {
+                item(key = "finished") {
+                    Heading(stringResource(R.string.finished_books), shown.finished.size.toString())
+                    for (finish in shown.finished) FinishLine(finish, locale) { onShow(Span.DAY, finish.date) }
+                }
+            }
             if (shown.sessions.isNotEmpty() && !isCalendar) {
                 item(key = "sessions") {
                     Heading(stringResource(if (shown.period.span == Span.DAY) R.string.sessions_of_day else R.string.sessions_longest))
@@ -248,6 +254,14 @@ private fun SessionLine(session: Session, span: Span, locale: Locale, onClick: (
         Text(DateTimeFormatter.ofPattern(pattern, locale).format(session.start), Modifier.width(if (span == Span.DAY) 56.dp else 92.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(session.book.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(duration(session.readMs), Modifier.padding(start = 12.dp), fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun FinishLine(finish: FinishedBook, locale: Locale, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(DateTimeFormatter.ofPattern("d MMM", locale).format(finish.date), Modifier.width(72.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(finish.book.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

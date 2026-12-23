@@ -4,6 +4,12 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Library
+- The page of a book tells when you finished it. Tomesmith remembers the day by itself, also when you read a book again, and finds it for books that you have finished here before. You can add, change or remove a day, for example for a book from FBReader.
+
+### Statistics
+- A month and a year show which books you have finished, and how many.
+
 ### Backup
 - Books that came over Wi-Fi or from another app are saved in the backup folder too, each of them once, and return with a backup. Until now only their progress and quotes did. Before restoring you see how many of them are there.
 
