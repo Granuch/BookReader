@@ -5,6 +5,8 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 ## [Unreleased]
 
 ### Library
+- At the end of a book the next volume of its series is one tap away, and the library offers it as well. When a volume in between is missing, you are told so.
+- A page for every series: the volumes in their order, how many you have finished, how long you have read, and which numbers are not in the library. Tap the name of a series in the library or on the page of a book.
 - The page of a book tells when you finished it. Tomesmith remembers the day by itself, also when you read a book again, and finds it for books that you have finished here before. You can add, change or remove a day, for example for a book from FBReader.
 
 ### Statistics

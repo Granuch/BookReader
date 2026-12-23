@@ -32,6 +32,7 @@ class BookScrollViewTest {
     ) as ComponentActivity
     private val shown = LinkedBlockingQueue<Pair<Page, Boolean>>()
     private val read = LinkedBlockingQueue<Page>()
+    private var ends = 0
     private lateinit var view: BookScrollView
 
     @After fun close() = main {
@@ -69,6 +70,7 @@ class BookScrollViewTest {
         view = BookScrollView(activity)
         view.onRest = { page, moved -> shown += page to moved }
         view.onRead = { piece, _ -> read += piece }
+        view.onEnd = { ends++ }
         activity.setContentView(FrameLayout(activity).apply { addView(view) })
         view.open(OpenBook("Test", content, BookImages({ null }, {}), BookFormat.FB2), style(), offset)
     }
@@ -84,6 +86,9 @@ class BookScrollViewTest {
             screens += last()
             check(screens.size < 50) { "The end was never reached: $screens" }
         }
+        assertEquals("Arriving is not going on", 0, ends)
+        main { view.turn(1) }
+        assertEquals(1, ends)
         screens.zipWithNext().forEach { (a, b) -> assertTrue("$a $b", b.start in a.start + 1..a.end) }
         assertTrue("Two parts share a screen", content.parts.drop(1).any { part -> screens.any { it.start < part.start && it.end > part.start } })
 

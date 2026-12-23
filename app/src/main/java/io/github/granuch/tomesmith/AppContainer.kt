@@ -21,6 +21,7 @@ import io.github.granuch.tomesmith.library.LibraryUpdater
 import io.github.granuch.tomesmith.library.ProgressTransfer
 import io.github.granuch.tomesmith.library.SeriesFinder
 import io.github.granuch.tomesmith.library.VersionCleaner
+import io.github.granuch.tomesmith.library.volumeToOffer
 import io.github.granuch.tomesmith.reader.BookOpener
 import io.github.granuch.tomesmith.reader.FontStore
 import io.github.granuch.tomesmith.reader.ReadingRecorder
@@ -82,9 +83,10 @@ class AppContainer(private val context: Context) {
 
     /**
      * The book to open on launch. After a restore into a fresh app there are books but no folder yet;
-     * then the library has to come first and ask for it.
+     * then the library has to come first and ask for it. It also comes first after the end of a volume,
+     * because it offers the next one there.
      */
-    suspend fun bookToOpen(): Long? = reading.lastBook()?.takeIf { opener.isAvailable(it) }
+    suspend fun bookToOpen(): Long? = reading.lastBook()?.takeIf { opener.isAvailable(it) && volumeToOffer(library.books().first()) == null }
 
     /** Saves the time of the last page and then, once a day, everything. */
     fun readingPaused() {

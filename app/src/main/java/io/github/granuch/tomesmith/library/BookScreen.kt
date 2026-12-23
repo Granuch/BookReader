@@ -1,5 +1,7 @@
 package io.github.granuch.tomesmith.library
 
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -85,6 +87,7 @@ fun BookScreen(
     onFavorite: (Boolean) -> Unit,
     onCorrect: () -> Unit,
     onQuotes: () -> Unit,
+    onSeries: (String) -> Unit,
     onRemove: () -> Unit,
     onBack: () -> Unit,
     contentPadding: PaddingValues,
@@ -101,7 +104,12 @@ fun BookScreen(
             Spacer(Modifier.height(4.dp))
             BookHead(book, coverFile, scan, onOpen, titleLines = Int.MAX_VALUE) {
                 if (book.series != null) {
-                    Text(seriesLine(book.series, book.seriesNumber), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        text = seriesLine(book.series, book.seriesNumber),
+                        modifier = Modifier.clickable(onClickLabel = stringResource(R.string.series_open), onClick = { onSeries(book.series) }).heightIn(min = 40.dp).wrapContentHeight(Alignment.CenterVertically),
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
                 }
             }
             SectionTitle(stringResource(R.string.book_status))

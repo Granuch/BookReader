@@ -55,6 +55,21 @@
     <string name="shelf_remove_text">All books stay in the library.</string>
     <!-- For example "Discworld, 5". -->
     <string name="series_number">%1$s, %2$s</string>
+    <string name="series_open">Show the series</string>
+    <string name="series_finished">%1$d of %2$d volumes finished</string>
+    <string name="series_time">%1$s of reading</string>
+    <!-- Numbers of volumes, for example "4, 6–8". -->
+    <string name="series_missing">Not in the library: %1$s</string>
+    <string name="volume_skipped">Volume %1$d is not in the library.</string>
+    <string name="volumes_skipped">Volumes %1$d to %2$d are not in the library.</string>
+    <!-- Above the next volume of a series; with the title of the book that was finished. -->
+    <string name="next_after">The next volume after “%1$s”</string>
+    <string name="end_title">The end of the book</string>
+    <!-- Below the next volume, so it has to be clear which book is meant. -->
+    <string name="end_favorite_add">Add the finished book to the favorites</string>
+    <string name="end_favorite_remove">Remove the finished book from the favorites</string>
+    <string name="end_next">The next volume</string>
+    <string name="end_no_next">The next volume is not in the library.</string>
     <string name="status_planned">Planned</string>
     <string name="status_reading">Reading</string>
     <string name="status_dropped">Dropped</string>

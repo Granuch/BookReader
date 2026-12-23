@@ -1,5 +1,9 @@
 package io.github.granuch.tomesmith.library
 
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -101,7 +105,7 @@ internal fun SearchRow(words: TextFieldState, onClose: () -> Unit) {
 }
 
 @Composable
-internal fun SectionHeader(section: Section, group: LibraryGroup, onShelf: (Long) -> Unit) {
+internal fun SectionHeader(section: Section, group: LibraryGroup, onShelf: (Long) -> Unit, onSeries: (String) -> Unit) {
     val name = section.name ?: stringResource(
         when {
             section.status != null -> section.status.label
@@ -111,6 +115,16 @@ internal fun SectionHeader(section: Section, group: LibraryGroup, onShelf: (Long
             else -> R.string.author_unknown
         },
     )
+    if (group == LibraryGroup.SERIES && section.name != null) {
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(R.string.series_open), onClick = { onSeries(section.name) }).heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SectionName(name, Modifier.weight(1f))
+            Icon(painterResource(R.drawable.ic_later), null, Modifier.padding(end = 8.dp).size(20.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return
+    }
     if (section.shelf == null) {
         SectionName(name, Modifier.padding(top = 10.dp))
         return
@@ -166,6 +180,11 @@ internal fun Modifier.bookClicks(id: Long, onOpen: (Long) -> Unit, onHold: (Long
 
 @Composable
 internal fun seriesLine(name: String, number: Double?): String = number?.let { stringResource(R.string.series_number, name, seriesNumber(it)) } ?: name
+
+/** Tells which volumes between two others are missing. */
+@Composable
+internal fun skippedVolumes(numbers: IntRange): String =
+    if (numbers.first == numbers.last) stringResource(R.string.volume_skipped, numbers.first) else stringResource(R.string.volumes_skipped, numbers.first, numbers.last)
 
 internal fun seriesNumber(number: Double): String = if (number % 1.0 == 0.0) number.toLong().toString() else number.toString()
 

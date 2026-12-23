@@ -45,6 +45,7 @@ class BookPagerViewTest {
     private val failures = LinkedBlockingQueue<Unit>()
     private val requested = CopyOnWriteArrayList<String>()
     private var fontDelay = 0L
+    private var ends = 0
     private lateinit var pager: BookPagerView
 
     @After fun close() = main {
@@ -86,6 +87,7 @@ class BookPagerViewTest {
         pager = BookPagerView(activity)
         pager.onPage = { page, turned -> shown += page to turned }
         pager.onFailure = { failures += Unit }
+        pager.onEnd = { ends++ }
         activity.setContentView(FrameLayout(activity).apply { addView(pager, width, FrameLayout.LayoutParams.MATCH_PARENT) })
         pager.fonts = { name -> fonts.open(name).also { if (it != null) Thread.sleep(fontDelay) } }
         val images = BookImages({ requested += it; image }, {})
@@ -131,6 +133,11 @@ class BookPagerViewTest {
         assertTrue(forward.all { it.end > it.start })
         // Every part begins on a new page.
         assertTrue(forward.map { it.start }.containsAll(content.parts.map { it.start }))
+        assertEquals("Arriving is not going on", 0, ends)
+        main { pager.turn(1) }
+        assertEquals(1, ends)
+        swipe(1)
+        assertEquals("A swipe means the same", 2, ends)
         assertEquals(forward.reversed(), turnAll(-1, forward.last()) { it.start == 0 })
     }
 

@@ -77,6 +77,7 @@ fun LibraryScreen(
     onAbout: (Long) -> Unit,
     /** Null makes a new shelf. */
     onShelf: (Long?) -> Unit,
+    onSeries: (String) -> Unit,
     onVersions: () -> Unit,
     onView: ((LibraryView) -> LibraryView) -> Unit,
     onChooseFolder: () -> Unit,
@@ -138,7 +139,7 @@ fun LibraryScreen(
                         }
                     }
                     for (section in sections) {
-                        if (view.group != LibraryGroup.ALL && view.group != LibraryGroup.FAVORITES) item(key = section.key, span = { GridItemSpan(maxLineSpan) }, contentType = "section") { SectionHeader(section, view.group, onShelf) }
+                        if (view.group != LibraryGroup.ALL && view.group != LibraryGroup.FAVORITES) item(key = section.key, span = { GridItemSpan(maxLineSpan) }, contentType = "section") { SectionHeader(section, view.group, onShelf, onSeries) }
                         // With several genres or shelves one book is on the screen several times.
                         items(section.books, key = { "${it.id} ${section.key}" }, contentType = { "book" }) {
                             if (view.list) BookLine(it, view.group, coverFile, state.scan, onOpen, onAbout) else BookCell(it, coverFile, state.scan, onOpen, onAbout)
@@ -179,7 +180,7 @@ private fun Top(
             ScanState.IDLE, ScanState.RUNNING -> Unit
         }
         if (state.broken.isNotEmpty()) BrokenFiles(state.broken)
-        if (showCurrent && state.current != null) CurrentBook(state.current, coverFile, state.scan, onOpen, onHold)
+        if (showCurrent && state.current != null) CurrentBook(state.current, state.finished, coverFile, state.scan, onOpen, onHold)
         if (state.bookCount == 0 && state.scan == ScanState.IDLE) {
             Column {
                 Text(stringResource(R.string.no_books_title), style = MaterialTheme.typography.titleMedium)
@@ -230,9 +231,15 @@ private fun headerNote(state: LibraryState): String? {
 }
 
 @Composable
-private fun CurrentBook(book: LibraryBook, coverFile: (String) -> File, scan: ScanState, onOpen: (Long) -> Unit, onHold: (Long) -> Unit) {
+private fun CurrentBook(book: LibraryBook, finished: EndOfBook?, coverFile: (String) -> File, scan: ScanState, onOpen: (Long) -> Unit, onHold: (Long) -> Unit) {
     Column {
-        BookHead(book, coverFile, scan, onOpen, Modifier.bookClicks(book.id, onOpen, onHold))
+        BookHead(book, coverFile, scan, onOpen, Modifier.bookClicks(book.id, onOpen, onHold)) {
+            if (finished == null) return@BookHead
+            val muted = MaterialTheme.colorScheme.onSurfaceVariant
+            book.series?.let { Text(seriesLine(it, book.seriesNumber), color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall) }
+            Text(stringResource(R.string.next_after, finished.book.title), Modifier.padding(top = 10.dp), color = muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            finished.next?.skipped?.let { Text(skippedVolumes(it), color = muted, style = MaterialTheme.typography.bodySmall) }
+        }
         Spacer(Modifier.height(20.dp))
         HorizontalDivider()
     }

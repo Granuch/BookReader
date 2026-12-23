@@ -113,6 +113,9 @@ class FixedPagerView(context: Context) : View(context), Pager {
     var onCenterTap: () -> Unit = {}
     var onEdgeSlide: (Float?) -> Unit = {}
 
+    /** Called when somebody wants to go on after the last page. */
+    var onEnd: () -> Unit = {}
+
     /** Called with the quote that was tapped. */
     var onQuote: (Long) -> Unit = {}
 
@@ -215,8 +218,10 @@ class FixedPagerView(context: Context) : View(context), Pager {
     fun turn(step: Int) {
         finishAnimation()
         clearSelection()
-        if (canTurn(step)) animate(0f, step)
+        if (canTurn(step)) animate(0f, step) else if (step > 0 && isAtEnd) onEnd()
     }
+
+    private val isAtEnd get() = book?.let { index == it.pageCount - 1 } == true
 
     fun release() {
         animator?.removeAllListeners()
@@ -677,12 +682,15 @@ class FixedPagerView(context: Context) : View(context), Pager {
 
     /** Turns the page after a quick movement or when it was pulled far enough, else puts it back. */
     private fun settle(speed: Float, mayTurn: Boolean = false) {
+        // The last page gives way less than the finger went.
+        val pulled = if (canTurn(if (shift < 0) nextSide else -nextSide)) shift else shift * 6
         val step = when {
             !mayTurn -> 0
-            shift < 0 && (speed < -flingSpeed || shift < -width * 0.35f && speed < flingSpeed) -> nextSide
-            shift > 0 && (speed > flingSpeed || shift > width * 0.35f && speed > -flingSpeed) -> -nextSide
+            pulled < 0 && (speed < -flingSpeed || pulled < -width * 0.35f && speed < flingSpeed) -> nextSide
+            pulled > 0 && (speed > flingSpeed || pulled > width * 0.35f && speed > -flingSpeed) -> -nextSide
             else -> 0
         }
+        if (step > 0 && isAtEnd) onEnd()
         animate(shift, if (canTurn(step)) step else 0)
     }
 

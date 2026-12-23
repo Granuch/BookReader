@@ -44,6 +44,7 @@ class FixedPagerViewTest {
     private val tappedQuotes = LinkedBlockingQueue<Long>()
     private val noWords = LinkedBlockingQueue<Unit>()
     private var selected: Selection? = null
+    private var ends = 0
     private lateinit var pager: FixedPagerView
 
     @After fun close() {
@@ -69,6 +70,7 @@ class FixedPagerViewTest {
                 shown += page.start to turned
             }
             pager.onCenterTap = { centerTaps++ }
+            pager.onEnd = { ends++ }
             pager.onSelection = {
                 selected = it
                 if (it?.settled == true) selections += it
@@ -138,6 +140,16 @@ class FixedPagerViewTest {
         touch(0.1f to 0.5f)
         touch(0.2f to 0.5f, 0.8f to 0.5f)
         nothing()
+        assertEquals(0, ends)
+        // Behind the last one is the end of the book, by a tap and by a swipe, quick or slow.
+        main { pager.goTo(book.pageCount - 1) }
+        next()
+        touch(0.9f to 0.5f)
+        touch(0.8f to 0.5f, 0.2f to 0.5f)
+        touch(0.9f to 0.5f, 0.3f to 0.5f, 0.3f to 0.5f, wait = 60)
+        main { assertEquals(3, ends) }
+        main { pager.goTo(0) }
+        next()
         // A short way back and forth is no turn.
         touch(0.6f to 0.5f, 0.5f to 0.5f, 0.59f to 0.5f, wait = 30)
         nothing()
