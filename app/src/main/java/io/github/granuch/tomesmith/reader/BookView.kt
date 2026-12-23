@@ -39,6 +39,9 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
     /** Called when text was selected, when a finger begins to change the selection, and with null when it is gone. */
     var onSelection: (Selection?) -> Unit by selection::onChange
 
+    /** Called when somebody wants to go on after the end of the book. */
+    var onEnd: () -> Unit = {}
+
     /** Called when the text cannot be shown. No page is reported then, so the saved place stays. */
     var onFailure: () -> Unit = {}
 
@@ -78,6 +81,9 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
 
     /** Whether there is more text in this direction that is still being laid out. */
     protected abstract fun isComing(step: Int): Boolean
+
+    /** Whether the end of the book is on the screen. */
+    protected abstract val isAtEnd: Boolean
 
     /** Lays everything out again at the same place. */
     protected abstract fun rebuild()

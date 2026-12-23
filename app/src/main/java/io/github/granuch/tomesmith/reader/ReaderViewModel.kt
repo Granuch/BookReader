@@ -11,6 +11,8 @@ import io.github.granuch.tomesmith.book.ReadingDirection
 import io.github.granuch.tomesmith.data.BookDirectionEntity
 import io.github.granuch.tomesmith.data.LibraryDao
 import io.github.granuch.tomesmith.data.ReadingDao
+import io.github.granuch.tomesmith.library.EndOfBook
+import io.github.granuch.tomesmith.library.nextVolume
 import io.github.granuch.tomesmith.stats.Speed
 import io.github.granuch.tomesmith.stats.speedOf
 import java.io.IOException
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -60,6 +63,14 @@ class ReaderViewModel(
     val speed: StateFlow<Speed?> = combine(reading.paces(), _state) { paces, state ->
         (state as? ReaderState.Ready)?.let { speedOf(bookId, it.book.format, paces) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** What is offered after the last page. */
+    val end: StateFlow<EndOfBook?> = library.books().map { books -> books.find { it.id == bookId }?.let { EndOfBook(it, nextVolume(it, books)) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setFavorite(on: Boolean) {
+        viewModelScope.launch { if (on) library.addFavorite(bookId) else library.removeFavorite(bookId) }
+    }
 
     // Survives when Android stops the app in the background.
     private val jumps = JumpHistory(saved.get<IntArray>(JUMPS)?.toList().orEmpty(), saved[TURNS] ?: 0)

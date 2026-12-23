@@ -212,8 +212,11 @@ class BookScrollView(context: Context) : BookView(context) {
         invalidate()
     }
 
+    override val isAtEnd: Boolean get() = endIsKnown() && below() < 1
+
     override fun turn(step: Int) {
         val style = style ?: return
+        if (step > 0 && !gliding && isAtEnd) return onEnd()
         // Two lines stay, so that the eye finds the place again.
         val lines = 2 * style.settings.size * style.settings.lineHeight / 100f * density
         glide(step * (height - lines).coerceAtLeast(height / 2f))
@@ -311,6 +314,8 @@ class BookScrollView(context: Context) : BookView(context) {
                 }
                 tracker = VelocityTracker.obtain()
                 dragging = false
+                // Whoever scrolls to the end has only arrived. Pulling once more means going on.
+                beganAtEnd = isAtEnd
                 touchBegins(event)
             }
             MotionEvent.ACTION_MOVE -> if (!touchSelects(event)) {
@@ -334,6 +339,7 @@ class BookScrollView(context: Context) : BookView(context) {
             MotionEvent.ACTION_UP -> {
                 tracker?.addMovement(event)
                 if (!touchEnds()) {
+                    if (dragging && beganAtEnd && downY - event.y > height * PULL) onEnd()
                     if (dragging) letGo(tracker?.run { computeCurrentVelocity(1000, maximumSpeed); yVelocity } ?: 0f) else if (!moved && !stopped) tap(event)
                 }
             }
@@ -353,6 +359,7 @@ class BookScrollView(context: Context) : BookView(context) {
         return true
     }
 
+    private var beganAtEnd = false
     private val minimumSpeed = ViewConfiguration.get(context).scaledMinimumFlingVelocity
     private val maximumSpeed = ViewConfiguration.get(context).scaledMaximumFlingVelocity.toFloat()
 
@@ -408,6 +415,9 @@ class BookScrollView(context: Context) : BookView(context) {
     private companion object {
         const val GLIDE_MS = 260
         const val EDGE = 0.15f
+
+        /** How far the end of the book has to be pulled, as a part of the height. */
+        const val PULL = 0.12f
         const val ON_TOP = 10f
 
         /** More paragraphs than any part has. */

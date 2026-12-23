@@ -22,6 +22,9 @@ data class ReadTime(
 /** How much of a book was read, in its own unit, and how long it took. */
 data class BookPace(val bookId: Long, val format: BookFormat, val length: Long, val readMs: Long)
 
+/** How long a book was read. */
+data class BookReadTime(val bookId: Long, val readMs: Long)
+
 data class SessionTime(val id: Long, val bookId: Long, val zone: String, val startedAt: Long, val readMs: Long)
 
 /** The whole reading history in a few numbers. */
@@ -127,6 +130,9 @@ interface ReadingDao {
         """,
     )
     fun paces(): Flow<List<BookPace>>
+
+    @Query("SELECT s.bookId AS bookId, SUM(v.countedMs) AS readMs FROM page_visit v JOIN reading_session s ON s.id = v.sessionId GROUP BY s.bookId")
+    fun bookTimes(): Flow<List<BookReadTime>>
 
     /** Removes a session with its pages. The place in the book stays. */
     @Query("DELETE FROM reading_session WHERE id = :id")

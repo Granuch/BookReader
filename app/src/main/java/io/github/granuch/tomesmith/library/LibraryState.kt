@@ -16,7 +16,7 @@ import java.text.Collator
 data class LibraryState(
     val folder: String?,
     val bookCount: Int,
-    /** The book being read now, shown large above the others. */
+    /** The book being read now, or the volume after the one that was finished last. It is shown large above the others. */
     val current: LibraryBook?,
     val books: List<LibraryBook>,
     val broken: List<BrokenFile>,
@@ -25,12 +25,17 @@ data class LibraryState(
     val shelves: List<ShelfEntity> = emptyList(),
     /** How many older versions of books could be deleted. */
     val oldVersions: Int = 0,
+    /** Set when [current] follows a finished book. */
+    val finished: EndOfBook? = null,
 )
 
 /** [books] come from the database with the book read last at the top. */
 fun libraryState(folder: String?, books: List<LibraryBook>, broken: List<BrokenFile>, scan: ScanState, view: LibraryView, shelves: List<ShelfEntity> = emptyList()): LibraryState {
-    val current = books.firstOrNull { it.status == BookStatus.READING && it.lastReadAt != null }
-    return LibraryState(folder, books.size, current, books, broken, scan, view, shelves)
+    // Only right after the end of a volume. When another book was opened since then, that one is what the user wants.
+    val finished = books.firstOrNull()?.takeIf { it.status == BookStatus.FINISHED && it.lastReadAt != null }
+        ?.let { EndOfBook(it, nextVolume(it, books)) }?.takeIf { it.next?.book?.status == BookStatus.PLANNED }
+    val current = finished?.next?.book ?: books.firstOrNull { it.status == BookStatus.READING && it.lastReadAt != null }
+    return LibraryState(folder, books.size, current, books, broken, scan, view, shelves, finished = finished)
 }
 
 /**

@@ -92,7 +92,10 @@ import io.github.granuch.tomesmith.library.readPicture
 import io.github.granuch.tomesmith.library.withoutData
 import io.github.granuch.tomesmith.reader.NotesViewModel
 import io.github.granuch.tomesmith.reader.ReaderScreen
+import io.github.granuch.tomesmith.reader.EndActions
 import io.github.granuch.tomesmith.reader.ReaderViewModel
+import io.github.granuch.tomesmith.library.SeriesScreen
+import io.github.granuch.tomesmith.library.SeriesViewModel
 import io.github.granuch.tomesmith.reader.TextViewModel
 import io.github.granuch.tomesmith.settings.CatalogSection
 import io.github.granuch.tomesmith.settings.SettingsScreen
@@ -140,6 +143,10 @@ private data class BookRoute(val bookId: Long) : NavKey
 
 @Serializable
 private data class CorrectionRoute(val bookId: Long) : NavKey
+
+/** Named by its name, because corrections of the user have no other sign for a series. */
+@Serializable
+private data class SeriesRoute(val name: String) : NavKey
 
 /** One book without data after another. */
 @Serializable
@@ -219,6 +226,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             onOpen = { id -> backStack.add(ReaderRoute(id)) },
                             onAbout = { id -> backStack.add(BookRoute(id)) },
                             onShelf = { id -> backStack.add(ShelfRoute(id)) },
+                            onSeries = { name -> backStack.add(SeriesRoute(name)) },
                             onVersions = { backStack.add(VersionsRoute) },
                             onView = model::setView,
                             onChooseFolder = chooseFolder,
@@ -254,6 +262,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             onEncoding = model::setEncoding,
                             onNewShelf = { backStack.add(ShelfRoute(null, route.bookId)) },
                             onQuotes = { backStack.add(QuotesRoute(route.bookId)) },
+                            onSeries = { name -> if (backStack.getOrNull(backStack.lastIndex - 1) == SeriesRoute(name)) backStack.remove(route) else backStack.add(SeriesRoute(name)) },
                             onCorrect = { backStack.add(CorrectionRoute(route.bookId)) },
                             onRemove = { model.remove(removed) },
                             onBack = { backStack.remove(route) },
@@ -301,6 +310,14 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                         ReviewScreen(it, onSkip = model::next, onLeave = model::leaveAsIs, onDone = close, contentPadding = padding) { book ->
                             CorrectionEntry(container, book, onSaved = { model.next(book) }, onBack = close, contentPadding = PaddingValues(0.dp), searchFirst = true)
                         }
+                    }
+                }
+                entry<SeriesRoute> { route ->
+                    val model = viewModel { SeriesViewModel(route.name, container.library, container.reading) }
+                    val state by model.state.collectAsStateWithLifecycle()
+                    val scan by container.updater.state.collectAsStateWithLifecycle()
+                    state?.let {
+                        SeriesScreen(it, container.covers::file, scan, onOpen = { id -> backStack.add(ReaderRoute(id)) }, onAbout = { id -> backStack.add(BookRoute(id)) }, onBack = { backStack.remove(route) }, contentPadding = padding)
                     }
                 }
                 entry<ShelfRoute> { route ->
@@ -351,6 +368,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             onChooseFont = { fontPicker.launch(arrayOf("*/*")) },
                             notes = notes,
                             actions = notesModel,
+                            end = EndActions(model.end, container.covers::file, onRead = { id -> backStack[backStack.lastIndex] = ReaderRoute(id) }, onFavorite = model::setFavorite),
                             onBack = { backStack.remove(route) },
                         )
                     }

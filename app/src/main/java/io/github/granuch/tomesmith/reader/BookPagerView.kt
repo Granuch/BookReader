@@ -75,8 +75,12 @@ class BookPagerView(context: Context) : BookView(context) {
             pendingTurns * step < 0 -> pendingTurns += step
             canTurn(step) -> animate(-step * width.toFloat(), step)
             isComing(step) -> pendingTurns += step
+            step > 0 && isAtEnd -> onEnd()
         }
     }
+
+    override val isAtEnd: Boolean
+        get() = index == book?.content?.parts?.lastIndex && parts[index]?.let { it.pages > 0 && it.page == it.pages - 1 } == true
 
     override fun isComing(step: Int) = (parts[index]?.pages ?: 0) > 0 && parts[index + step]?.pages == 0
 
@@ -340,6 +344,7 @@ class BookPagerView(context: Context) : BookView(context) {
         // The page goes back first, and turns as soon as the next part is there.
         if (step != 0 && !turns && (pendingTurns != 0 || isComing(step))) pendingTurns += step
         animate(if (turns) -step * width.toFloat() else 0f, if (turns) step else 0)
+        if (step > 0 && !turns && isAtEnd) onEnd()
         dragging = false
         currentDrag = 0f
         fingerDrag = 0f

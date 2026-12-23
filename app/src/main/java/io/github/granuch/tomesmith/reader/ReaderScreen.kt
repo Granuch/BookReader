@@ -84,7 +84,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** What is shown over the page. */
-private enum class Overlay { NONE, MENU, TEXT, CONTENTS, NOTES, QUOTE, EDITOR, LOOK_UP, NOTE, SEARCH, FOUND }
+private enum class Overlay { NONE, MENU, TEXT, CONTENTS, NOTES, QUOTE, EDITOR, LOOK_UP, NOTE, SEARCH, FOUND, END }
 
 /** How long the screen stays on without a page turn. After that the phone's own timeout applies. */
 private const val SCREEN_ON_MS = 5 * 60_000L
@@ -110,12 +110,13 @@ fun ReaderScreen(
     onChooseFont: () -> Unit,
     notes: BookNotes,
     actions: NoteActions,
+    end: EndActions,
     onBack: () -> Unit,
 ) = PageColors(look.text.theme) {
     when (state) {
         ReaderState.Loading -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         is ReaderState.Failed -> Failure(state, onBack)
-        is ReaderState.Ready -> OpenedBook(state, place, speed, look, direction, fontError, fonts, onPage, onRest, onRead, onJump, onJumpBack, onFailure, onText, onBrightness, onDirection, onChooseFont, notes, actions, onBack)
+        is ReaderState.Ready -> OpenedBook(state, place, speed, look, direction, fontError, fonts, onPage, onRest, onRead, onJump, onJumpBack, onFailure, onText, onBrightness, onDirection, onChooseFont, notes, actions, end, onBack)
     }
 }
 
@@ -158,6 +159,7 @@ private fun OpenedBook(
     onChooseFont: () -> Unit,
     notes: BookNotes,
     actions: NoteActions,
+    end: EndActions,
     onBack: () -> Unit,
 ) {
     val text = look.text
@@ -262,6 +264,7 @@ private fun OpenedBook(
                         it.onCenterTap = { overlay = if (overlay == Overlay.NONE) Overlay.MENU else Overlay.NONE }
                         it.onQuote = onQuote
                         it.onSelection = onSelection
+                        it.onEnd = { overlay = Overlay.END }
                         it.onNoWords = {
                             // Nobody expects words to select in a drawing.
                             if (!pages.isArt) Toast.makeText(context, if (pages.hasLetters) R.string.pdf_no_words else R.string.pdf_words_android, Toast.LENGTH_LONG).show()
@@ -308,6 +311,7 @@ private fun OpenedBook(
                         }
                         it.onQuote = onQuote
                         it.onSelection = onSelection
+                        it.onEnd = { overlay = Overlay.END }
                         it.restyle(style)
                         it.markQuotes(marks)
                         it.mark(if (overlay == Overlay.FOUND) found?.hits.orEmpty() else emptyList(), selectedHit)
@@ -402,6 +406,7 @@ private fun OpenedBook(
                     onClose = { overlay = Overlay.NONE },
                 )
             }
+            Overlay.END -> EndPanel(end, onLibrary = onBack, onClose = { overlay = Overlay.NONE })
             Overlay.LOOK_UP -> LookUpPanel(selected, notes.lookUpApp, actions::usedToLookUp, onClose = { overlay = Overlay.NONE })
             Overlay.NOTE -> NotePanel(
                 note = state.book.content.notes[note].orEmpty(),
