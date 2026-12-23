@@ -7,7 +7,7 @@ class VolumeKeys {
     /** Goes one page forward (1) or back (-1). Null while no page is there to be turned. */
     var onTurn: ((step: Int) -> Unit)? = null
 
-    /** Whether the volume was pressed to be let go again, so that the phone must not hear of it either. */
+    /** Whether the key that is down has turned a page. The rest of this press is then kept from the phone as well. */
     private var held = false
 
     /** Returns true when the event was meant for the page. */

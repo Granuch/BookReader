@@ -615,8 +615,10 @@ private fun TurnWithVolumeKeys(onTurn: (Int) -> Unit) {
     val keys = (LocalActivity.current as? MainActivity)?.volumeKeys ?: return
     val turn by rememberUpdatedState(onTurn)
     DisposableEffect(keys) {
-        keys.onTurn = { turn(it) }
-        onDispose { keys.onTurn = null }
+        val mine: (Int) -> Unit = { turn(it) }
+        keys.onTurn = mine
+        // When another book is opened over this one, its page may be there before this one is gone.
+        onDispose { if (keys.onTurn === mine) keys.onTurn = null }
     }
 }
 
