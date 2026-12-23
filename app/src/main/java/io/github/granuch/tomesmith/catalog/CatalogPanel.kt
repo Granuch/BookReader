@@ -68,6 +68,8 @@ fun CatalogPanel(
     onSearchText: (List<String>) -> Unit,
     onChoose: (CatalogBook) -> Unit,
     onKin: (LibraryBook) -> Unit,
+    /** The words are right, although no catalogue has to know them. */
+    onWords: (title: String, author: String) -> Unit,
     onClear: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -142,6 +144,9 @@ fun CatalogPanel(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         ActionButton(stringResource(R.string.catalog_search), search, enabled = state != CatalogState.Searching && sent.any { it.text.isNotBlank() })
                         if (byText && clues != null && clues.passages.size > passages.size) TextButton({ nextPassages(clues.passages) }) { Text(stringResource(R.string.catalog_other_words)) }
+                    }
+                    if (!byText && titleWords.text.isNotBlank() && (titleWords.text.toString() != title || authorWords.text.toString() != author)) {
+                        TextButton({ onWords(titleWords.text.toString(), authorWords.text.toString()) }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.catalog_use_words)) }
                     }
                     if (byText || clues?.passages?.isNotEmpty() == true) {
                         if (hasKey) {

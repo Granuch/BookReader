@@ -7,7 +7,7 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 ### Library
 - Books whose file says nothing about them: when you look one up online, Tomesmith reads the title, the author and the ISBN in the book itself and puts them into the search. This happens on the phone.
 - When a book has no title page either, it can be found by a few words from its text. You see the words, can change them or take other ones, and they are sent to Google Books only when you tap “Search”. It needs your key for Google Books.
-- Volumes of one series are recognized by the names in them, without the internet: when one of them has its author and series, the others can take them over with one tap. This also helps with translations by fans, which no catalogue knows.
+- Volumes of one series are recognized by the names in them, without the internet: when one of them has its author and series, the others can take them over with one tap. This also helps with translations by fans, which no catalogue knows. What was read on the first page can be used without a search.
 - Books whose title is only a row of letters and digits, or “Unknown” with the name of whoever has made the file, count as books without data too.
 - Go through all books without a title or an author one after another: the settings, under “Book data”, tell how many there are. Every book begins with the search, and what should stay as it is is not offered again.
 - The annotation of a book can be corrected or written by hand, and Google Books fills it in when it was empty.

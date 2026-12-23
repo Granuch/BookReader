@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.book.BookClues
+import io.github.granuch.tomesmith.book.isPlaceholder
 import io.github.granuch.tomesmith.catalog.CatalogBook
 import io.github.granuch.tomesmith.catalog.CatalogPanel
 import io.github.granuch.tomesmith.catalog.CatalogState
@@ -120,6 +121,12 @@ fun CorrectionScreen(
                     authors.setTextAndPlaceCursorAtEnd(filled.authors)
                     series.setTextAndPlaceCursorAtEnd(filled.series)
                     number.setTextAndPlaceCursorAtEnd(filled.number)
+                    close()
+                },
+                onWords = { words, person ->
+                    title.setTextAndPlaceCursorAtEnd(words)
+                    // Whoever has made a file without a title is not its author.
+                    if (person.isNotBlank() || isPlaceholder(entered.title)) authors.setTextAndPlaceCursorAtEnd(person)
                     close()
                 },
                 onClear = onCloseCatalog,
