@@ -79,6 +79,8 @@ class BookScrollView(context: Context) : BookView(context) {
         clearSelection()
         anchor = offset
         reports++
+        // Until the next parts are there, it could be seen below the text.
+        stopCounter()
         val part = parts[partWith(offset)]?.takeIf { it.height > 0 } ?: return rebuild(keepShown = true)
         part.placeOf(offset) { y ->
             if (anchor != offset || parts[part.index] != part) return@placeOf
@@ -119,6 +121,7 @@ class BookScrollView(context: Context) : BookView(context) {
         reports++
         screenChanged()
         if (width == 0 || height == 0) return
+        prepareCount()
         val shown = if (!keepShown) emptyList() else outgoing.ifEmpty { parts.values.filter { it.height > 0 } }
         parts.values.filter { it !in shown }.forEach { it.destroy() }
         parts.clear()
@@ -140,6 +143,12 @@ class BookScrollView(context: Context) : BookView(context) {
         }
     }
 
+    override val sizeScript get() = "$SCROLL_SCRIPT partHeight"
+
+    override fun sizeOf(answer: Double) = ceil(answer * density).toInt()
+
+    override fun numberNow(sizes: PartSizes) = parts[index]?.takeIf { it.height > 0 }?.let { sizes.screen(index, hidden, height, screenStep(), isAtEnd) }
+
     private fun onReady(part: PartView) {
         if (part.index == index) {
             hidden = part.anchorPlace
@@ -147,6 +156,7 @@ class BookScrollView(context: Context) : BookView(context) {
             outgoing = emptyList()
         }
         arrange()
+        measured(part.index, part.height)
         // It is what was asked for, or it fills the empty space at the bottom.
         if (!isMoving && onScreen().any { it.first == part }) rest(moved = false)
     }
@@ -215,11 +225,16 @@ class BookScrollView(context: Context) : BookView(context) {
     override val isAtEnd: Boolean get() = endIsKnown() && below() < 1
 
     override fun turn(step: Int) {
-        val style = style ?: return
+        if (style == null) return
         if (step > 0 && !gliding && isAtEnd) return onEnd()
-        // Two lines stay, so that the eye finds the place again.
-        val lines = 2 * style.settings.size * style.settings.lineHeight / 100f * density
-        glide(step * (height - lines).coerceAtLeast(height / 2f))
+        glide(step * screenStep().toFloat())
+    }
+
+    /** How far a tap moves the text. Two lines stay, so that the eye finds the place again. A whole number, because the pages are counted by it. */
+    private fun screenStep(): Int {
+        val settings = style!!.settings
+        val lines = 2 * settings.size * settings.lineHeight / 100f * density
+        return (height - lines).coerceAtLeast(height / 2f).roundToInt()
     }
 
     private fun glide(distance: Float) {
@@ -285,6 +300,7 @@ class BookScrollView(context: Context) : BookView(context) {
     private fun rest(moved: Boolean) {
         reports++
         screenChanged()
+        tellNumber(jumped = true)
         ask({ part, from, to -> "shown($from,$to,${(height / 2f - topOf(part)) / density})" }) { answers ->
             val numbers = answers.map { (part, result) -> numbers(result, 3) ?: return@ask fail("Part ${part.index} did not report its text: $result") }
             val length = book!!.content.length
@@ -381,7 +397,7 @@ class BookScrollView(context: Context) : BookView(context) {
             web.evaluateJavascript("$SCROLL_SCRIPT partHeight+','+placeOf($anchor)") { result ->
                 if (destroyed) return@evaluateJavascript
                 val numbers = numbers(result, 2) ?: return@evaluateJavascript fail("Part $index was not laid out: $result")
-                height = ceil(numbers[0] * density).toInt()
+                height = sizeOf(numbers[0])
                 anchorPlace = (numbers[1] * density).toFloat()
                 // A short part must not hide the next one with its empty rest.
                 web.clipBounds = Rect(0, 0, web.width, minOf(height, web.height))

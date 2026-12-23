@@ -44,6 +44,8 @@ class BookPagerViewTest {
     private val shown = LinkedBlockingQueue<Pair<Page, Boolean>>()
     private val failures = LinkedBlockingQueue<Unit>()
     private val requested = CopyOnWriteArrayList<String>()
+    private val numbers = LinkedBlockingQueue<PageNumber>()
+    private val sizes = SavedSizes()
     private var fontDelay = 0L
     private var ends = 0
     private lateinit var pager: BookPagerView
@@ -86,12 +88,13 @@ class BookPagerViewTest {
     private fun open(content: BookContent, offset: Int, width: Int = FrameLayout.LayoutParams.MATCH_PARENT, image: ByteArray? = null) = main {
         pager = BookPagerView(activity)
         pager.onPage = { page, turned -> shown += page to turned }
+        pager.onNumber = { numbers += it }
         pager.onFailure = { failures += Unit }
         pager.onEnd = { ends++ }
         activity.setContentView(FrameLayout(activity).apply { addView(pager, width, FrameLayout.LayoutParams.MATCH_PARENT) })
         pager.fonts = { name -> fonts.open(name).also { if (it != null) Thread.sleep(fontDelay) } }
         val images = BookImages({ requested += it; image }, {})
-        pager.open(OpenBook("Test", content, images, BookFormat.FB2), style, offset)
+        pager.open(OpenBook("Test", content, images, BookFormat.FB2, sizes = sizes), style, offset)
     }
 
     /** Turns pages one by one until the book does not move any more. */
@@ -139,6 +142,34 @@ class BookPagerViewTest {
         swipe(1)
         assertEquals("A swipe means the same", 2, ends)
         assertEquals(forward.reversed(), turnAll(-1, forward.last()) { it.start == 0 })
+    }
+
+    /** The number when all pages are counted. */
+    private fun counted(): PageNumber = generateSequence { requireNotNull(numbers.poll(20, TimeUnit.SECONDS)) { "The pages were not counted" } }.first { it.exact }
+
+    @Test fun everyTurnedPageIsOneMore() {
+        val content = text(parts = 5, paragraphs = 25)
+        open(content, 0)
+        val first = next().first
+        val number = counted()
+        assertEquals(1, number.page)
+        val pages = turnAll(1, first) { it.end == content.length }
+        assertEquals("The parts that nobody had seen were counted as they are read", pages.size, number.of)
+        assertEquals((2..pages.size).map { PageNumber(it, pages.size, exact = true) }, generateSequence { numbers.poll() }.toList())
+        // Another width, other pages.
+        main { pager.layoutParams = pager.layoutParams.apply { width = pager.width * 2 / 3 } }
+        val last = next().first
+        val narrow = counted()
+        assertTrue("$narrow", narrow.of > pages.size)
+        assertEquals(narrow.of, narrow.page)
+        assertEquals(narrow.of, turnAll(-1, last) { it.start == 0 }.size)
+        assertEquals(1, generateSequence { numbers.poll() }.last().page)
+        // The next time nothing has to be counted.
+        val width = pager.width
+        main { pager.release() }
+        open(content, content.parts[4].start, width)
+        next()
+        assertEquals(narrow.of, numbers.poll()?.takeIf { it.exact }?.of)
     }
 
     @Test fun quickTurnsAreNotLost() {

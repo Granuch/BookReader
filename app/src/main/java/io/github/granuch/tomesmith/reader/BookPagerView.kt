@@ -113,6 +113,7 @@ class BookPagerView(context: Context) : BookView(context) {
             finishAnimation()
             part.page = page[0].toInt().coerceIn(0, part.pages - 1)
             show(0f)
+            tellNumber(jumped = true)
             report(turned = false)
         }
     }
@@ -145,6 +146,7 @@ class BookPagerView(context: Context) : BookView(context) {
         screenChanged()
         if (width == 0 || height == 0) return
         finishAnimation()
+        prepareCount()
         // While one change is still being prepared, the page from before it stays.
         val shown = if (keepShown) outgoing ?: parts[index]?.takeIf { it.pages > 0 } else null
         if (shown != null) {
@@ -163,11 +165,19 @@ class BookPagerView(context: Context) : BookView(context) {
         parts[i] = PartView(i).also { it.load(pageHtml(content.parts[i], content.language, style!!)) }
     }
 
+    override val sizeScript get() = "$PAGE_SCRIPT pageWidth&&pages"
+
+    override fun sizeOf(answer: Double) = answer.toInt()
+
+    override fun numberNow(sizes: PartSizes) = parts[index]?.takeIf { it.pages > 0 }?.let { sizes.page(index, it.page, isAtEnd) }
+
     private fun onReady(part: PartView) {
+        measured(part.index, part.pages)
         if (part.index == index) {
             outgoing?.destroy()
             outgoing = null
             show(0f)
+            tellNumber(jumped = true)
             report(turned = false)
             loadNeighbors()
         } else {
@@ -242,6 +252,7 @@ class BookPagerView(context: Context) : BookView(context) {
             show(0f)
             loadNeighbors()
         }
+        tellNumber(step)
         report(turned = true)
     }
 

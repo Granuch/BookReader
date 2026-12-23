@@ -57,6 +57,9 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
      */
     var onEdgeSlide: (Float?) -> Unit = {}
 
+    /** Called when another page is on the screen, and when its number is known better. */
+    var onNumber: (PageNumber) -> Unit = {}
+
     /** Gives the font file with this name. Called from a thread of the engine. */
     var fonts: (String) -> InputStream? = { null }
 
@@ -98,6 +101,7 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
     protected abstract fun rebuild()
 
     open fun release() {
+        stopCounter()
         removeCallbacks(hold)
         removeCallbacks(turnWhileSelecting)
         book = null
@@ -110,6 +114,101 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
         selection.letters = null
         // The selection goes on where the finger is.
         if (selecting) withLetters { drag() }
+    }
+
+    /** The sizes of the parts with the look they have now, and the name of that look. */
+    private var sizes: PartSizes? = null
+    private var look = ""
+    private var number: PageNumber? = null
+
+    /** The part that is laid out only to count its pages. It lies below everything else, where nobody sees it. */
+    private var counter: PartWeb? = null
+    private var mayCount = true
+    private val count = Runnable { countNext() }
+
+    /** Asks a part for its size, and what the answer is in the unit of [PartSizes]. */
+    protected abstract val sizeScript: String
+    protected abstract fun sizeOf(answer: Double): Int
+
+    /** The number of the page on the screen, or null while there is no page. */
+    protected abstract fun numberNow(sizes: PartSizes): PageNumber?
+
+    /** Everything is about to be laid out. Pages that were counted stay valid as long as the look is the same. */
+    protected fun prepareCount() {
+        stopCounter()
+        val content = book?.content ?: return
+        val screen = "$width-$height-$density-${resources.configuration.fontScale}-${WebView.getCurrentWebViewPackage()?.versionName}"
+        val now = lookOf(content, style!!, screen)
+        if (now == look && sizes != null) return
+        look = now
+        sizes = PartSizes(content.parts.map { it.length }, book?.sizes?.get(now))
+        number = null
+    }
+
+    /** The part [index] was laid out, for reading or for counting. */
+    protected fun measured(index: Int, size: Int) {
+        val sizes = sizes ?: return
+        if (sizes.put(index, size) && sizes.missing == null) book?.sizes?.set(look, sizes.toList())
+        if (sizes.missing == null || number == null) tellNumber()
+        countSoon(COUNT_AFTER_MS)
+    }
+
+    /** Tells the number after [step] pages were turned. After a jump the last number does not matter. */
+    protected fun tellNumber(step: Int = 0, jumped: Boolean = false) {
+        countSoon(COUNT_AFTER_MS)
+        val now = numberNow(sizes ?: return)
+        val next = numberAfter(number.takeIf { !jumped }, step, now) ?: return
+        if (next == number) return
+        number = next
+        onNumber(next)
+    }
+
+    private fun countSoon(delay: Long) {
+        removeCallbacks(count)
+        if (mayCount && counter == null && sizes?.missing != null) postDelayed(count, delay)
+    }
+
+    /** Lays out one part that nobody has seen yet, and after it the next one. Whoever turns a page goes first. */
+    private fun countNext() {
+        val content = book?.content ?: return
+        val index = sizes?.missing ?: return
+        // It goes on when the book is on the screen again.
+        if (counter != null || windowVisibility != VISIBLE) return
+        if (touching || isMoving) return countSoon(COUNT_AFTER_MS)
+        val part = CountedPart(index)
+        part.load(pageHtml(content.parts[index], content.language, style!!))
+        counter = part
+    }
+
+    protected fun stopCounter() {
+        removeCallbacks(count)
+        counter?.destroy()
+        counter = null
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility == VISIBLE) countSoon(COUNT_AFTER_MS)
+    }
+
+    private inner class CountedPart(index: Int) : PartWeb(index) {
+        override fun measure() = web.evaluateJavascript(sizeScript) { result ->
+            // Not from inside of the call: the engine that has just answered is closed here.
+            post {
+                if (destroyed) return@post
+                stopCounter()
+                val size = numbers(result, 1)?.first()
+                if (size == null) {
+                    // The guess stays, and reading does not suffer.
+                    mayCount = false
+                    Log.w(TAG, "The pages of part $index were not counted: $result")
+                    return@post
+                }
+                measured(index, sizeOf(size))
+                // The reader has done nothing, so there is no need to wait longer.
+                countSoon(COUNT_NEXT_MS)
+            }
+        }
     }
 
     protected fun partWith(offset: Int): Int = book!!.content.parts.indexOfLast { it.start <= offset }.coerceAtLeast(0)
@@ -364,7 +463,8 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
             web.isVerticalScrollBarEnabled = false
             web.setBackgroundColor(style!!.background.toColorInt())
             web.webViewClient = Client()
-            addView(web, 0, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            // The part that is only counted stays below the others.
+            addView(web, if (counter == null) 0 else 1, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
             web.loadDataWithBaseURL(PAGE_ADDRESS, html, "text/html", "utf-8", null)
         }
 
@@ -425,7 +525,12 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 Log.w(TAG, "The page engine was stopped, crash: ${detail.didCrash()}")
                 // All parts share one engine, so each of them gets here; the first one rebuilds everything.
-                post { if (!destroyed) rebuild() }
+                post {
+                    if (destroyed) return@post
+                    // Perhaps one page more was too much for the memory.
+                    if (counter != null) mayCount = false
+                    rebuild()
+                }
                 return true
             }
         }
@@ -436,5 +541,9 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
 
         /** How long a finger waits at the end of the page before the selection goes on over the next one. */
         const val TURN_AFTER_MS = 700L
+
+        /** How long the reading rests before pages are counted, and the pause between two parts. */
+        const val COUNT_AFTER_MS = 1_000L
+        const val COUNT_NEXT_MS = 50L
     }
 }

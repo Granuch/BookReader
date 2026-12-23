@@ -4,6 +4,10 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Reading
+- The number of the page and of all pages is shown below the text, for example "120 of 340", as it already was for PDF and comics. They are the pages on your screen, so another font or another size of the text changes them. When a book is opened for the first time, its pages are counted while you read; until then "~340" is a guess. With scrolling, a page is what one tap moves.
+- The number of the chapter has moved up next to the clock.
+
 ### Fixed
 - The round ends of a selection follow the finger. On a page that ended in the middle of a paragraph, pulling one of them selected everything up to the end of the page and then turned it.
 

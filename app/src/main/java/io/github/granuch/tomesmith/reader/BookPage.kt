@@ -1,5 +1,6 @@
 package io.github.granuch.tomesmith.reader
 
+import io.github.granuch.tomesmith.book.BookContent
 import io.github.granuch.tomesmith.book.BookPart
 import io.github.granuch.tomesmith.settings.TextFont
 import io.github.granuch.tomesmith.settings.TextSettings
@@ -69,6 +70,16 @@ a[data-t]{color:${style.accent}}::highlight(found){background-color:${style.acce
 ::highlight(quote){background-color:${style.accent}26}::highlight(noted){background-color:${style.accent}26;text-decoration:underline;text-decoration-color:${style.accent}}
 .note,sup,sub{font-size:.75em;line-height:0}.note{vertical-align:super}
 </style></head><body>${part.html}</body></html>"""
+}
+
+/**
+ * A name for everything that decides where the pages end: the text, its look without the colors, and [screen], which
+ * is what the phone adds. Two times the same name means that every part has the same size again.
+ */
+internal fun lookOf(content: BookContent, style: PageStyle, screen: String): String {
+    val rules = pageHtml(BookPart("", 0, 0), content.language, style.copy(text = "", background = "", accent = ""))
+    val text = content.parts.fold(0) { hash, part -> 31 * hash + part.html.hashCode() }
+    return "%s-%08x-%08x".format(screen, rules.hashCode(), text)
 }
 
 /**

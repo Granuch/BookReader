@@ -51,6 +51,8 @@ class OpenBook(
     val pages: FixedPages? = null,
     /** To which side the pages turn. */
     val direction: ReadingDirection = ReadingDirection.LEFT_TO_RIGHT,
+    /** How big its parts were on the screen the last time. */
+    val sizes: SavedSizes = SavedSizes(),
 ) : Closeable {
 
     /** Returns null for an unknown picture. May be called from any thread. */
@@ -93,6 +95,8 @@ class BookOpener(
     private val txt: TxtParser = TxtParser(),
     private val pdf: PdfParser = PdfParser(),
     private val comics: ComicParser = ComicParser(),
+    /** For what [SavedSizes] remembers about every book. */
+    private val sizes: File = directory.resolveSibling("pages"),
 ) {
     private val mutex = Mutex()
 
@@ -106,20 +110,21 @@ class BookOpener(
             // Only one book is kept, together with nothing else: pictures are unpacked again every time.
             directory.listFiles()?.filter { it != file }?.forEach { it.deleteRecursively() }
             if (!file.exists()) copy(bookId, book.contentHash, file)
+            val saved = SavedSizes(File(sizes, book.contentHash))
             when (book.format) {
                 BookFormat.EPUB -> {
                     val content = epub.content(file)
                     val images = EpubImages(file)
-                    OpenBook(title, content, BookImages(images::read, images::close), book.format)
+                    OpenBook(title, content, BookImages(images::read, images::close), book.format, sizes = saved)
                 }
-                BookFormat.TXT -> OpenBook(title, txt.content(file, library.encoding(bookId)), BookImages({ null }, { }), book.format)
+                BookFormat.TXT -> OpenBook(title, txt.content(file, library.encoding(bookId)), BookImages({ null }, { }), book.format, sizes = saved)
                 BookFormat.PDF -> PdfBook(file).let { pages(title, pdf.content(it), book, it, null) }
                 BookFormat.CBZ -> ComicBook(file).let { pages(title, comics.content(it), book, it, it.info.direction) }
                 BookFormat.FB2 -> {
                     val folder = File(directory, "images-${System.nanoTime()}").apply { mkdirs() }
                     val pictures = HashMap<String, File>()
                     val content = fb2.content(file) { id, data -> pictures[id] = File(folder, pictures.size.toString()).apply { writeBytes(data) } }
-                    OpenBook(title, content, BookImages({ pictures[it]?.takeIf(File::exists)?.readBytes() }, { folder.deleteRecursively() }), book.format)
+                    OpenBook(title, content, BookImages({ pictures[it]?.takeIf(File::exists)?.readBytes() }, { folder.deleteRecursively() }), book.format, sizes = saved)
                 }
             }
         }
