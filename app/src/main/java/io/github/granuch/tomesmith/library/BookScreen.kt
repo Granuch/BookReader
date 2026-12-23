@@ -197,8 +197,10 @@ private fun FinishDialog(day: LocalDate?, onSave: (LocalDate) -> Unit, onRemove:
             TextButton({ chosen?.let { onSave(LocalDate.ofEpochDay(it / DAY_MS)) } }, enabled = chosen != null) { Text(stringResource(R.string.save)) }
         },
         dismissButton = {
-            if (onRemove != null) TextButton(onRemove) { Text(stringResource(R.string.remove)) }
-            TextButton(onClose) { Text(stringResource(R.string.cancel)) }
+            Row {
+                if (onRemove != null) TextButton(onRemove) { Text(stringResource(R.string.remove)) }
+                TextButton(onClose) { Text(stringResource(R.string.cancel)) }
+            }
         },
     ) {
         DatePicker(state, title = { Text(stringResource(R.string.finish_title), Modifier.padding(start = 24.dp, top = 16.dp)) }, showModeToggle = false)
