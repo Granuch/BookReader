@@ -49,9 +49,9 @@ import io.github.granuch.tomesmith.book.isPlaceholder
 import io.github.granuch.tomesmith.catalog.CatalogBook
 import io.github.granuch.tomesmith.catalog.CatalogPanel
 import io.github.granuch.tomesmith.catalog.CatalogState
+import io.github.granuch.tomesmith.data.LibraryBook
 import io.github.granuch.tomesmith.ui.BookCover
 import io.github.granuch.tomesmith.ui.MenuButton
-import io.github.granuch.tomesmith.data.LibraryBook
 import java.io.File
 
 /** A form for what the file says wrong about the book. */

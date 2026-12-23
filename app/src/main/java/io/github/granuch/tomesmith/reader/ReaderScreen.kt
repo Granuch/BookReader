@@ -84,7 +84,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** What is shown over the page. */
-private enum class Overlay { NONE, MENU, TEXT, CONTENTS, NOTES, QUOTE, EDITOR, LOOK_UP, NOTE, SEARCH, FOUND, END }
+private enum class Overlay { NONE, MENU, TEXT, CONTENTS, NOTES, QUOTE, EDITOR, LOOK_UP, NOTE, SEARCH, FOUND, END, PICTURE }
 
 /** How long the screen stays on without a page turn. After that the phone's own timeout applies. */
 private const val SCREEN_ON_MS = 5 * 60_000L
@@ -170,6 +170,8 @@ private fun OpenedBook(
     ScreenBrightness(brightness.level)
     /** The name of the footnote that is shown. */
     var note by rememberSaveable { mutableStateOf("") }
+    /** The picture that is shown on the whole screen. */
+    var picture by rememberSaveable { mutableStateOf("") }
     val words = rememberTextFieldState()
     val query = words.text.toString()
     // A chosen place belongs to the words it was found with.
@@ -300,6 +302,10 @@ private fun OpenedBook(
                     },
                     update = {
                         it.onCenterTap = { overlay = if (overlay == Overlay.NONE) Overlay.MENU else Overlay.NONE }
+                        it.onPicture = { held ->
+                            picture = held
+                            overlay = Overlay.PICTURE
+                        }
                         it.onLink = { target ->
                             overlay = Overlay.NONE
                             if (target in state.book.content.notes) {
@@ -406,6 +412,7 @@ private fun OpenedBook(
                     onClose = { overlay = Overlay.NONE },
                 )
             }
+            Overlay.PICTURE -> PictureViewer(state.book.pictures, picture, text.animation, onClose = { overlay = Overlay.NONE })
             Overlay.END -> EndPanel(end, onClose = { overlay = Overlay.NONE })
             Overlay.LOOK_UP -> LookUpPanel(selected, notes.lookUpApp, actions::usedToLookUp, onClose = { overlay = Overlay.NONE })
             Overlay.NOTE -> NotePanel(

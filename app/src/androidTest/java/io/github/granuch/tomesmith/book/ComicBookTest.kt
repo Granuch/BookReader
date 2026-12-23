@@ -129,7 +129,7 @@ class ComicBookTest {
             assertColor("Above", Color.BLUE, picture.getPixel(800, 700))
             assertColor("Below", Color.GREEN, picture.getPixel(800, 900))
         }
-        assertEquals(listOf(1, 1, 2, 2, 4, 32), listOf(0.2f, 1.9f, 2f, 3.9f, 5.5f, 33f).map(ComicBook::coarseness))
+        assertEquals(listOf(1, 1, 2, 2, 4, 32), listOf(0.2f, 1.9f, 2f, 3.9f, 5.5f, 33f).map(::coarseness))
     }
 
     @Test fun namesOfAnOldArchiveOnlyCostTheTitlesOfTheChapters() {

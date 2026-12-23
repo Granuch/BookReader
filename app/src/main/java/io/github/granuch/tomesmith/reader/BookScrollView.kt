@@ -297,7 +297,7 @@ class BookScrollView(context: Context) : BookView(context) {
             onRest(shown, moved)
             window.shown(shown, middle, length, jumped = !moved)?.let { onRead(it, moved) }
         }
-        ask({ _, from, to -> "linksBetween($from,$to)" }) { answers -> links = answers.flatMap { (part, result) -> parseLinks(result, topOf(part)) } }
+        ask({ _, from, to -> "linksBetween($from,$to)" }) { answers -> placeLinks(answers.map { (part, result) -> result to topOf(part) }) }
     }
 
     override fun askLetters(answer: (PageLetters) -> Unit) = ask({ _, from, to -> "lettersBetween($from,$to)" }) { answers ->
