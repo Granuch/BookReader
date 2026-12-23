@@ -32,6 +32,22 @@ class MigrationTest {
         database.close()
     }
 
+    @Test fun theTwelfthVersionKeepsWhatStaysAsItIsAndLearnsNames() = runBlocking {
+        val file = File(directory, "library.db")
+        OldDatabase.create(file, version = 12)
+        val database = AppDatabase.open(context, file.path)
+        val library = database.library()
+        assertEquals(listOf(8L), library.leftAsIs().first())
+        assertEquals("Другое", library.correction(7)?.annotation)
+        library.saveNames(BookNamesEntity(7, "егору 40"))
+        assertEquals(listOf(BookNamesEntity(7, "егору 40")), library.names())
+        library.removeFavorite(7)
+        library.removeOwnCover(7)
+        library.removeCorrection(7)
+        OldDatabase.check(database, shelves = "5")
+        database.close()
+    }
+
     @Test fun theEleventhVersionKeepsAnnotationsAndLearnsWhatStaysAsItIs() = runBlocking {
         val file = File(directory, "library.db")
         OldDatabase.create(file, version = 11)

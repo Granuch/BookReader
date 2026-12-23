@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.granuch.tomesmith.book.BookClues
+import io.github.granuch.tomesmith.data.LibraryBook
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -16,7 +17,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -37,7 +40,16 @@ sealed interface CatalogState {
  * Looks one book up. Nothing is saved here. [key] is the one for Google Books, or null. [readClues] looks into the
  * text of the book, which happens on the phone.
  */
-class CatalogViewModel(private val key: Flow<String?>, private val readClues: suspend () -> BookClues, private val fetch: Fetch = ::download) : ViewModel() {
+class CatalogViewModel(
+    private val key: Flow<String?>,
+    private val readClues: suspend () -> BookClues,
+    private val fetch: Fetch = ::download,
+    /** Finds a book of the same series in the library, better ones later. */
+    private val findKin: (BookClues) -> Flow<LibraryBook> = { emptyFlow() },
+) : ViewModel() {
+    private val _kin = MutableStateFlow<LibraryBook?>(null)
+    val kin: StateFlow<LibraryBook?> = _kin.asStateFlow()
+
     /** Null while the book is being read. */
     private val _clues = MutableStateFlow<BookClues?>(null)
     val clues: StateFlow<BookClues?> = _clues.asStateFlow()
@@ -47,13 +59,15 @@ class CatalogViewModel(private val key: Flow<String?>, private val readClues: su
     fun lookInside() {
         if (reading != null) return
         reading = viewModelScope.launch {
-            _clues.value = try {
+            val clues = try {
                 readClues()
             } catch (e: IOException) {
                 // The words can still be typed.
                 Log.w(TAG, "The text of the book cannot be read: ${e.javaClass.simpleName}", e)
                 BookClues()
             }
+            _clues.value = clues
+            findKin(clues).flowOn(Dispatchers.Default).collect { _kin.value = it }
         }
     }
 

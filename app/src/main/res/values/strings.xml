@@ -116,8 +116,12 @@
     <string name="catalog_author">Author</string>
     <string name="catalog_search">Search</string>
     <string name="catalog_isbn">ISBN</string>
+    <!-- With the title of another book in the library. -->
+    <string name="kin_found">The same names appear in “%1$s” in your library, so this is probably another volume of it.</string>
+    <string name="kin_use">Take its author and series</string>
     <string name="catalog_reading">Looking into the book…</string>
-    <string name="catalog_from_page">Title and author were read on the first page of the book. Check them before you search.</string>
+    <string name="catalog_from_page">This was read on the first page of the book. Check it before you search.</string>
+    <string name="catalog_use_words">Use these words without a search</string>
     <!-- With the title and the author. -->
     <string name="catalog_use_page">Use the first page of the book: %1$s</string>
     <string name="catalog_by_text">Search by words from the text</string>

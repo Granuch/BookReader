@@ -3,8 +3,9 @@ package io.github.granuch.tomesmith.book
 /** What the name of a file says about a book that says nothing itself. */
 data class NamedFile(val title: String, val author: String?)
 
-/** Programs write such words when nobody has filled in the real ones. */
-fun isPlaceholder(text: String): Boolean = folded(text).trim(' ', '[', ']', '(', ')', '.', '?', '-', '_') in PLACEHOLDERS
+/** Programs write such words when nobody has filled in the real ones, or the name of a file, or the address of whoever has made it. */
+fun isPlaceholder(text: String): Boolean =
+    folded(text).trim(' ', '[', ']', '(', ')', '.', '?', '-', '_') in PLACEHOLDERS || EMAIL.matches(text.trim()) || HASH.matches(text.trim()) && text.any(Char::isDigit)
 
 private val PLACEHOLDERS = setOf(
     "", "unknown", "unknown author", "unknown title", "untitled", "no title", "no name", "noname", "title", "author", "anonymous author", "n/a", "none", "null", "no data",
@@ -37,4 +38,5 @@ private fun isPerson(text: String): Boolean = text.split(' ', ',').filter { it.i
 private val DASH = Regex(" [-\u2013\u2014] ")
 private val SITE_NUMBER = Regex("[._]\\d{4,}$")
 private val SITE_NAME = Regex("[\\[(][^\\])]*\\.(?:org|com|net|ru|ua|io|lib|sk|cc)[^\\])]*[\\])]", RegexOption.IGNORE_CASE)
+private val EMAIL = Regex("\\S+@\\S+\\.\\w+")
 private val HASH = Regex("[0-9a-fA-F-]{16,}")

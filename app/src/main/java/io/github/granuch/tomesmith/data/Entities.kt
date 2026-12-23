@@ -98,6 +98,13 @@ data class VersionKeptEntity(@PrimaryKey val bookId: Long)
 )
 data class LeftAsIsEntity(@PrimaryKey val bookId: Long)
 
+/** What `namesIn` has found in a book, one name with its number in every line. Reading a whole book again takes a moment. */
+@Entity(
+    tableName = "book_names",
+    foreignKeys = [ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["bookId"])],
+)
+data class BookNamesEntity(@PrimaryKey val bookId: Long, val names: String)
+
 /** A shelf made by the user. */
 @Entity(tableName = "shelf", indices = [Index("name", unique = true)])
 data class ShelfEntity(@PrimaryKey(autoGenerate = true) val id: Long = 0, val name: String)

@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.HorizontalDivider
@@ -45,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.book.BookClues
 import io.github.granuch.tomesmith.book.folded
+import io.github.granuch.tomesmith.book.isPlaceholder
+import io.github.granuch.tomesmith.data.LibraryBook
 import io.github.granuch.tomesmith.ui.ActionButton
 import io.github.granuch.tomesmith.ui.MenuButton
 
@@ -58,11 +61,15 @@ fun CatalogPanel(
     author: String,
     hasKey: Boolean,
     clues: BookClues?,
+    kin: LibraryBook?,
     state: CatalogState,
     onLookInside: () -> Unit,
     onSearch: (title: String, author: String, isbn: String) -> Unit,
     onSearchText: (List<String>) -> Unit,
     onChoose: (CatalogBook) -> Unit,
+    onKin: (LibraryBook) -> Unit,
+    /** The words are right, although no catalogue has to know them. */
+    onWords: (title: String, author: String) -> Unit,
     onClear: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -94,8 +101,16 @@ fun CatalogPanel(
         if (clues == null || filled) return@LaunchedEffect
         filled = true
         if (clues.isbn != null) isbn.setTextAndPlaceCursorAtEnd(clues.isbn)
-        // A book without an author has a title that nobody has checked. What the user has typed stays.
-        if (clues.title != null && author.isBlank() && authorWords.text.isEmpty() && titleWords.text.toString() == title) usePage(clues)
+        // What the user has typed stays.
+        if (titleWords.text.toString() == title && authorWords.text.toString() == author) {
+            if (isPlaceholder(title)) {
+                // Whoever has made such a file has often left their own name as the author. Both would find nothing.
+                titleWords.clearText()
+                authorWords.clearText()
+            }
+            // A book without an author has a title that nobody has checked.
+            if (clues.title != null && authorWords.text.isEmpty()) usePage(clues)
+        }
         if (clues.passages.isNotEmpty()) nextPassages(clues.passages)
     }
     val search = {
@@ -112,6 +127,11 @@ fun CatalogPanel(
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
             item(key = "words") {
                 Column(Modifier.padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (kin != null) {
+                        Text(stringResource(R.string.kin_found, kin.title))
+                        ActionButton(stringResource(R.string.kin_use), { onKin(kin) })
+                        HorizontalDivider()
+                    }
                     Text(stringResource(if (byText) R.string.catalog_about_text else if (hasKey) R.string.catalog_about_both else R.string.catalog_about), color = muted)
                     if (byText) {
                         for (field in passages) WordsField(field, R.string.catalog_words, search, lines = TextFieldLineLimits.MultiLine(1, 3))
@@ -124,6 +144,9 @@ fun CatalogPanel(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         ActionButton(stringResource(R.string.catalog_search), search, enabled = state != CatalogState.Searching && sent.any { it.text.isNotBlank() })
                         if (byText && clues != null && clues.passages.size > passages.size) TextButton({ nextPassages(clues.passages) }) { Text(stringResource(R.string.catalog_other_words)) }
+                    }
+                    if (!byText && titleWords.text.isNotBlank() && (titleWords.text.toString() != title || authorWords.text.toString() != author)) {
+                        TextButton({ onWords(titleWords.text.toString(), authorWords.text.toString()) }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.catalog_use_words)) }
                     }
                     if (byText || clues?.passages?.isNotEmpty() == true) {
                         if (hasKey) {
