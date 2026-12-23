@@ -2,7 +2,9 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.7.0] - 2026-12-23
+
+From one volume straight to the next, pictures on the whole screen, and backups that hold your books too.
 
 ### Library
 - At the end of a book the next volume of its series is one tap away, and the library offers it as well. When a volume in between is missing, you are told so.
@@ -21,6 +23,10 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 
 ### Fixed
 - The app could close by itself when the screen for books over Wi-Fi was left right after it had been opened.
+
+### Good to know
+- This version changes the database. An older version cannot be installed over it.
+- Version 0.6.0 was not published on its own. Its news are a part of this version: books without a title or an author can be recognized by what is inside of them, volumes of one series by their names, and annotations can be corrected.
 
 ## [0.6.0] - 2026-12-23
 
