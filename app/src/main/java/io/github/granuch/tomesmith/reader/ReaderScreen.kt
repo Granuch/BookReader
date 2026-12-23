@@ -406,7 +406,7 @@ private fun OpenedBook(
                     onClose = { overlay = Overlay.NONE },
                 )
             }
-            Overlay.END -> EndPanel(end, onLibrary = onBack, onClose = { overlay = Overlay.NONE })
+            Overlay.END -> EndPanel(end, onClose = { overlay = Overlay.NONE })
             Overlay.LOOK_UP -> LookUpPanel(selected, notes.lookUpApp, actions::usedToLookUp, onClose = { overlay = Overlay.NONE })
             Overlay.NOTE -> NotePanel(
                 note = state.book.content.notes[note].orEmpty(),

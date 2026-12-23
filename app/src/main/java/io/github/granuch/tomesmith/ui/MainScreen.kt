@@ -368,7 +368,14 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             onChooseFont = { fontPicker.launch(arrayOf("*/*")) },
                             notes = notes,
                             actions = notesModel,
-                            end = EndActions(model.end, container.covers::file, onRead = { id -> backStack[backStack.lastIndex] = ReaderRoute(id) }, onFavorite = model::setFavorite),
+                            end = EndActions(
+                                state = model.end,
+                                coverFile = container.covers::file,
+                                onRead = { id -> backStack[backStack.lastIndex] = ReaderRoute(id) },
+                                onFavorite = model::setFavorite,
+                                // The book may have been opened from the page of its series or from a quote.
+                                onLibrary = { while (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+                            ),
                             onBack = { backStack.remove(route) },
                         )
                     }

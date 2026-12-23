@@ -43,11 +43,12 @@ class EndActions(
     val coverFile: (String) -> File,
     val onRead: (Long) -> Unit,
     val onFavorite: (Boolean) -> Unit,
+    val onLibrary: () -> Unit,
 )
 
 /** Shown when somebody wants to turn the last page. */
 @Composable
-internal fun EndPanel(actions: EndActions, onLibrary: () -> Unit, onClose: () -> Unit) {
+internal fun EndPanel(actions: EndActions, onClose: () -> Unit) {
     // Asked only here: during the reading this would be a question to the database for every page.
     val end by actions.state.collectAsStateWithLifecycle()
     val shown = end ?: return
@@ -73,8 +74,8 @@ internal fun EndPanel(actions: EndActions, onLibrary: () -> Unit, onClose: () ->
             }
             Spacer(Modifier.heightIn(min = 6.dp))
             val star = shown.book.favorite
-            Line(if (star) R.drawable.ic_star_set else R.drawable.ic_star, if (star) R.string.favorite_remove else R.string.favorite_add) { actions.onFavorite(!star) }
-            Line(R.drawable.ic_library, R.string.back_to_library, onLibrary)
+            Line(if (star) R.drawable.ic_star_set else R.drawable.ic_star, if (star) R.string.end_favorite_remove else R.string.end_favorite_add) { actions.onFavorite(!star) }
+            Line(R.drawable.ic_library, R.string.back_to_library, actions.onLibrary)
         }
     }
 }

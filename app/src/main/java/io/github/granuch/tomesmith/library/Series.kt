@@ -24,6 +24,13 @@ fun nextVolume(book: LibraryBook, books: List<LibraryBook>): NextVolume? {
     return NextVolume(next, skipped.takeIf { !it.isEmpty() })
 }
 
+/**
+ * The book that was finished last, when its next volume is still waiting. Only right after the end: when another book
+ * was opened since then, that one is what the user wants. The book read last comes first in [books].
+ */
+fun volumeToOffer(books: List<LibraryBook>): EndOfBook? = books.firstOrNull()?.takeIf { it.status == BookStatus.FINISHED && it.lastReadAt != null }
+    ?.let { EndOfBook(it, nextVolume(it, books)) }?.takeIf { it.next?.book?.status == BookStatus.PLANNED }
+
 /** A series with its volumes in order. */
 class SeriesDetails(
     val name: String,
