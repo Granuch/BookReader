@@ -1,5 +1,6 @@
 package io.github.granuch.tomesmith.reader
 
+import io.github.granuch.tomesmith.MainActivity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -229,6 +230,8 @@ private fun OpenedBook(
     }
     FullScreen(barsVisible = overlay == Overlay.MENU || overlay == Overlay.CONTENTS || overlay == Overlay.NOTES || overlay == Overlay.SEARCH, darkPage = isDark(text.theme, isSystemInDarkTheme()))
     KeepScreenOn(place.page)
+    // A panel over the page or selected words come first.
+    if (text.volumeKeys && overlay == Overlay.NONE && selection == null) TurnWithVolumeKeys { pager?.turn(it) }
     val bookmarked = hasBookmark(notes.bookmarks, place.page)
     val colors = MaterialTheme.colorScheme
     val style = PageStyle(css(colors.pageText), css(colors.background), css(colors.primary), text)
@@ -604,6 +607,16 @@ private fun FullScreen(barsVisible: Boolean, darkPage: Boolean) {
             controller.isAppearanceLightStatusBars = before
             controller.isAppearanceLightNavigationBars = before
         }
+    }
+}
+
+@Composable
+private fun TurnWithVolumeKeys(onTurn: (Int) -> Unit) {
+    val keys = (LocalActivity.current as? MainActivity)?.volumeKeys ?: return
+    val turn by rememberUpdatedState(onTurn)
+    DisposableEffect(keys) {
+        keys.onTurn = { turn(it) }
+        onDispose { keys.onTurn = null }
     }
 }
 

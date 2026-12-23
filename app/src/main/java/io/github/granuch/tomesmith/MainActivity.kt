@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -15,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.granuch.tomesmith.library.ImportViewModel
+import io.github.granuch.tomesmith.reader.VolumeKeys
 import io.github.granuch.tomesmith.ui.TomesmithTheme
 import io.github.granuch.tomesmith.ui.MainScreen
 import kotlinx.coroutines.launch
@@ -24,6 +26,10 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         (application as TomesmithApp).container.backups.backUpIfDue()
     }
+
+    val volumeKeys = VolumeKeys()
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = volumeKeys.handle(event) || super.dispatchKeyEvent(event)
 
     private val imports by viewModels<ImportViewModel> {
         viewModelFactory { initializer { ImportViewModel(contentResolver, (application as TomesmithApp).container.ownBooks) } }

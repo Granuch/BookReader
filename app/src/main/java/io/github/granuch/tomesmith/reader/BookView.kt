@@ -86,9 +86,6 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
     /** Changes the look and stays at the same place in the text. */
     abstract fun restyle(style: PageStyle)
 
-    /** Goes one screen forward (1) or back (-1). */
-    abstract fun turn(step: Int)
-
     protected abstract fun canTurn(step: Int): Boolean
 
     /** Whether there is more text in this direction that is still being laid out. */

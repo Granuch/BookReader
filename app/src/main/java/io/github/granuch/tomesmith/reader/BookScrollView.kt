@@ -69,7 +69,7 @@ class BookScrollView(context: Context) : BookView(context) {
         val before = this.style
         this.style = style
         // The way of moving is not a part of the look.
-        if (before != null && before.copy(settings = before.settings.copy(animation = style.settings.animation)) == style) return
+        if (before != null && style.looksLike(before)) return
         setBackgroundColor(style.background.toColorInt())
         rebuild(keepShown = true)
     }

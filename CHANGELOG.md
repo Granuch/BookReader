@@ -11,6 +11,7 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 
 ### Reading
 - Hold a finger on a picture in a book to see it on the whole screen. Two fingers or a double tap enlarge it, a swipe leads to the other pictures of the book, and it can be shared. Your place in the book stays.
+- Turn pages with the volume keys, in every kind of book. Switch it on in the text settings; outside of a page the keys change the volume as always.
 
 ### Statistics
 - A month and a year show which books you have finished, and how many.
