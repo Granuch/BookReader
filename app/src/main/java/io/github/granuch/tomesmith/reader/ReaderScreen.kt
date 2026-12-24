@@ -127,7 +127,8 @@ fun ReaderScreen(
 @Composable
 private fun Failure(state: ReaderState.Failed, onBack: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 20.dp, vertical = 48.dp),
+        // The page may be dark while the rest of the app is light.
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 20.dp, vertical = 48.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(stringResource(R.string.open_failed), style = MaterialTheme.typography.headlineMedium)
@@ -229,6 +230,8 @@ private fun OpenedBook(
         selection = now
         if (now != null) overlay = Overlay.NONE
     }
+    /** A tap beside a menu or a panel only closes it. While found places are looked through, the pages go on turning. */
+    val closeOverlay: () -> Boolean = { (overlay != Overlay.NONE && overlay != Overlay.FOUND).also { if (it) overlay = Overlay.NONE } }
     val share: (String) -> Unit = { share(context, sharedQuote(it, state.book.title, notes.author)) }
     BackHandler(enabled = overlay != Overlay.NONE && overlay != Overlay.MENU) {
         overlay = if (overlay == Overlay.FOUND) Overlay.SEARCH else Overlay.NONE
@@ -271,7 +274,8 @@ private fun OpenedBook(
                         it.release()
                     },
                     update = {
-                        it.onCenterTap = { overlay = if (overlay == Overlay.NONE) Overlay.MENU else Overlay.NONE }
+                        it.onTap = closeOverlay
+                        it.onCenterTap = { overlay = Overlay.MENU }
                         it.onQuote = onQuote
                         it.onSelection = onSelection
                         it.onEnd = { overlay = Overlay.END }
@@ -310,7 +314,8 @@ private fun OpenedBook(
                         it.release()
                     },
                     update = {
-                        it.onCenterTap = { overlay = if (overlay == Overlay.NONE) Overlay.MENU else Overlay.NONE }
+                        it.onTap = closeOverlay
+                        it.onCenterTap = { overlay = Overlay.MENU }
                         it.onPicture = { held ->
                             picture = held
                             overlay = Overlay.PICTURE

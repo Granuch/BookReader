@@ -49,6 +49,7 @@ class BookPagerView(context: Context) : BookView(context) {
     private var dragging = false
 
     override val isMoving get() = animator != null
+    override val isLoading get() = parts.values.any { it.pages == 0 }
     override val readyParts: List<PartWeb> get() = parts.values.filter { it.pages > 0 }
 
     override fun open(book: OpenBook, style: PageStyle, offset: Int) {
@@ -69,6 +70,7 @@ class BookPagerView(context: Context) : BookView(context) {
     }
 
     override fun turn(step: Int) {
+        pauseCounter()
         finishAnimation()
         when {
             pendingTurns * step < 0 -> pendingTurns += step

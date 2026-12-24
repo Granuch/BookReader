@@ -54,6 +54,7 @@ class BookScrollView(context: Context) : BookView(context) {
     private var gliding = false
 
     override val isMoving get() = gliding
+    override val isLoading get() = parts.values.any { it.height == 0 }
     override val readyParts: List<PartWeb> get() = parts.values.filter { it.height > 0 }
 
     override fun open(book: OpenBook, style: PageStyle, offset: Int) {
@@ -226,6 +227,7 @@ class BookScrollView(context: Context) : BookView(context) {
 
     override fun turn(step: Int) {
         if (style == null) return
+        pauseCounter()
         if (step > 0 && !gliding && isAtEnd) return onEnd()
         glide(step * screenStep().toFloat())
     }

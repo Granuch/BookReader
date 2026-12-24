@@ -161,8 +161,10 @@ class BookPagerViewTest {
         val last = next().first
         val narrow = counted()
         assertTrue("$narrow", narrow.of > pages.size)
-        assertEquals(narrow.of, narrow.page)
-        assertEquals(narrow.of, turnAll(-1, last) { it.start == 0 }.size)
+        // The text of the last wide page may take two narrow ones.
+        val end = turnAll(1, last) { it.end == content.length }.last()
+        assertEquals(PageNumber(narrow.of, narrow.of, exact = true), generateSequence { numbers.poll() }.lastOrNull() ?: narrow)
+        assertEquals(narrow.of, turnAll(-1, end) { it.start == 0 }.size)
         assertEquals(1, generateSequence { numbers.poll() }.last().page)
         // The next time nothing has to be counted.
         val width = pager.width
@@ -170,6 +172,42 @@ class BookPagerViewTest {
         open(content, content.parts[4].start, width)
         next()
         assertEquals(narrow.of, numbers.poll()?.takeIf { it.exact }?.of)
+    }
+
+    @Test fun aTurnGoesBeforeTheCounting() {
+        val content = text(parts = 8, paragraphs = 120)
+        open(content, 0)
+        next()
+        // The page that is read, its neighbor, and the part that is only counted.
+        val reading = 2
+        repeat(200) { if (pager.childCount <= reading) Thread.sleep(20) }
+        main {
+            assertEquals(reading + 1, pager.childCount)
+            pager.turn(1)
+            assertEquals("The engine is free for the next page", reading, pager.childCount)
+        }
+        next()
+        assertEquals("And then it goes on", 2, counted().page)
+    }
+
+    @Test fun aTapThatClosesAMenuDoesNotTurn() {
+        val content = text(parts = 1, paragraphs = 30)
+        open(content, 0)
+        next()
+        var open = true
+        var taps = 0
+        main {
+            pager.onTap = { open.also { open = false } }
+            pager.onCenterTap = { taps++ }
+        }
+        Finger(pager.width - 10f, pager.height / 2f).lift()
+        assertEquals("The menu is closed and nothing else", null, shown.poll(600, TimeUnit.MILLISECONDS))
+        assertEquals(false, open)
+        Finger(pager.width - 10f, pager.height / 2f).lift()
+        assertEquals("The next one turns", true, next().second)
+        open = true
+        Finger(pager.width / 2f, pager.height / 2f).lift()
+        assertEquals("It does not open again", false to 0, open to taps)
     }
 
     @Test fun quickTurnsAreNotLost() {

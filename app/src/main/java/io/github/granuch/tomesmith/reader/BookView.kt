@@ -31,6 +31,9 @@ import org.json.JSONArray
 abstract class BookView(context: Context) : FrameLayout(context), Pager {
     var onCenterTap: () -> Unit = {}
 
+    /** Called before a tap does anything else. True means that it has closed what lay over the page, and that was all. */
+    var onTap: () -> Boolean = { false }
+
     /** Called with the target of a link that was tapped. */
     var onLink: (String) -> Unit = {}
 
@@ -80,6 +83,9 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
 
     /** Whether the text is moving on the screen. */
     protected abstract val isMoving: Boolean
+
+    /** Whether a part for reading is still being laid out. */
+    protected abstract val isLoading: Boolean
 
     /** The parts that are laid out. */
     protected abstract val readyParts: List<PartWeb>
@@ -174,10 +180,16 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
         val index = sizes?.missing ?: return
         // It goes on when the book is on the screen again.
         if (counter != null || windowVisibility != VISIBLE) return
-        if (touching || isMoving) return countSoon(COUNT_AFTER_MS)
+        if (touching || isMoving || isLoading) return countSoon(COUNT_AFTER_MS)
         val part = CountedPart(index)
         part.load(pageHtml(content.parts[index], content.language, style!!))
         counter = part
+    }
+
+    /** The engine does one thing at a time, and the page that is about to come needs it. Counting goes on when the reader rests. */
+    protected fun pauseCounter() {
+        stopCounter()
+        countSoon(COUNT_AFTER_MS)
     }
 
     protected fun stopCounter() {
@@ -286,6 +298,7 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
     /** The first finger is down. It may take hold of the selection. */
     protected fun touchBegins(event: MotionEvent) {
         touching = true
+        pauseCounter()
         moved = false
         pictureHeld = false
         downX = event.x
@@ -339,6 +352,7 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
 
     override fun performClick(): Boolean {
         super.performClick()
+        if (onTap()) return true
         val link = linkAt(downX, downY)
         when {
             link != null -> onLink(link)

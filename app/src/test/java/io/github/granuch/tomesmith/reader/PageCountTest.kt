@@ -133,6 +133,8 @@ class PageCountTest {
             this["look 2"] = listOf(3, 4)
             write()
         }
+        // What was written in the background must not come after the test has changed the file.
+        Thread.getAllStackTraces().keys.filter { it.name == "page-sizes" }.forEach { it.join() }
         val saved = SavedSizes(file)
         assertNull("The oldest one is gone", saved["look 1"])
         assertEquals(listOf(3, 4), saved["look 2"])

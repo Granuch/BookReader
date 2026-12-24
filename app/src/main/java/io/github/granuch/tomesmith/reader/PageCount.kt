@@ -2,6 +2,8 @@ package io.github.granuch.tomesmith.reader
 
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import kotlin.concurrent.thread
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -131,7 +133,7 @@ class SavedSizes(private val file: File? = null) {
             folder.mkdirs()
             copy.writeText(looks.entries.joinToString("\n") { (look, sizes) -> "$look=${sizes.joinToString(",")}" })
             // Never half of a file.
-            copy.renameTo(file)
+            Files.move(copy.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
             folder.listFiles()?.sortedByDescending { it.lastModified() }?.drop(BOOKS)?.forEach { it.delete() }
         } catch (_: IOException) {
             copy.delete()
