@@ -273,6 +273,28 @@ class BookPagerViewTest {
         arriveAt(6)
     }
 
+    /** The part before is a neighbor too. It was seen here instead, until the turn was complete. */
+    @Test fun theNextPartIsSeenWhileItComes() {
+        val content = text(parts = 5, paragraphs = 1)
+        open(content, 0)
+        next()
+        for (part in 1..4) {
+            // The next part needs a moment.
+            Thread.sleep(700)
+            val finger = Finger(pager.width * 0.9f, pager.height / 2f)
+            finger.moveTo(pager.width * 0.4f, pager.height / 2f)
+            val title = LinkedBlockingQueue<String>()
+            main {
+                val drawn = List(pager.childCount) { pager.getChildAt(it) as WebView }.sortedBy { it.translationZ }
+                val web = drawn.last { pager.width - 2 - it.translationX in 0f..pager.width.toFloat() }
+                web.evaluateJavascript("document.querySelector('h2').textContent") { title += it }
+            }
+            assertEquals("\"Глава ${part + 1}\"", title.poll(20, TimeUnit.SECONDS))
+            finger.lift()
+            assertEquals(content.parts[part].start, next().first.start)
+        }
+    }
+
     @Test fun theOpenedPageContainsTheSavedPlaceWithAnyWidth() {
         val content = text(parts = 3, paragraphs = 25)
         val offset = content.parts[1].start + 1_234

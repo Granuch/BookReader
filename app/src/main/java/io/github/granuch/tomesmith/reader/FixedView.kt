@@ -155,6 +155,9 @@ abstract class FixedView(context: Context) : View(context), Pager {
     /** Ends every movement at once and where it was going to end, so that quick taps never get lost. */
     protected abstract fun finishMoving()
 
+    /** A finger is down, or the next turn is wanted, while something may still move. */
+    protected open fun caught() = finishMoving()
+
     protected abstract fun moveBy(dx: Float, dy: Float)
 
     /** Whether the pages go on moving after a finger has pushed them. The next touch only stops them. */
@@ -638,7 +641,7 @@ abstract class FixedView(context: Context) : View(context), Pager {
         if (selection.selecting) return true.also { select(event) }
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             stopped = isRolling
-            finishMoving()
+            caught()
             decided = false
             downX = event.x
             downY = event.y
@@ -734,7 +737,6 @@ abstract class FixedView(context: Context) : View(context), Pager {
 
     protected companion object {
         private const val TAG = "FixedView"
-        const val TURN_MS = 220L
         const val MAX_ZOOM = 6f
 
         /** The largest picture of a page, which takes four bytes for each. More detail is drawn only for the visible part. */

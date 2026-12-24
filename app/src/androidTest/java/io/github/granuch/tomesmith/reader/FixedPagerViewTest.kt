@@ -314,13 +314,29 @@ class FixedPagerViewTest {
         }
     }
 
-    /** Pulls the page and does not let go. The page is where it was before when the next touch begins. */
-    private fun drag(from: Float, to: Float) = main {
+    /** Pulls the page and does not let go. Before that, the page glides back from the last time. */
+    private fun drag(from: Float, to: Float) {
         fun send(action: Int, x: Float) = MotionEvent.obtain(1, 2, action, pager.width * x, pager.height * 0.7f, 0).let { pager.dispatchTouchEvent(it); it.recycle() }
-        send(MotionEvent.ACTION_CANCEL, from)
-        send(MotionEvent.ACTION_DOWN, from)
-        send(MotionEvent.ACTION_MOVE, from + (to - from) / 10)
-        send(MotionEvent.ACTION_MOVE, to)
+        main { send(MotionEvent.ACTION_CANCEL, from) }
+        Thread.sleep(600)
+        main {
+            send(MotionEvent.ACTION_DOWN, from)
+            send(MotionEvent.ACTION_MOVE, from + (to - from) / 10)
+            send(MotionEvent.ACTION_MOVE, to)
+        }
+    }
+
+    @Test fun aFingerCatchesAPageThatIsStillMoving() {
+        open()
+        repeat(3) { touch(0.8f to 0.5f, 0.3f to 0.5f, wait = 8) }
+        assertEquals(listOf(1, 2, 3), List(3) { next().first })
+        nothing()
+        // On its way to the next page it is pulled back.
+        main { pager.turn(1) }
+        Thread.sleep(100)
+        touch(0.3f to 0.5f, 0.8f to 0.5f)
+        assertEquals(listOf(4, 3), List(2) { next().first })
+        nothing()
     }
 
     @Test fun aDamagedPageDoesNotStopTheNextOne() {
@@ -366,7 +382,7 @@ class FixedPagerViewTest {
         assertEquals("Back means the end of the page before", 0, reds())
         // Quick taps are not lost on the way.
         main { repeat(3) { pager.turn(-1) } }
-        Thread.sleep(400)
+        Thread.sleep(700)
         assertEquals(267.0, reds().toDouble(), 3.0)
         main { repeat(3) { pager.turn(1) } }
         assertEquals(1 to true, next())

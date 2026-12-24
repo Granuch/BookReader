@@ -279,6 +279,9 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
     /** A tap beside the selection only takes it away. */
     private var dismissing = false
 
+    /** The text was moving when the finger came, so the finger was not meant for a link or a quote. */
+    private var passing = false
+
     /** Whether the finger is changing the selection. */
     protected val selecting: Boolean get() = selection.selecting
     private val hold = Runnable { beginSelection() }
@@ -301,6 +304,7 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
         pauseCounter()
         moved = false
         pictureHeld = false
+        passing = isMoving
         downX = event.x
         downY = event.y
         dismissing = selection.range != null && !selection.grab(event.x, event.y)
@@ -353,7 +357,7 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
     override fun performClick(): Boolean {
         super.performClick()
         if (onTap()) return true
-        val link = linkAt(downX, downY)
+        val link = if (passing) null else linkAt(downX, downY)
         when {
             link != null -> onLink(link)
             downX < width * 0.3f -> turn(-1)
@@ -364,7 +368,7 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
     }
 
     private fun tapInTheMiddle(x: Float, y: Float) {
-        val letter = if (quotes.isEmpty()) null else selection.letters?.letterUnder(x, y)
+        val letter = if (passing || quotes.isEmpty()) null else selection.letters?.letterUnder(x, y)
         // Of several quotes that share a word, the shortest one could not be reached otherwise.
         val quote = quotes.filter { letter != null && letter >= it.range.start && letter < it.range.end }.minByOrNull { it.range.end - it.range.start }
         if (quote != null) onQuote(quote.id) else onCenterTap()
