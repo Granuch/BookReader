@@ -180,6 +180,8 @@
     <string name="open_failed_engine">The text could not be drawn. Your place in the book is safe; try to open it again.</string>
     <string name="back_to_library">Back to the library</string>
     <string name="battery">Battery %1$d%%</string>
+    <!-- For screen readers. -->
+    <string name="battery_charging">Battery %1$d%%, charging</string>
     <string name="percent">%1$d%%</string>
     <string name="contents">Contents</string>
     <string name="bookmarks">Bookmarks</string>

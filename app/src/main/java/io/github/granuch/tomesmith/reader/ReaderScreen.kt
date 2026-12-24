@@ -57,6 +57,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -485,7 +486,7 @@ private fun chapterOf(state: ReaderState.Ready, offset: Int): Pair<Int, Int>? =
 private fun ClockAndBattery(chapter: Pair<Int, Int>?, bookmarked: Boolean) {
     val context = LocalContext.current
     var time by remember { mutableStateOf("") }
-    var battery by remember { mutableStateOf<Int?>(null) }
+    var battery by remember { mutableStateOf<Battery?>(null) }
     DisposableEffect(context) {
         fun readTime() {
             time = DateFormat.getTimeFormat(context).format(Date())
@@ -493,9 +494,13 @@ private fun ClockAndBattery(chapter: Pair<Int, Int>?, bookmarked: Boolean) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 if (intent.action != Intent.ACTION_BATTERY_CHANGED) return readTime()
-                val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-                val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 0)
-                battery = if (level >= 0 && scale > 0) level * 100 / scale else null
+                // Comes with every change, also when the phone is plugged in or unplugged.
+                battery = batteryOf(
+                    level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1),
+                    scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 0),
+                    plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0),
+                    status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN),
+                )
             }
         }
         readTime()
@@ -525,8 +530,20 @@ private fun ClockAndBattery(chapter: Pair<Int, Int>?, bookmarked: Boolean) {
         }
         Row(Modifier.weight(1f), Arrangement.spacedBy(10.dp, Alignment.End), Alignment.CenterVertically) {
             if (bookmarked) Icon(painterResource(R.drawable.ic_bookmark_set), stringResource(R.string.bookmark_here), Modifier.size(18.dp), MaterialTheme.colorScheme.primary)
-            battery?.let {
-                Text(stringResource(R.string.battery, it), color = color, maxLines = 1, style = style)
+            battery?.let { (percent, charging) ->
+                val spoken = stringResource(R.string.battery_charging, percent)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(R.string.battery, percent),
+                        // With large letters the words give way, not the sign.
+                        modifier = Modifier.weight(1f, fill = false).then(if (charging) Modifier.semantics { contentDescription = spoken } else Modifier),
+                        color = color,
+                        maxLines = 1,
+                        style = style,
+                    )
+                    // As high as the line, so that it grows with the letters.
+                    if (charging) Icon(painterResource(R.drawable.ic_charging), null, Modifier.size(with(LocalDensity.current) { style.lineHeight.toDp() }), color)
+                }
             }
         }
     }
