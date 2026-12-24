@@ -3,21 +3,24 @@ package io.github.granuch.tomesmith.book
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Matrix
-import android.graphics.pdf.PdfRenderer
-import android.graphics.pdf.models.selection.SelectionBoundary
-import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.util.SizeF
-import androidx.annotation.RequiresApi
 import java.io.File
 import java.io.IOException
 
-/** The pages of a PDF file, drawn by Android itself, which opens only one page at a time. */
-class PdfBook(file: File) : FixedPages {
-    private val renderer = open(file)
+/**
+ * The pages of a PDF file, read by Android itself, which opens only one page at a time. Without the right [password]
+ * a file that has one is [BookError.LOCKED]. The password is forgotten as soon as the file is open.
+ */
+class PdfBook(private val file: File, private var password: String? = null) : FixedPages {
+    private val engine = open(file, password)
     private var closed = false
 
-    override val pageCount: Int = renderer.pageCount
+    /** Read when somebody asks for the first time: the library only wants the cover. */
+    private val structure by lazy { pdfStructure(file, pageCount, password).also { password = null } }
+    private var structured = false
+
+    override val pageCount: Int = engine.pageCount
     override val isArt get() = false
 
     init {
@@ -32,33 +35,33 @@ class PdfBook(file: File) : FixedPages {
 
     override fun draw(page: Int, target: Bitmap, place: Matrix) = use(page) {
         target.eraseColor(Color.WHITE)
-        it.render(target, null, place, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+        it.draw(target, place)
     }
 
-    override val hasLetters get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+    override val hasLetters get() = engine.knowsWords
 
-    override fun letters(page: Int): List<PageLetter?> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) use(page, ::letters) else emptyList()
+    override fun text(page: Int): String = use(page) { it.text() }
 
-    /**
-     * Android gives the text of a page without places, and the place of a piece of it only as a whole. So it is
-     * asked for every single letter, which takes less than a tenth of a millisecond for each.
-     */
-    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
-    private fun letters(page: PdfRenderer.Page): List<PageLetter?> {
-        // Never less than the number of letters: a hyphen at the end of a line is one of them and takes three signs here.
-        val count = page.textContents.sumOf { it.text.length }.coerceAtMost(MAX_LETTERS)
-        return List(count) { i ->
-            val found = page.selectContent(SelectionBoundary(i), SelectionBoundary(i + 1))?.selectedTextContents?.firstOrNull()
-            val area = found?.bounds?.firstOrNull()
-            val text = found?.text?.trimEnd('\r', '\n')
-            if (area == null || text.isNullOrBlank()) null else PageLetter(text, area.left, area.top, area.right, area.bottom, endsLine = text.length < found.text.length)
-        }.dropLastWhile { it == null }
+    override fun letters(page: Int): List<PageLetter?> = use(page) { it.letters() }
+
+    override fun links(page: Int): List<PageLink> = use(page) { shown ->
+        val told = shown.links().filter { it.page in 0 until pageCount || it.address != null }
+        val inner = structure()?.links(page, shown.width.toFloat(), shown.height.toFloat())
+        if (inner.isNullOrEmpty()) told else inner + told.filter { it.address != null }
     }
 
-    @Synchronized private fun <T> use(page: Int, block: (PdfRenderer.Page) -> T): T {
+    /** The table of contents, which Android does not tell. */
+    @Synchronized fun chapters(): List<Chapter> = if (closed) emptyList() else structure()?.chapters.orEmpty()
+
+    private fun structure(): PdfStructure? {
+        structured = true
+        return structure
+    }
+
+    @Synchronized private fun <T> use(page: Int, block: (PdfPage) -> T): T {
         if (closed) throw IOException("The book is closed")
         return try {
-            renderer.openPage(page).use(block)
+            engine.page(page).use(block)
         } catch (e: RuntimeException) {
             throw IOException("Page $page is damaged", e)
         }
@@ -67,20 +70,22 @@ class PdfBook(file: File) : FixedPages {
     @Synchronized override fun close() {
         if (closed) return
         closed = true
-        renderer.close()
+        password = null
+        if (structured) structure?.close()
+        engine.close()
     }
 
-    private companion object {
-        /** More than the densest page of a newspaper. */
-        const val MAX_LETTERS = 40_000
+    companion object {
+        /** Whether this version of Android can open a file with a password. */
+        val takesPasswords get() = PdfEngine.takesPasswords
 
-        fun open(file: File): PdfRenderer {
+        private fun open(file: File, password: String?): PdfEngine {
             val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
             try {
-                return PdfRenderer(descriptor)
+                return PdfEngine.open(descriptor, password)
             } catch (e: SecurityException) {
                 descriptor.close()
-                throw BookException(BookError.PROTECTED, "The file needs a password", e)
+                throw BookException(BookError.LOCKED, "The file needs a password", e)
             } catch (e: IOException) {
                 descriptor.close()
                 throw BookException(BookError.DAMAGED, "Not a readable PDF file", e)
@@ -90,10 +95,16 @@ class PdfBook(file: File) : FixedPages {
 }
 
 class PdfParser {
-    /** The first page is the cover. */
-    fun metadata(file: File): BookMetadata = PdfBook(file).use { book ->
-        BookMetadata(null, emptyList(), null, emptyList(), null, null, book.cover())
+    /** The first page is the cover. A file with a password belongs to the library too, but nobody has seen its pages yet. */
+    fun metadata(file: File): BookMetadata {
+        val cover = try {
+            PdfBook(file).use { it.cover() }
+        } catch (e: BookException) {
+            if (e.error != BookError.LOCKED) throw e
+            null
+        }
+        return BookMetadata(null, emptyList(), null, emptyList(), null, null, cover)
     }
 
-    fun content(book: PdfBook): BookContent = book.content()
+    fun content(book: PdfBook): BookContent = book.content(book.chapters())
 }

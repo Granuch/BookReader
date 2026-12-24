@@ -2,6 +2,22 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
+## [0.8.0] - 2026-12-24
+
+PDF files are read like every other book: scrolled, searched, and with their contents and links.
+
+### PDF
+- Scroll through a PDF from page to page without turning them, as in every other book. The switch is in the text settings while a PDF is open. A page can be enlarged there as well.
+- Search, quotes and everything else with the words of a PDF now also work on Android 13 and 14, when the phone has its Google Play system updates.
+- Search in the whole book, as in every other format. The places appear in the list while the search goes on, and all of them are marked on the pages. A scan has no words, and Tomesmith says so.
+- The table of contents of a PDF: go to a chapter from the menu, see on which page each one begins, and see the chapters in the line below the page. Quotes and found words show their page and their chapter.
+- Links work: one inside of the document leads to its page, and one tap below the page brings you back. An address in the web is shown in full before anything opens.
+- A PDF with a password can be read. Tomesmith asks for the password every time the book is opened and does not keep it. Until now such a file was listed as copy-protected.
+- Go to a page by its number: tap "Page 12 of 340" in the menu. This works in comics too.
+- The empty margins of the pages are cut off, so the letters are larger. All pages of a book are cut in the same way, and everything printed there stays, also a pale note at the edge. The text settings of the book have a switch for it.
+- When a page is larger than the screen, because it is enlarged or the phone is held sideways, a tap or a volume key shows the rest of it before the next page comes. Until now it skipped the lower part.
+- Tomesmith remembers how you have enlarged and moved the pages of a book: when you turn the phone, jump to another place, or open the book again. This and the taps work in comics too.
+
 ## [0.7.1] - 2026-12-24
 
 The number of pages in every book, and a selection that follows the finger.

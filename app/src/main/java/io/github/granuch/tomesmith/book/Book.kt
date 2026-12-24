@@ -66,6 +66,7 @@ class BookContent(
     val length: Int = parts.lastOrNull()?.let { it.start + it.length } ?: 0
 }
 
-enum class BookError { DAMAGED, PROTECTED, EMPTY, TOO_LARGE }
+/** [LOCKED] is a file that opens with a password, [PROTECTED] is one that belongs to another app. */
+enum class BookError { DAMAGED, PROTECTED, EMPTY, TOO_LARGE, LOCKED }
 
 class BookException(val error: BookError, message: String, cause: Throwable? = null) : Exception(message, cause)

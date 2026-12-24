@@ -10,4 +10,5 @@ val BookError.message: Int
         BookError.PROTECTED -> R.string.error_protected
         BookError.EMPTY -> R.string.error_empty
         BookError.TOO_LARGE -> R.string.error_too_large
+        BookError.LOCKED -> R.string.password_title
     }

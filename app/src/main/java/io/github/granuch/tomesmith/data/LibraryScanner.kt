@@ -42,7 +42,7 @@ class LibraryScanner(
             for (file in found) {
                 ensureActive()
                 val old = known[file.documentId]
-                if (old != null && old.size == file.size && old.modifiedAt == file.modifiedAt && old.bookId !in outdated) continue
+                if (old != null && old.size == file.size && old.modifiedAt == file.modifiedAt && old.bookId !in outdated && !old.hadPassword) continue
                 if (read(folder, file, time)) added++ else failed++
             }
             val gone = known.keys - found.map { it.documentId }.toSet()
@@ -50,6 +50,9 @@ class LibraryScanner(
             ScanResult(added, gone.size, failed)
         }
     }
+
+    /** Until 0.8.0 a PDF with a password was no book. */
+    private val BookFileEntity.hadPassword get() = error == BookError.PROTECTED && formatOf(name) == BookFormat.PDF
 
     private suspend fun read(folder: BookFolder, file: FolderFile, time: Long): Boolean {
         val row = BookFileEntity(file.documentId, null, file.name, file.path, file.size, file.modifiedAt, null)

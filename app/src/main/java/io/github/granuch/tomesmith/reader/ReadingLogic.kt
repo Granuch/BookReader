@@ -31,8 +31,11 @@ fun percentOf(offset: Int, length: Int): Int = (offset * 100L / length).toInt().
 /** The first character with this percentage; the last one of the book for 100. */
 fun offsetAt(percent: Int, length: Int): Int = ((percent * length.toLong() + 99) / 100).toInt().coerceIn(0, length - 1)
 
-/** Index of the chapter with the character [offset], or -1 before the first one. */
-fun chapterAt(chapters: List<Chapter>, offset: Int): Int = chapters.indexOfLast { it.start <= offset }
+/** Index of the chapter with the character [offset], or -1 before the first one. The contents of a PDF may be in any order. */
+fun chapterAt(chapters: List<Chapter>, offset: Int): Int {
+    val start = chapters.maxOfOrNull { if (it.start <= offset) it.start else -1 } ?: -1
+    return if (start < 0) -1 else chapters.indexOfLast { it.start == start }
+}
 
 /**
  * Remembers where jumps began. Looking through several places in a row counts as one jump, so that a

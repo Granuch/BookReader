@@ -1,5 +1,6 @@
 package io.github.granuch.tomesmith.reader
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +52,8 @@ internal fun SearchPanel(
     result: SearchResult?,
     selected: Int,
     content: BookContent,
+    /** The words for the number of a page, when the places are pages. */
+    @StringRes page: Int?,
     onChoose: (Int) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -77,6 +80,8 @@ internal fun SearchPanel(
         if (words.text.isBlank() || result == null) return@Column
         Text(
             text = when {
+                result.searched != null -> stringResource(R.string.search_running, result.searched, content.length, result.hits.size)
+                !result.hasWords -> stringResource(R.string.search_no_words)
                 result.hits.isEmpty() -> stringResource(R.string.search_nothing)
                 !result.complete -> stringResource(R.string.search_too_many, result.hits.size)
                 else -> pluralStringResource(R.plurals.search_found, result.hits.size, result.hits.size)
@@ -111,7 +116,7 @@ internal fun SearchPanel(
                         maxLines = 4,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    PlaceLine(content, hit.start)
+                    PlaceLine(content, hit.start, page?.let { stringResource(it, hit.start + 1) })
                 }
             }
         }

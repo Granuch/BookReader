@@ -5,11 +5,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
-/** A place where the words were found, with a little of the text around it. */
-data class SearchHit(val start: Int, val end: Int, val before: String, val match: String, val after: String)
+/** A place where the words were found, with a little of the text around it. In a PDF it is the [nth] one on its page, counted from 0. */
+data class SearchHit(val start: Int, val end: Int, val before: String, val match: String, val after: String, val nth: Int = 0)
 
-/** [complete] is false when there are more hits than anybody would look through. */
-class SearchResult(val query: String, val hits: List<SearchHit>, val complete: Boolean)
+/**
+ * [complete] is false when there are more hits than anybody would look through. While a PDF is still being searched,
+ * [searched] is the number of pages that are done. [hasWords] is false for a book of pictures only, such as a scan.
+ */
+class SearchResult(val query: String, val hits: List<SearchHit>, val complete: Boolean, val searched: Int? = null, val hasWords: Boolean = true)
 
 /**
  * The plain text of a book for searching. It is read from the HTML of the parts, so the places are
@@ -25,11 +28,9 @@ class BookText(private val content: BookContent) {
         if (wanted.isBlank()) return@withContext SearchResult(query, hits, complete = true)
         for (block in blocks) {
             ensureActive()
-            var at = block.folded.text.indexOf(wanted)
-            while (at >= 0) {
+            for ((from, to) in block.places(wanted)) {
                 if (hits.size == limit) return@withContext SearchResult(query, hits, complete = false)
-                hits += block.hit(block.folded.original(at), block.folded.original(at + wanted.length - 1) + 1)
-                at = block.folded.text.indexOf(wanted, at + wanted.length)
+                hits += block.hit(from, to)
             }
         }
         SearchResult(query, hits, complete = true)
@@ -85,26 +86,9 @@ class BookText(private val content: BookContent) {
         return if (start + limit >= content.length) words else words.substringBeforeLast(' ') + "\u2026"
     }
 
-    private class Block(val start: Int, val text: String) {
-        val folded = Folded(text)
-
-        fun hit(from: Int, to: Int) = SearchHit(
-            start = start + from,
-            end = start + to,
-            before = text.substring(0, from).let { all ->
-                if (all.length <= BEFORE) all else "\u2026" + all.takeLast(BEFORE).let { it.substring(it.indexOf(' ') + 1) }
-            },
-            match = text.substring(from, to),
-            after = text.substring(to).let { all -> if (all.length <= AFTER) all else all.take(AFTER).substringBeforeLast(' ') + "\u2026" },
-        )
-    }
-
     private companion object {
-        const val BEFORE = 40
-        const val AFTER = 80
-
         /** Relies on the form that [ContentBuilder] writes. */
-        fun blocks(html: String): List<Block> = eachBlock(html) { start, from, to -> Block(start, plain(html, from, to)) }
+        fun blocks(html: String): List<SearchBlock> = eachBlock(html) { start, from, to -> SearchBlock(start, plain(html, from, to)) }
 
         /** Gives [read] the offset of every block and the place of its text in [html]. */
         inline fun <T> eachBlock(html: String, read: (start: Int, from: Int, to: Int) -> T): List<T> {
@@ -153,8 +137,31 @@ class BookText(private val content: BookContent) {
     }
 }
 
+/** A piece of text in which words are looked for: a paragraph, or a page of a PDF. */
+internal class SearchBlock(val start: Int, val text: String) {
+    private val folded = Folded(text)
+
+    /** Where the [wanted] words, which have to be [folded], begin and end in the text. */
+    fun places(wanted: String): Sequence<Pair<Int, Int>> = folded.places(wanted)
+
+    fun hit(from: Int, to: Int) = SearchHit(
+        start = start + from,
+        end = start + to,
+        before = text.substring(0, from).let { all ->
+            if (all.length <= BEFORE) all else "\u2026" + all.takeLast(BEFORE).let { it.substring(it.indexOf(' ') + 1) }
+        },
+        match = text.substring(from, to),
+        after = text.substring(to).let { all -> if (all.length <= AFTER) all else all.take(AFTER).substringBeforeLast(' ') + "\u2026" },
+    )
+
+    private companion object {
+        const val BEFORE = 40
+        const val AFTER = 80
+    }
+}
+
 /** The text in the form in which it is compared. */
-private class Folded(source: String) {
+internal class Folded(source: String) {
     val text: String
 
     /** Where every character comes from; null when none was left out. */
@@ -177,7 +184,11 @@ private class Folded(source: String) {
         places = if (skipped) kept else null
     }
 
-    fun original(index: Int) = places?.get(index) ?: index
+    private fun original(index: Int) = places?.get(index) ?: index
+
+    /** The beginning and the end of every place with the [wanted] words, which are folded too, in the original text. */
+    fun places(wanted: String): Sequence<Pair<Int, Int>> = generateSequence(text.indexOf(wanted)) { text.indexOf(wanted, it + wanted.length) }.takeWhile { it >= 0 }
+        .map { original(it) to original(it + wanted.length - 1) + 1 }
 
     private fun fold(c: Char): Char = when (val small = c.lowercaseChar()) {
         '\u0451' -> '\u0435'

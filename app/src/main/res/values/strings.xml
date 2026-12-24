@@ -198,7 +198,7 @@
     <string name="no_quotes_pages">The pages of this book are pictures, so there are no words to select. Bookmarks work.</string>
     <!-- When a finger was held on a page of a PDF. -->
     <string name="pdf_no_words">There are no words to select here. Scanned pages are only pictures.</string>
-    <string name="pdf_words_android">Words in a PDF can be selected on Android 15 and later. Bookmarks work on every phone.</string>
+    <string name="pdf_words_android">This phone cannot tell the words of a PDF yet. A Google Play system update brings that, see the settings of the phone. Bookmarks work without it.</string>
     <string name="quotes_share">Share all quotes of this book</string>
     <string name="quotes_book_gone">This book is not on the phone any more.</string>
     <plurals name="quotes_count">
@@ -233,16 +233,24 @@
         <item quantity="other">%d places</item>
     </plurals>
     <string name="search_too_many">The first %1$d places. A longer phrase finds fewer.</string>
+    <!-- While a PDF is being searched: pages that are done, all pages, places found so far. -->
+    <string name="search_running">Searching: page %1$d of %2$d. Found so far: %3$d</string>
+    <string name="search_no_words">There are no words in this book. Scanned pages are only pictures.</string>
     <string name="search_clear">Clear</string>
     <string name="search_previous">Previous place</string>
     <string name="search_next">Next place</string>
     <!-- Which of the found places is shown, for example "3 of 27". -->
     <string name="search_position">%1$d of %2$d</string>
     <string name="page_of">Page %1$d of %2$d</string>
+    <string name="go_to_page">Go to a page</string>
+    <string name="go_to_range">From 1 to %1$d</string>
+    <string name="go">Go</string>
     <!-- Which picture of a book is shown, for example "Picture 2 of 7". -->
     <string name="picture_of">Picture %1$d of %2$d</string>
     <string name="picture_share">Share the picture</string>
     <string name="picture_not_shared">This picture could not be shared.</string>
+    <string name="leave_book">Leave the book?</string>
+    <string name="open_link">Open</string>
     <string name="page_broken">This page cannot be shown</string>
     <!-- Next to the clock, so it has to be short. -->
     <string name="chapter_of">Chapter %1$d of %2$d</string>
@@ -265,6 +273,12 @@
     </plurals>
     <string name="show">Show</string>
     <string name="hide">Hide</string>
+    <string name="password_title">This file has a password</string>
+    <string name="password_not_kept">Tomesmith does not keep it and asks again the next time.</string>
+    <string name="password">Password</string>
+    <string name="password_open">Open the book</string>
+    <string name="password_wrong">This does not open the file. The password is wrong, or Android does not know this kind of protection.</string>
+    <string name="password_android">This phone cannot open a PDF with a password yet. A Google Play system update brings that, see the settings of the phone.</string>
     <string name="error_damaged">The file is damaged or is not a book</string>
     <string name="error_protected">The book is copy-protected</string>
     <string name="error_empty">There is nothing to read in the book</string>
@@ -356,6 +370,8 @@
     <string name="text_scroll">Scroll instead of pages (experiment)</string>
     <!-- For the pages of a PDF or a comic: the next page is on the left. -->
     <string name="text_right_to_left">Right to left, as in manga</string>
+    <string name="text_crop_margins">Cut off empty margins</string>
+    <string name="text_scroll_pages">Scroll instead of turning pages</string>
     <string name="text_animation">Slide pages</string>
     <string name="text_volume_keys">Turn pages with the volume keys</string>
     <!-- For screen readers, for example "Size: less". -->

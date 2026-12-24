@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import io.github.granuch.tomesmith.book.BookError
 import io.github.granuch.tomesmith.book.BookException
 import io.github.granuch.tomesmith.book.BookText
+import io.github.granuch.tomesmith.book.PagesText
+import io.github.granuch.tomesmith.book.PdfBook
 import io.github.granuch.tomesmith.book.ReadingDirection
 import io.github.granuch.tomesmith.data.BookDirectionEntity
 import io.github.granuch.tomesmith.data.LibraryDao
@@ -31,9 +33,15 @@ sealed interface ReaderState {
     /** [error] is null when the file cannot be reached at all. */
     data class Failed(val error: BookError?, val changed: Boolean = false, val engine: Boolean = false) : ReaderState
 
+    /** The file has a password. [wrong] is true after one that did not fit, and [possible] is false when this version of Android takes none. */
+    data class Locked(val possible: Boolean, val wrong: Boolean = false, val opening: Boolean = false) : ReaderState
+
     class Ready(val book: OpenBook) : ReaderState {
         val segments = if (book.pages == null) chapterSegments(book.content.chapters, book.content.length) else chapterSegments(book.content.chapters, book.content.length, headingOnly = 0)
         val text = BookText(book.content)
+
+        /** The words of a PDF; null for every other book and when nobody can tell them. */
+        val pagesText = book.pages?.takeIf { it.hasLetters }?.let(::PagesText)
     }
 }
 
@@ -82,10 +90,18 @@ class ReaderViewModel(
         viewModelScope.launch { load() }
     }
 
-    private suspend fun load() {
+    /** Tries to open the book with this password, which is forgotten at once. */
+    fun unlock(password: String) {
+        val locked = state.value as? ReaderState.Locked ?: return
+        if (locked.opening || !locked.possible) return
+        _state.value = locked.copy(opening = true)
+        viewModelScope.launch { load(password) }
+    }
+
+    private suspend fun load(password: String? = null) {
         _state.value = try {
             val stopped = reading.position(bookId)?.charOffset
-            ReaderState.Ready(opener.open(bookId)).also { ready ->
+            ReaderState.Ready(opener.open(bookId, password)).also { ready ->
                 _direction.value = ready.book.direction
                 // Only once: after a restart by Android the user is somewhere else.
                 visiting = visited != null && saved.get<Boolean>(ARRIVED) != true
@@ -103,7 +119,7 @@ class ReaderViewModel(
             ReaderState.Failed(null, changed = true)
         } catch (e: BookException) {
             Log.w(TAG, "The book cannot be opened", e)
-            ReaderState.Failed(e.error)
+            if (e.error == BookError.LOCKED) ReaderState.Locked(PdfBook.takesPasswords, wrong = password != null) else ReaderState.Failed(e.error)
         } catch (e: IOException) {
             Log.w(TAG, "The file cannot be read", e)
             ReaderState.Failed(null)

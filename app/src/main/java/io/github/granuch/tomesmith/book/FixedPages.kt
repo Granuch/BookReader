@@ -31,6 +31,12 @@ interface FixedPages : Closeable {
      */
     fun letters(page: Int): List<PageLetter?> = emptyList()
 
+    /** The words of a page with the breaks of its lines. Found much faster than [letters], but without their places. */
+    fun text(page: Int): String = ""
+
+    /** The places of a page that lead somewhere. */
+    fun links(page: Int): List<PageLink> = emptyList()
+
     /** In any unit, as long as [draw] uses the same one. Throws [IOException] for a damaged page. */
     fun size(page: Int): SizeF
 

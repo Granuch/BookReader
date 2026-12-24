@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
+import android.util.Base64
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.granuch.tomesmith.reader.PageText
@@ -17,6 +18,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,6 +42,43 @@ fun textPdf(vararg pages: List<String>): ByteArray = PdfDocument().run {
     }
     ByteArrayOutputStream().also { writeTo(it); close() }.toByteArray()
 }
+
+/** The objects of a PDF file one after the other. The first one is the catalog. */
+fun rawPdf(vararg objects: String): ByteArray {
+    val file = StringBuilder("%PDF-1.7\n")
+    val places = objects.mapIndexed { i, content -> file.length.also { file.append("${i + 1} 0 obj\n$content\nendobj\n") } }
+    val table = file.length
+    file.append("xref\n0 ${objects.size + 1}\n0000000000 65535 f \n")
+    places.forEach { file.append("%010d 00000 n \n".format(it)) }
+    return file.append("trailer\n<< /Size ${objects.size + 1} /Root 1 0 R >>\nstartxref\n$table\n%%EOF\n").toString().toByteArray(Charsets.ISO_8859_1)
+}
+
+/** Two pages of 300 x 400 points. The first one has a link to the second page 40 points below its top, one to the web at 80 and one to a file at 120, all 20 high. */
+fun linkedPdf(): ByteArray = rawPdf(
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Annots [5 0 R 6 0 R 7 0 R] >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] >>",
+    "<< /Type /Annot /Subtype /Link /Rect [30 340 270 360] /Border [0 0 0] /Dest [4 0 R /XYZ 0 400 0] >>",
+    "<< /Type /Annot /Subtype /Link /Rect [30 300 270 320] /Border [0 0 0] /A << /S /URI /URI (https://example.org/book) >> >>",
+    "<< /Type /Annot /Subtype /Link /Rect [30 260 270 280] /Border [0 0 0] /A << /S /URI /URI (file:///sdcard/a.txt) >> >>",
+)
+
+const val PASSWORD = "open sesame"
+
+/** One empty page, which opens with [PASSWORD]. */
+val lockedPdf: ByteArray get() = Base64.decode(
+    "JVBERi0xLjMKJeLjz9MKMSAwIG9iago8PAovUHJvZHVjZXIgPGE5N2RkOTcxMWFhNTYxOTAyMGNkNzUxZDYzODhmM2JiMmQ3NjNjOTI2ODVkNmNmY2FkZjAyYjgwOTdhN2U5ZGE+Cj4+CmVuZG9iag" +
+    "oyIDAgb2JqCjw8Ci9UeXBlIC9QYWdlcwovQ291bnQgMQovS2lkcyBbIDQgMCBSIF0KPj4KZW5kb2JqCjMgMCBvYmoKPDwKL1R5cGUgL0NhdGFsb2cKL1BhZ2VzIDIgMCBSCj4+CmVuZG9iago0IDAg" +
+    "b2JqCjw8Ci9UeXBlIC9QYWdlCi9SZXNvdXJjZXMgPDwKPj4KL01lZGlhQm94IFsgMC4wIDAuMCAzMDAgNDAwIF0KL1BhcmVudCAyIDAgUgo+PgplbmRvYmoKNSAwIG9iago8PAovViA0Ci9SIDQKL0" +
+    "xlbmd0aCAxMjgKL1AgNDI5NDk2NzI5MgovRmlsdGVyIC9TdGFuZGFyZAovTyA8MTFhMDgzNDM4MDM1MjhhNWM4NTZiYjMxOWE2YmRlMGNhMTkwOWU0OGU4ZDA4NTNlNmM4OTQzMTY5MDc5Nzk1Zj4K" +
+    "L1UgPDU2YmZjM2RiZDA3NGY2OWM3YTg2NzdlODNlYjc5NzcxMjhiZjRlNWU0ZTc1OGE0MTY0MDA0ZTU2ZmZmYTAxMDg+Ci9DRiA8PAovU3RkQ0YgPDwKL0F1dGhFdmVudCAvRG9jT3BlbgovQ0ZNIC" +
+    "9BRVNWMgovTGVuZ3RoIDE2Cj4+Cj4+Ci9TdG1GIC9TdGRDRgovU3RyRiAvU3RkQ0YKPj4KZW5kb2JqCnhyZWYKMCA2CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAxNSAwMDAwMCBuIAowMDAw" +
+    "MDAwMTEzIDAwMDAwIG4gCjAwMDAwMDAxNzIgMDAwMDAgbiAKMDAwMDAwMDIyMSAwMDAwMCBuIAowMDAwMDAwMzE1IDAwMDAwIG4gCnRyYWlsZXIKPDwKL1NpemUgNgovUm9vdCAzIDAgUgovSW5mby" +
+    "AxIDAgUgovSUQgWyA8NjdhMzcxYWNlMmI5MTUxODRjYWY1ZTkxYzU0ZTk0YTY+IDw2N2EzNzFhY2UyYjkxNTE4NGNhZjVlOTFjNTRlOTRhNj4gXQovRW5jcnlwdCA1IDAgUgo+PgpzdGFydHhyZWYK" +
+    "NjIyCiUlRU9GCg==",
+    Base64.DEFAULT,
+)
 
 @RunWith(AndroidJUnit4::class)
 class PdfBookTest {
@@ -87,6 +126,7 @@ class PdfBookTest {
             assertEquals("d", last.text)
             assertTrue("In the third line", last.top > 75 && last.bottom < 96)
             assertEquals(3, text.letters.areas(TextRange(0, letters.size)).size)
+            assertEquals("The quick way to the words says the same", "Hello, дорога. A find connected", pageWords(book.text(0)))
         }
     }
 
@@ -102,6 +142,40 @@ class PdfBookTest {
     @Test fun aFileThatIsNoPdfIsDamaged() {
         file.writeText("%PDF-1.4 and nothing else")
         assertEquals(BookError.DAMAGED, assertThrows(BookException::class.java) { PdfBook(file) }.error)
+    }
+
+    @Test fun aLinkLeadsToAPageOrToTheWeb() {
+        file.writeBytes(linkedPdf())
+        PdfBook(file).use { book ->
+            val links = book.links(0)
+            assertEquals("The one to a file is left out", listOf(1 to null, null to "https://example.org/book"), links.map { it.page to it.address })
+            assertEquals(1, links.linkAt(100f, 50f, 0f)?.page)
+            assertEquals("https://example.org/book", links.linkAt(100f, 90f, 0f)?.address)
+            assertNull(links.linkAt(100f, 130f, 0f))
+            assertEquals(emptyList<PageLink>(), book.links(1))
+        }
+    }
+
+    @Test fun theContentsLeadToThePages() {
+        file.writeBytes(rawPdf(
+            "<< /Type /Catalog /Pages 2 0 R /Outlines 5 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] >>",
+            "<< /First 6 0 R /Last 7 0 R /Count 2 >>",
+            "<< /Title (Beginning) /Parent 5 0 R /Next 7 0 R /Dest [3 0 R /Fit] >>",
+            "<< /Title (End) /Parent 5 0 R /Prev 6 0 R /A << /S /GoTo /D [4 0 R /Fit] >> >>",
+        ))
+        PdfBook(file).use { assertEquals(listOf(Chapter("Beginning", 0, 0), Chapter("End", 1, 0)), PdfParser().content(it).chapters) }
+        file.writeBytes(pdf(300 to 400))
+        PdfBook(file).use { assertEquals("Without contents it is a book too", emptyList<Chapter>(), PdfParser().content(it).chapters) }
+    }
+
+    @Test fun aPasswordOpensTheFile() {
+        file.writeBytes(lockedPdf)
+        for (wrong in listOf(null, "Open sesame")) assertEquals(BookError.LOCKED, assertThrows(BookException::class.java) { PdfBook(file, wrong) }.error)
+        PdfBook(file, PASSWORD).use { assertEquals(1, it.pageCount) }
+        assertNull("Nobody has seen its pages yet", PdfParser().metadata(file).cover)
     }
 
     @Test fun aClosedBookIsAFailureAndNoCrash() {
