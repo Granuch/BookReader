@@ -35,6 +35,10 @@ data class TextSettings(
     val scroll: Boolean = false,
     /** The volume keys turn pages while a book is open. */
     val volumeKeys: Boolean = false,
+    /** The empty margins of a PDF are cut off, so that its letters are larger. */
+    val cropMargins: Boolean = true,
+    /** The pages of a PDF follow one another in a long strip. */
+    val scrollPages: Boolean = false,
 ) {
     /** Keeps every value in a range where a page still holds a few lines. */
     fun valid() = copy(

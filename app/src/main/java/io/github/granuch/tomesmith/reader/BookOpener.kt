@@ -51,7 +51,7 @@ class OpenBook(
     val pages: FixedPages? = null,
     /** To which side the pages turn. */
     val direction: ReadingDirection = ReadingDirection.LEFT_TO_RIGHT,
-    /** How big its parts were on the screen the last time. */
+    /** How big its parts were on the screen the last time, or how its pages were arranged; see [PagesMemory]. */
     val sizes: SavedSizes = SavedSizes(),
 ) : Closeable {
 
@@ -100,8 +100,11 @@ class BookOpener(
 ) {
     private val mutex = Mutex()
 
-    /** Throws [IOException] when the file cannot be read and `BookException` when it is not a good book. */
-    suspend fun open(bookId: Long): OpenBook = mutex.withLock {
+    /**
+     * Throws [IOException] when the file cannot be read and `BookException` when it is not a good book, or when it
+     * needs another [password].
+     */
+    suspend fun open(bookId: Long, password: String? = null): OpenBook = mutex.withLock {
         withContext(Dispatchers.IO) {
             val book = library.book(bookId) ?: throw FileNotFoundException("No such book")
             val title = library.title(bookId) ?: book.title
@@ -118,8 +121,8 @@ class BookOpener(
                     OpenBook(title, content, BookImages(images::read, images::close), book.format, sizes = saved)
                 }
                 BookFormat.TXT -> OpenBook(title, txt.content(file, library.encoding(bookId)), BookImages({ null }, { }), book.format, sizes = saved)
-                BookFormat.PDF -> PdfBook(file).let { pages(title, pdf.content(it), book, it, null) }
-                BookFormat.CBZ -> ComicBook(file).let { pages(title, comics.content(it), book, it, it.info.direction) }
+                BookFormat.PDF -> PdfBook(file, password).let { pages(title, pdf.content(it), book, it, null, saved) }
+                BookFormat.CBZ -> ComicBook(file).let { pages(title, comics.content(it), book, it, it.info.direction, saved) }
                 BookFormat.FB2 -> {
                     val folder = File(directory, "images-${System.nanoTime()}").apply { mkdirs() }
                     val pictures = HashMap<String, File>()
@@ -131,8 +134,8 @@ class BookOpener(
     }
 
     /** What the user has chosen goes before what the file says about its [direction]. */
-    private suspend fun pages(title: String, content: BookContent, book: BookEntity, pages: FixedPages, direction: ReadingDirection?) =
-        OpenBook(title, content, BookImages({ null }, pages::close), book.format, pages, library.direction(book.id) ?: direction ?: ReadingDirection.LEFT_TO_RIGHT)
+    private suspend fun pages(title: String, content: BookContent, book: BookEntity, pages: FixedPages, direction: ReadingDirection?, sizes: SavedSizes) =
+        OpenBook(title, content, BookImages({ null }, pages::close), book.format, pages, library.direction(book.id) ?: direction ?: ReadingDirection.LEFT_TO_RIGHT, sizes)
 
     /**
      * Shows the SHA-1 of the file to [wanted]. When that knows the book, its answer is returned together

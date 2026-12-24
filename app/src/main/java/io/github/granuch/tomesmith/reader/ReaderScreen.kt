@@ -78,6 +78,7 @@ import io.github.granuch.tomesmith.settings.TextSettings
 import io.github.granuch.tomesmith.stats.Speed
 import io.github.granuch.tomesmith.ui.ActionButton
 import io.github.granuch.tomesmith.ui.PageColors
+import io.github.granuch.tomesmith.ui.browse
 import io.github.granuch.tomesmith.ui.duration
 import io.github.granuch.tomesmith.ui.isDark
 import io.github.granuch.tomesmith.ui.message
@@ -88,7 +89,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** What is shown over the page. */
-private enum class Overlay { NONE, MENU, TEXT, CONTENTS, NOTES, QUOTE, EDITOR, LOOK_UP, NOTE, SEARCH, FOUND, END, PICTURE }
+private enum class Overlay { NONE, MENU, TEXT, CONTENTS, NOTES, QUOTE, EDITOR, LOOK_UP, NOTE, SEARCH, FOUND, GO_TO, LINK, END, PICTURE }
 
 /** How long the screen stays on without a page turn. After that the phone's own timeout applies. */
 private const val SCREEN_ON_MS = 5 * 60_000L
@@ -108,6 +109,7 @@ fun ReaderScreen(
     onJump: (Int) -> Unit,
     onJumpBack: () -> Int?,
     onFailure: () -> Unit,
+    onPassword: (String) -> Unit,
     onText: ((TextSettings) -> TextSettings) -> Unit,
     onBrightness: (Float?) -> Unit,
     onDirection: (ReadingDirection) -> Unit,
@@ -120,6 +122,7 @@ fun ReaderScreen(
     when (state) {
         ReaderState.Loading -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         is ReaderState.Failed -> Failure(state, onBack)
+        is ReaderState.Locked -> PasswordScreen(state, onPassword, onBack)
         is ReaderState.Ready -> OpenedBook(state, place, speed, look, direction, fontError, fonts, onPage, onRest, onRead, onJump, onJumpBack, onFailure, onText, onBrightness, onDirection, onChooseFont, notes, actions, end, onBack)
     }
 }
@@ -177,6 +180,8 @@ private fun OpenedBook(
     var note by rememberSaveable { mutableStateOf("") }
     /** The picture that is shown on the whole screen. */
     var picture by rememberSaveable { mutableStateOf("") }
+    /** The address of the link that was tapped in a PDF. */
+    var address by rememberSaveable { mutableStateOf("") }
     val words = rememberTextFieldState()
     val query = words.text.toString()
     // A chosen place belongs to the words it was found with.
@@ -186,7 +191,7 @@ private fun OpenedBook(
     val searched by produceState<SearchResult?>(null, state, query) {
         // Not after every letter of a quickly typed word.
         delay(200)
-        value = state.text.find(query)
+        if (state.pagesText != null) state.pagesText.find(query).collect { value = it } else value = state.text.find(query)
     }
     val found = searched?.takeIf { it.query == query }
     var pager by remember { mutableStateOf<Pager?>(null) }
@@ -256,37 +261,53 @@ private fun OpenedBook(
             ClockAndBattery(if (place.page == null || state.book.pages != null) null else chapterOf(state, place.offset), bookmarked)
             val pages = state.book.pages
             if (pages != null) {
-                val pagesLook = PagesLook(colors.background.toArgb(), colors.pageText.toArgb(), text.animation, rightToLeft, colors.primary.toArgb())
+                val pagesLook = PagesLook(colors.background.toArgb(), colors.pageText.toArgb(), text.animation, rightToLeft, colors.primary.toArgb(), text.cropMargins)
                 val broken = stringResource(R.string.page_broken)
-                AndroidView(
-                    factory = { context ->
-                        FixedPagerView(context).apply {
-                            this.onPage = { shown, turned -> latestOnPage(shown, turned) }
-                            this.onEdgeSlide = brightness::slide
-                            brokenPage = broken
-                            open(pages, pagesLook, place.offset)
-                            pager = this
-                        }
-                    },
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    onRelease = {
-                        pager = null
-                        it.release()
-                    },
-                    update = {
-                        it.onTap = closeOverlay
-                        it.onCenterTap = { overlay = Overlay.MENU }
-                        it.onQuote = onQuote
-                        it.onSelection = onSelection
-                        it.onEnd = { overlay = Overlay.END }
-                        it.onNoWords = {
-                            // Nobody expects words to select in a drawing.
-                            if (!pages.isArt) Toast.makeText(context, if (pages.hasLetters) R.string.pdf_no_words else R.string.pdf_words_android, Toast.LENGTH_LONG).show()
-                        }
-                        it.restyle(pagesLook)
-                        it.markQuotes(pageMarks)
-                    },
-                )
+                // The drawings of a comic are pages and nothing else.
+                val scrolled = text.scrollPages && !pages.isArt
+                key(scrolled) {
+                    AndroidView(
+                        factory = { context ->
+                            val view = if (scrolled) FixedScrollView(context) else FixedPagerView(context)
+                            view.apply {
+                                this.onPage = { shown, turned -> latestOnPage(shown, turned) }
+                                this.onEdgeSlide = brightness::slide
+                                brokenPage = broken
+                                open(pages, pagesLook, place.offset, PagesMemory(state.book.sizes))
+                                pager = this
+                            }
+                        },
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        onRelease = {
+                            // The other view may be there already.
+                            if (pager === it) pager = null
+                            it.release()
+                        },
+                        update = {
+                            it.onTap = closeOverlay
+                            it.onCenterTap = { overlay = Overlay.MENU }
+                            it.onQuote = onQuote
+                            it.onSelection = onSelection
+                            it.onEnd = { overlay = Overlay.END }
+                            it.onLink = { link ->
+                                overlay = Overlay.NONE
+                                // A footnote on the same page is there already.
+                                link.page?.let { page -> if (page != place.offset) jump(page) }
+                                link.address?.let { target ->
+                                    address = target
+                                    overlay = Overlay.LINK
+                                }
+                            }
+                            it.onNoWords = {
+                                // Nobody expects words to select in a drawing.
+                                if (!pages.isArt) Toast.makeText(context, if (pages.hasLetters) R.string.pdf_no_words else R.string.pdf_words_android, Toast.LENGTH_LONG).show()
+                            }
+                            it.restyle(pagesLook)
+                            it.markQuotes(pageMarks)
+                            it.markFound(if (overlay == Overlay.FOUND) query else "", if (overlay == Overlay.FOUND) found?.hits?.getOrNull(selectedHit)?.let { hit -> hit.start to hit.nth } else null)
+                        },
+                    )
+                }
             } else key(text.scroll) {
                 AndroidView(
                     factory = { context ->
@@ -388,6 +409,7 @@ private fun OpenedBook(
                 result = found,
                 selected = selectedHit,
                 content = state.book.content,
+                page = if (state.book.pages != null) R.string.page_number else null,
                 onChoose = {
                     overlay = Overlay.FOUND
                     selectHit(it)
@@ -427,6 +449,23 @@ private fun OpenedBook(
                 )
             }
             Overlay.PICTURE -> PictureViewer(state.book.pictures, picture, text.animation, onClose = { overlay = Overlay.NONE })
+            Overlay.GO_TO -> PageDialog(
+                page = place.offset + 1,
+                count = state.book.content.length,
+                onChoose = {
+                    overlay = Overlay.NONE
+                    if (it != place.offset + 1) jump(it - 1)
+                },
+                onClose = { overlay = Overlay.NONE },
+            )
+            Overlay.LINK -> LinkDialog(
+                address = address,
+                onOpen = {
+                    overlay = Overlay.NONE
+                    browse(context, address)
+                },
+                onClose = { overlay = Overlay.NONE },
+            )
             Overlay.END -> EndPanel(end, onClose = { overlay = Overlay.NONE })
             Overlay.LOOK_UP -> LookUpPanel(selected, notes.lookUpApp, actions::usedToLookUp, onClose = { overlay = Overlay.NONE })
             Overlay.NOTE -> NotePanel(
@@ -446,7 +485,11 @@ private fun OpenedBook(
                     title = state.book.title,
                     bookmarked = bookmarked,
                     onBookmark = { place.page?.let { actions.toggleBookmark(it, if (state.book.pages == null) state.text else null) } },
-                    onSearch = if (state.book.pages == null) ({ overlay = Overlay.SEARCH }) else null,
+                    onSearch = when {
+                        state.book.pages == null || state.pagesText != null -> ({ overlay = Overlay.SEARCH })
+                        state.book.pages.isArt -> null
+                        else -> ({ Toast.makeText(context, R.string.pdf_words_android, Toast.LENGTH_LONG).show() })
+                    },
                     onText = { overlay = Overlay.TEXT },
                     onBack = onBack,
                 )
@@ -458,6 +501,7 @@ private fun OpenedBook(
                     onJumpBack = jumpBack,
                     onContents = { overlay = Overlay.CONTENTS },
                     onNotes = { overlay = Overlay.NOTES },
+                    onPage = { overlay = Overlay.GO_TO },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
@@ -477,7 +521,7 @@ private fun OpenedBook(
                 },
                 onClose = { overlay = Overlay.NONE },
             )
-            Overlay.TEXT -> TextPanel(text, rightToLeft.takeIf { state.book.pages != null }, onDirection, ownFont, fontError, onText, onChooseFont, brightness, Modifier.align(Alignment.BottomCenter))
+            Overlay.TEXT -> TextPanel(text, rightToLeft.takeIf { state.book.pages != null }, state.book.pages?.isArt == false, onDirection, ownFont, fontError, onText, onChooseFont, brightness, Modifier.align(Alignment.BottomCenter))
         }
     }
 }

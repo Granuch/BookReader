@@ -1,10 +1,6 @@
 package io.github.granuch.tomesmith.settings
 
-import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.Intent
-import android.util.Log
-import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,11 +28,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.ui.ActionButton
 import io.github.granuch.tomesmith.ui.ScreenHeader
 import io.github.granuch.tomesmith.ui.SectionTitle
+import io.github.granuch.tomesmith.ui.browse
 
 @Composable
 fun SettingsScreen(
@@ -149,16 +145,6 @@ private fun About(newest: VersionState, onCheck: () -> Unit) {
 }
 
 fun installedVersion(context: Context): String = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
-
-private fun browse(context: Context, address: String) {
-    try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, address.toUri()))
-    } catch (e: ActivityNotFoundException) {
-        Log.w("SettingsScreen", "There is no browser", e)
-        // The address can still be typed somewhere else.
-        Toast.makeText(context, address, Toast.LENGTH_LONG).show()
-    }
-}
 
 private val AppTheme.label: Int
     get() = when (this) {

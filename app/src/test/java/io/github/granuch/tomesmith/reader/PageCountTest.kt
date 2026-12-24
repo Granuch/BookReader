@@ -153,7 +153,7 @@ class PageCountTest {
         fun style(settings: TextSettings, text: String = "#000000") = PageStyle(text, "#ffffff", "#0000ff", settings)
         val settings = TextSettings()
         val look = lookOf(book("<p>Hello</p>"), style(settings), "1080-2000")
-        assertEquals(look, lookOf(book("<p>Hello</p>"), style(settings.copy(theme = PageTheme.BLACK, animation = !settings.animation, volumeKeys = !settings.volumeKeys), text = "#ffffff"), "1080-2000"))
+        assertEquals(look, lookOf(book("<p>Hello</p>"), style(settings.copy(theme = PageTheme.BLACK, animation = !settings.animation, volumeKeys = !settings.volumeKeys, cropMargins = !settings.cropMargins, scrollPages = !settings.scrollPages), text = "#ffffff"), "1080-2000"))
         val others = listOf(
             lookOf(book("<p>Hallo</p>"), style(settings), "1080-2000"),
             lookOf(book("<p>Hello</p>"), style(settings), "2000-1080"),

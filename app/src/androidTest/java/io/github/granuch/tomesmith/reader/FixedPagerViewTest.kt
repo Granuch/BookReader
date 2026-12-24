@@ -13,8 +13,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.granuch.tomesmith.book.ComicBook
 import io.github.granuch.tomesmith.book.FixedPages
+import io.github.granuch.tomesmith.book.PageLink
 import io.github.granuch.tomesmith.book.PdfBook
 import io.github.granuch.tomesmith.book.comic
+import io.github.granuch.tomesmith.book.linkedPdf
 import io.github.granuch.tomesmith.book.page
 import io.github.granuch.tomesmith.book.pdf
 import io.github.granuch.tomesmith.book.textPdf
@@ -62,7 +64,7 @@ class FixedPagerViewTest {
 
     private fun nothing() = assertEquals(null, shown.poll(500, TimeUnit.MILLISECONDS))
 
-    private fun open(offset: Int = 0, look: PagesLook = PagesLook(Color.WHITE, Color.BLACK, true), sideways: Boolean = false) {
+    private fun open(offset: Int = 0, look: PagesLook = PagesLook(Color.WHITE, Color.BLACK, true), sideways: Boolean = false, memory: PagesMemory = PagesMemory()) {
         main {
             pager = FixedPagerView(activity)
             pager.onPage = { page, turned ->
@@ -80,7 +82,7 @@ class FixedPagerViewTest {
             pager.onEdgeSlide = { if (it != null) slides += it }
             // A part of the screen has the shape of a phone held sideways.
             if (sideways) activity.setContentView(FrameLayout(activity).apply { addView(pager, FrameLayout.LayoutParams(800, 400)) }) else activity.setContentView(pager)
-            pager.open(book, look, offset)
+            pager.open(book, look, offset, memory)
         }
         assertEquals(offset to false, next())
         instrumentation.waitForIdleSync()
@@ -340,7 +342,95 @@ class FixedPagerViewTest {
         awaitColor("Beside the page", Color.WHITE, 0.2f, 0.5f)
     }
 
+    @Test fun aTapShowsTheRestOfThePageFirst() {
+        // 300 x 400 on 800 x 400: the page is 800 wide and nearly 1067 high.
+        open(sideways = true)
+        Thread.sleep(400)
+        val top = redWidth()
+        assertEquals("The width of the page fills the screen", 800 / 3.0, top.toDouble(), 3.0)
+        fun reds() = picture().let { picture -> (0 until picture.height).count { y -> isRed(picture.getPixel(20, y)) } }
+        assertEquals("The square is 267 high", 267.0, reds().toDouble(), 3.0)
+        repeat(2) {
+            touch(0.9f to 0.5f)
+            Thread.sleep(500)
+        }
+        nothing()
+        assertEquals("The lower part has no square", 0, reds())
+        touch(0.9f to 0.5f)
+        assertEquals("Now the page was seen", 1 to true, next())
+        Thread.sleep(400)
+        assertEquals("The next one begins at its top", 267.0, reds().toDouble(), 3.0)
+        touch(0.1f to 0.5f)
+        assertEquals(0 to true, next())
+        Thread.sleep(400)
+        assertEquals("Back means the end of the page before", 0, reds())
+        // Quick taps are not lost on the way.
+        main { repeat(3) { pager.turn(-1) } }
+        Thread.sleep(400)
+        assertEquals(267.0, reds().toDouble(), 3.0)
+        main { repeat(3) { pager.turn(1) } }
+        assertEquals(1 to true, next())
+    }
+
+    @Test fun theMarginsAreCutOff() {
+        val lines = List(12) { "Some words of a line" }
+        openText(lines, lines, listOf("The end"))
+        fun inkFrom(): Int = picture().let { picture -> (0 until picture.width).first { x -> (0 until picture.height).any { y -> Color.red(picture.getPixel(x, y)) < 100 } } }
+        val whole = inkFrom()
+        val cut = PagesLook(Color.WHITE, Color.BLACK, true, accent = accent, crop = true)
+        main { pager.restyle(cut) }
+        Thread.sleep(800)
+        val left = inkFrom()
+        assertTrue("The text begins further left: $whole, $left", left < whole / 2)
+        // The finger still meets the words. The first line stands at the top now.
+        val first = book.letters(0).first()!!
+        assertEquals(20f, first.left, 2f)
+        var at = 0
+        picture().let { picture -> at = (0 until picture.height).first { y -> (0 until picture.width).any { x -> Color.red(picture.getPixel(x, y)) < 100 } } }
+        hold((left + 12f) / pager.width to (at + 12f) / pager.height)
+        assertEquals("Some", selection().words)
+        main { pager.goTo(2) }
+        next()
+        Thread.sleep(500)
+        assertEquals("A short page looks like the others", left.toDouble(), inkFrom().toDouble(), 6.0)
+    }
+
+    @Test fun theArrangementComesBack() {
+        val memory = PagesMemory()
+        open(memory = memory)
+        val whole = redWidth()
+        doubleTap()
+        val enlarged = redWidthAfter(whole)
+        Thread.sleep(400)
+        main { pager.release() }
+        open(memory = memory)
+        assertEquals("After opening the book again", enlarged.toDouble(), redWidth().toDouble(), 4.0)
+        main { pager.goTo(3) }
+        next()
+        assertEquals("After a jump", enlarged.toDouble(), redWidth().toDouble(), 4.0)
+        doubleTap()
+        assertEquals("Another double tap shows the whole page", whole.toDouble(), redWidthAfter(enlarged).toDouble(), 4.0)
+    }
+
     private val accent = Color.rgb(30, 72, 180)
+
+    @Test fun aTapOnALinkFollowsItInsteadOfTurning() {
+        book.close()
+        file.writeBytes(linkedPdf())
+        book = PdfBook(file)
+        val followed = LinkedBlockingQueue<PageLink>()
+        open()
+        main { pager.onLink = { followed += it } }
+        Thread.sleep(300)
+        touch(spot(250f, 50f))
+        assertEquals("At the side, where a tap turns", 1, followed.poll(5, TimeUnit.SECONDS)?.page)
+        touch(spot(150f, 90f))
+        assertEquals("In the middle, where a tap opens the menu", "https://example.org/book", followed.poll(5, TimeUnit.SECONDS)?.address)
+        nothing()
+        assertEquals(0, centerTaps)
+        touch(spot(290f, 200f))
+        assertEquals(1 to true, next())
+    }
 
     /** Opens a PDF with [pages] of text and waits for it to be drawn. */
     private fun openText(vararg pages: List<String>, paper: Int = Color.WHITE, ink: Int = Color.BLACK) {
@@ -486,6 +576,47 @@ class FixedPagerViewTest {
         touch(0.5f to 0.3f, 0.5f to 0.4f)
         assertEquals("four", selected?.words)
         nothing()
+    }
+
+    @Test fun aTapThatClosesAMenuDoesNothingElse() {
+        open()
+        var open = true
+        main { pager.onTap = { open.also { open = false } } }
+        touch(0.95f to 0.5f)
+        nothing()
+        assertEquals("At the side", false to 0, open to centerTaps)
+        open = true
+        touch(0.5f to 0.5f)
+        Thread.sleep(600)
+        assertEquals("In the middle, and the menu does not come back", false to 0, open to centerTaps)
+        touch(0.95f to 0.5f)
+        assertEquals("The next one turns", 1 to true, next())
+    }
+
+    @Test fun aFoundPlaceIsMarkedAndBroughtIntoTheScreen() {
+        openText(listOf("first tree") + List(14) { "" } + "second tree", listOf("Another tree"))
+        main { pager.markFound("TREE", null) }
+        repeat(40) { if (marked().right < 0) Thread.sleep(50) }
+        val both = marked()
+        assertTrue("Both places: $both", both.height() > pager.height / 4)
+        // Enlarged at the top, so that the second place is below the screen.
+        doubleTapAt(0.5f to 0.15f)
+        Thread.sleep(600)
+        main { pager.markFound("tree", 0 to 1) }
+        Thread.sleep(600)
+        val place = marked()
+        // It stands near the end of the page, which never leaves the lower edge of the screen.
+        assertTrue("All of it is on the screen: $place", place.top > 0 && place.bottom < pager.height - 1 && place.height() > 10)
+        nothing()
+        main {
+            pager.goTo(1)
+            pager.markFound("tree", 1 to 0)
+        }
+        next()
+        repeat(40) { if (marked().right < 0) Thread.sleep(50) }
+        assertTrue(marked().right > 0)
+        main { pager.markFound("", null) }
+        assertEquals("The marks go with the search", -1, marked().right)
     }
 
     @Test fun aPageWithoutWordsSaysSo() {

@@ -74,6 +74,8 @@ internal fun MenuBottom(
     onJumpBack: () -> Unit,
     onContents: () -> Unit,
     onNotes: () -> Unit,
+    /** Asks for the number of a page. Only the pages of a PDF and a comic have numbers that never change. */
+    onPage: () -> Unit,
     modifier: Modifier,
 ) {
     val content = state.book.content
@@ -90,13 +92,20 @@ internal fun MenuBottom(
     ) {
         HorizontalDivider()
         Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, top = 14.dp, end = 20.dp), Arrangement.spacedBy(16.dp)) {
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, top = if (state.book.pages != null) 6.dp else 14.dp, end = 20.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
                 Text(
                     text = content.chapters.getOrNull(chapterAt(content.chapters, offset))?.title.orEmpty(),
                     modifier = Modifier.weight(1f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (state.book.pages != null) {
+                    Text(
+                        text = stringResource(R.string.page_of, offset + 1, content.length),
+                        modifier = Modifier.clickable(onClickLabel = stringResource(R.string.go_to_page), onClick = onPage, role = Role.Button).padding(horizontal = 4.dp, vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 Text(stringResource(R.string.percent, percent), fontWeight = FontWeight.Bold)
             }
             PlaceSlider(

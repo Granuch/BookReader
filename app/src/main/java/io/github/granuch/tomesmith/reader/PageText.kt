@@ -1,6 +1,9 @@
 package io.github.granuch.tomesmith.reader
 
+import io.github.granuch.tomesmith.book.Folded
 import io.github.granuch.tomesmith.book.PageLetter
+import io.github.granuch.tomesmith.book.collapse
+import io.github.granuch.tomesmith.book.folded
 import kotlin.math.abs
 
 /**
@@ -93,6 +96,14 @@ class PageText(private val source: List<PageLetter?>) {
         val (text, places) = flat(TextRange(0, source.size))
         return generateSequence(text.indexOf(words)) { text.indexOf(words, it + 1) }.takeWhile { it >= 0 }
             .map { TextRange(places[it], places[it + words.length - 1] + 1) }.minByOrNull { abs(it.start - near.start) }
+    }
+
+    /** Every place with the words of [query], in the order and with the rules of the search in the whole book. */
+    fun find(query: String): List<TextRange> {
+        val wanted = folded(collapse(query))
+        if (wanted.isBlank()) return emptyList()
+        val (text, places) = flat(TextRange(0, source.size))
+        return Folded(text).places(wanted).map { (from, to) -> TextRange(places[from], places[to - 1] + 1) }.toList()
     }
 
     private companion object {

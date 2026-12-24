@@ -2,18 +2,22 @@ package io.github.granuch.tomesmith.reader
 
 import android.graphics.Color
 import android.os.Build
+import android.os.ext.SdkExtensions
 import android.util.Xml
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.granuch.tomesmith.book.BookClues
+import io.github.granuch.tomesmith.book.BookError
 import io.github.granuch.tomesmith.book.BookException
 import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.book.EpubParser
 import io.github.granuch.tomesmith.book.Fb2Parser
+import io.github.granuch.tomesmith.book.PASSWORD
 import io.github.granuch.tomesmith.book.ReadingDirection
 import io.github.granuch.tomesmith.book.TextEncoding
 import io.github.granuch.tomesmith.book.comic
+import io.github.granuch.tomesmith.book.lockedPdf
 import io.github.granuch.tomesmith.book.page
 import io.github.granuch.tomesmith.book.pdf
 import io.github.granuch.tomesmith.book.textPdf
@@ -121,7 +125,7 @@ class BookOpenerTest {
         val ids = database.library().files().associate { it.documentId to it.bookId!! }
         assertEquals(BookClues("Степь", "А. П. Чехов", "9780141439518"), opener.clues(ids.getValue("1")))
         // Older versions of Android cannot tell the letters of a page.
-        val expected = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) BookClues("The Steppe", "Anton Chekhov") else BookClues()
+        val expected = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM || SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) >= 13) BookClues("The Steppe", "Anton Chekhov") else BookClues()
         assertEquals(expected, opener.clues(ids.getValue("2")))
         assertEquals(BookClues(), opener.clues(ids.getValue("3")))
     }
@@ -184,6 +188,33 @@ class BookOpenerTest {
         val hash = MessageDigest.getInstance("SHA-1").digest(folder.files.getValue("1").second).toHexString()
         val plan = ProgressTransfer(database.library(), database.reading(), opener).prepare(listOf(ForeignProgress(hash, 2, 3, 9))) { _, _ -> }
         assertEquals("Page 3 of 3 comes next", 2, plan.books.single().change.position.charOffset)
+    }
+
+    @Test fun aPdfWithAPasswordIsABookThatAsksForIt() = runBlocking {
+        settings.setFolder("folder")
+        folder.put("1", "Secret.pdf", lockedPdf)
+        val scanner = LibraryScanner(database.library(), indexer, File(directory, "tmp"))
+        assertEquals(ScanResult(1, 0, 0), scanner.scan(folder))
+        val book = database.library().books().first().single()
+        assertEquals("Secret" to null, book.title to book.coverFile)
+        assertEquals(BookError.LOCKED, assertThrows(BookException::class.java) { runBlocking { opener.open(book.id) } }.error)
+        opener.open(book.id, PASSWORD).use { assertEquals(1, it.content.length) }
+        val scope = CoroutineScope(Job() + Dispatchers.Main)
+        val recorder = ReadingRecorder(scope, database.library(), database.reading())
+        withContext(Dispatchers.Main) {
+            val reader = ReaderViewModel(book.id, opener, database.library(), database.reading(), recorder, {}, SavedStateHandle())
+            assertEquals(ReaderState.Locked(possible = true), reader.state.first { it !is ReaderState.Loading })
+            reader.unlock("wrong")
+            assertEquals(ReaderState.Locked(possible = true, wrong = true), reader.state.first { it is ReaderState.Locked && it.wrong && !it.opening })
+            reader.unlock(PASSWORD)
+            (reader.state.first { it is ReaderState.Ready } as ReaderState.Ready).book.close()
+        }
+        scope.cancel()
+        // An older version has taken it for a broken file.
+        val row = database.library().files().single()
+        database.library().saveFile(row.copy(bookId = null, error = BookError.PROTECTED))
+        assertEquals(ScanResult(1, 0, 0), scanner.scan(folder))
+        assertEquals(book.id, database.library().files().single().bookId)
     }
 
     @Test fun aComicIsReadByPagesAndInItsDirection() = runBlocking {

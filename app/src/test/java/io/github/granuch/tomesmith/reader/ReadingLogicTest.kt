@@ -32,6 +32,8 @@ class ReadingLogicTest {
         val list = chapters(10 to 0, 10 to 1, 50 to 1)
         assertEquals(listOf(-1, 1, 1, 2, 2), listOf(9, 10, 49, 50, 500).map { chapterAt(list, it) })
         assertEquals(-1, chapterAt(emptyList(), 5))
+        val mixed = chapters(50 to 0, 10 to 0, 30 to 0)
+        assertEquals(listOf(-1, 1, 2, 0), listOf(9, 29, 49, 50).map { chapterAt(mixed, it) })
     }
 
     @Test fun oneStepLeadsBackFromSeveralJumpsInARow() {

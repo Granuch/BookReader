@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -74,16 +75,16 @@ internal fun ContentsPanel(
         }
         TextTabs(ContentsTab.entries.map { stringResource(it.label) }, tab.ordinal) { tab = ContentsTab.entries[it] }
         when (tab) {
-            ContentsTab.CHAPTERS -> Chapters(book.content.chapters, offset, book.content.length, onChoose)
+            ContentsTab.CHAPTERS -> Chapters(book.content.chapters, offset, book.content.length, numbered = book.pages != null, onChoose)
             ContentsTab.BOOKMARKS -> Bookmarks(book, notes.bookmarks, onChoose, actions::removeBookmark)
             ContentsTab.QUOTES -> Quotes(book, notes.quotes, onChoose, actions::removeQuote)
         }
     }
 }
 
-/** Opens at the chapter that is being read. */
+/** Opens at the chapter that is being read. Pages that are [numbered] stand there like in a printed book. */
 @Composable
-private fun Chapters(chapters: List<Chapter>, offset: Int, length: Int, onChoose: (Int) -> Unit) {
+private fun Chapters(chapters: List<Chapter>, offset: Int, length: Int, numbered: Boolean, onChoose: (Int) -> Unit) {
     val current = chapterAt(chapters, offset)
     val top = remember(chapters) { chapters.minOfOrNull { it.depth } ?: 0 }
     if (chapters.isEmpty()) return Nothing(R.string.no_contents)
@@ -111,8 +112,10 @@ private fun Chapters(chapters: List<Chapter>, offset: Int, length: Int, onChoose
                     color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     fontWeight = if (selected) FontWeight.Bold else null,
                 )
+                val page = stringResource(R.string.page_number, chapter.start + 1)
                 Text(
-                    text = stringResource(R.string.percent, percentOf(chapter.start, length)),
+                    text = if (numbered) (chapter.start + 1).toString() else stringResource(R.string.percent, percentOf(chapter.start, length)),
+                    modifier = if (numbered) Modifier.semantics { contentDescription = page } else Modifier,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelMedium,
                 )
@@ -157,14 +160,14 @@ private fun Quotes(book: OpenBook, quotes: List<QuoteEntity>, onChoose: (Int) ->
     }
 }
 
-/** The chapter, or the [page] in a book without chapters, and the percentage of a place, in quiet letters. */
+/** The [page] of a PDF or a comic, the chapter, and the percentage of a place, in quiet letters. */
 @Composable
 internal fun PlaceLine(content: BookContent, offset: Int, page: String? = null) {
     val chapters = content.chapters
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         val muted = MaterialTheme.colorScheme.onSurfaceVariant
         val style = MaterialTheme.typography.labelMedium
-        Text(chapters.getOrNull(chapterAt(chapters, offset))?.title ?: page.orEmpty(), Modifier.weight(1f), color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis, style = style)
+        Text(listOfNotNull(page, chapters.getOrNull(chapterAt(chapters, offset))?.title).joinToString(" \u00B7 "), Modifier.weight(1f), color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis, style = style)
         Text(stringResource(R.string.percent, percentOf(offset, content.length)), color = muted, style = style)
     }
 }

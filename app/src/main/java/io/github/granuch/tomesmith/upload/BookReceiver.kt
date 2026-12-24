@@ -22,7 +22,7 @@ class BookReceiver(private val books: OwnBooks, private val directory: File) {
         } catch (e: BookException) {
             Log.w("BookReceiver", "Not taken: ${e.error}")
             when (e.error) {
-                BookError.PROTECTED -> Received.PROTECTED
+                BookError.PROTECTED, BookError.LOCKED -> Received.PROTECTED
                 BookError.TOO_LARGE -> Received.TOO_LARGE
                 BookError.DAMAGED, BookError.EMPTY -> Received.NOT_A_BOOK
             }

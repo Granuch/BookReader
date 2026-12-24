@@ -68,6 +68,8 @@ fun TextPanel(
     text: TextSettings,
     /** Whether the next page is on the left; null for a text, which turns as its language does. */
     rightToLeft: Boolean?,
+    /** Whether the pages are those of a PDF, which may lose their margins and be scrolled. */
+    isPdf: Boolean,
     onDirection: (ReadingDirection) -> Unit,
     ownFont: File?,
     @StringRes fontError: Int?,
@@ -111,6 +113,10 @@ fun TextPanel(
                     Toggle(R.string.text_justify, text.justify) { on -> onChange { it.copy(justify = on) } }
                     Toggle(R.string.text_hyphens, text.hyphens) { on -> onChange { it.copy(hyphens = on) } }
                     Toggle(R.string.text_scroll, text.scroll) { on -> onChange { it.copy(scroll = on) } }
+                }
+                if (isPdf) {
+                    Toggle(R.string.text_crop_margins, text.cropMargins) { on -> onChange { it.copy(cropMargins = on) } }
+                    Toggle(R.string.text_scroll_pages, text.scrollPages) { on -> onChange { it.copy(scrollPages = on) } }
                 }
                 rightToLeft?.let { on -> Toggle(R.string.text_right_to_left, on) { onDirection(if (it) ReadingDirection.RIGHT_TO_LEFT else ReadingDirection.LEFT_TO_RIGHT) } }
                 Toggle(R.string.text_animation, text.animation) { on -> onChange { it.copy(animation = on) } }

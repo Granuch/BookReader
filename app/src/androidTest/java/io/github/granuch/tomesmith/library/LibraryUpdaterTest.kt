@@ -147,7 +147,7 @@ class LibraryUpdaterTest {
     }
 
     @Test fun everyTextSettingReturnsFromABackup() = runBlocking {
-        val changed = TextSettings(TextFont.LITERATA, null, 23, 170, 32, justify = false, hyphens = false, theme = PageTheme.BLACK, animation = false, scroll = true, volumeKeys = true)
+        val changed = TextSettings(TextFont.LITERATA, null, 23, 170, 32, justify = false, hyphens = false, theme = PageTheme.BLACK, animation = false, scroll = true, volumeKeys = true, cropMargins = false, scrollPages = true)
         settings.updateText { changed }
         val saved = settings.export()
         settings.updateText { TextSettings() }

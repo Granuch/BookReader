@@ -31,6 +31,15 @@ class PageTextTest {
         assertEquals("The words of a page are one line", "The wellknown connection. A big tree", page.words(TextRange(0, source.size)))
     }
 
+    @Test fun aSearchFindsTheSamePlacesAsInTheWholeBook() {
+        assertEquals(listOf(TextRange(at("known con-") + 6, at("nection.") + 7)), page.find("Connection"))
+        assertEquals("known", page.words(page.find("KNOWN").single()))
+        assertEquals("In the order of the page", listOf(0 to 1, at("tree") to at("tree") + 1), page.find("t").let { listOf(it.first(), it.last()) }.map { it.start to it.end })
+        assertEquals("Over the end of a line", "A big tree", page.words(page.find("a  big\ntree").single()))
+        assertEquals(emptyList<TextRange>(), page.find("nowhere"))
+        assertEquals(emptyList<TextRange>(), page.find("  "))
+    }
+
     @Test fun theOtherColumnIsNotTouched() {
         assertEquals("big", page.words(page.letters.wordAt(235f, 5f)))
         assertEquals("Its line lies a little lower", "big", page.words(page.letters.wordAt(235f, 6f)))
