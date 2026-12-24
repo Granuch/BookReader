@@ -1,5 +1,6 @@
 package io.github.granuch.tomesmith.reader
 
+import io.github.granuch.tomesmith.book.BookContent
 import io.github.granuch.tomesmith.book.BookPart
 import io.github.granuch.tomesmith.settings.TextFont
 import io.github.granuch.tomesmith.settings.TextSettings
@@ -72,9 +73,25 @@ a[data-t]{color:${style.accent}}::highlight(found){background-color:${style.acce
 }
 
 /**
+ * A name for everything that decides where the pages end: the text, its look without the colors, and [screen], which
+ * is what the phone adds. Two times the same name means that every part has the same size again.
+ */
+internal fun lookOf(content: BookContent, style: PageStyle, screen: String): String {
+    val rules = pageHtml(BookPart("", 0, 0), content.language, style.copy(text = "", background = "", accent = ""))
+    val text = content.parts.fold(0) { hash, part -> 31 * hash + part.html.hashCode() }
+    return "%s-%08x-%08x".format(screen, rules.hashCode(), text)
+}
+
+/**
  * What both ways of showing a book need: the blocks with text (`P`), single letters, marks, and `letters`, which
  * hands over the place of every letter from `a` up to `b` in lines, for `PageLetters`. A space that the end of a
  * line swallowed has no place of its own, but it still counts.
+ *
+ * For a letter at the end or the beginning of a line the engine names several places. A swallowed space gets an
+ * empty one at the end of its line and another one where the next line begins, which may be on the next page. The
+ * first letter after a divided word gets the hyphen in the line above as well. `place` chooses the real one, and
+ * everything has to ask it: when the pages and the letters did not agree, the last letter of a page lay at the top
+ * of the next one, and a finger anywhere above the last line seemed to be behind the end of the page.
  */
 private const val TEXT_SCRIPT = """
 var P=[].slice.call(document.querySelectorAll('[data-o]')).filter(function(e){return e.className=='image'||e.textContent.length>0});
@@ -82,6 +99,7 @@ function size(e){return e.textContent.length||1}
 function blockAt(o){var l=0,h=P.length-1;while(l<h){var m=(l+h+1)>>1;if(+P[m].dataset.o<=o)l=m;else h=m-1}return l}
 function letterIn(p,left){var t=document.createTreeWalker(p,4),n;while(n=t.nextNode()){if(left<n.length)return [n,left];left-=n.length}return null}
 function letter(o){var p=P[blockAt(o)];return letterIn(p,o-p.dataset.o)}
+function place(q){for(var i=q.length-1;i>0;i--)if(q[i].width>0)return q[i];return q[0]}
 function near(o,step,last){var l;while(!(l=letter(o))&&o!=last)o+=step;return l}
 function range(a){var s=near(a[0],1,a[1]-1),e=near(a[1]-1,-1,a[0]);if(!s||!e)return null;var r=document.createRange();r.setStart(s[0],s[1]);r.setEnd(e[0],e[1]+1);return r}
 window.mark=function(sets){if(!window.Highlight||!CSS.highlights)return false;
@@ -89,7 +107,7 @@ Object.keys(sets).forEach(function(name,i){var h=new Highlight();sets[name].map(
 function target(e){return e.tagName=='IMG'?e.getAttribute('src'):e.dataset.t}
 function letters(a,b,X,Y){var out=[],d=devicePixelRatio,r=document.createRange(),px=function(v){return Math.round(v*d*10)/10};
 for(var i=blockAt(a);i<P.length&&+P[i].dataset.o<b;i++){var o=+P[i].dataset.o,run=null,t=document.createTreeWalker(P[i],4),n;
-while(n=t.nextNode()){for(var k=0;k<n.length&&o<b;k++,o++){if(o<a)continue;r.setStart(n,k);r.setEnd(n,k+1);var q=r.getClientRects();q=q[q.length-1];
+while(n=t.nextNode()){for(var k=0;k<n.length&&o<b;k++,o++){if(o<a)continue;r.setStart(n,k);r.setEnd(n,k+1);var q=place(r.getClientRects());
 if(!q){if(run){run[2]+=n.data[k];run[5].push(run[5][run[5].length-1])}continue}
 var x=px(q.left+scrollX-X),y=px(q.top+scrollY-Y),z=px(q.bottom+scrollY-Y);
 if(!run||Math.abs(run[3]-y)>1||Math.abs(run[4]-z)>1||x<run[5][run[5].length-1]-2){run=[i,o,'',y,z,[x]];out.push(run)}
@@ -109,7 +127,7 @@ run[2]+=n.data[k];run[5].push(px(q.right+scrollX-X))}}}return out}
 internal const val PAGE_SCRIPT = """
 (function(){$TEXT_SCRIPT
 var S=document.body.getBoundingClientRect().width,W=function(){return S};
-function pageAt(n,k){var q=document.createRange();q.setStart(n,k);q.setEnd(n,Math.min(k+1,n.length));var r=q.getClientRects();r=r.length?r[0]:q.getBoundingClientRect();return Math.floor((r.left+scrollX+1)/W())}
+function pageAt(n,k){var q=document.createRange();q.setStart(n,k);q.setEnd(n,Math.min(k+1,n.length));var r=place(q.getClientRects())||q.getBoundingClientRect();return Math.floor((r.left+scrollX+1)/W())}
 function pageIn(p,left){if(p.className=='image')return Math.floor((p.getBoundingClientRect().left+scrollX+1)/W());var l=letterIn(p,left);return l?pageAt(l[0],l[1]):-1}
 window.pageWidth=P.length?S:null;
 window.pages=Math.max(1,Math.round(document.documentElement.scrollWidth/S));
@@ -133,7 +151,7 @@ internal const val SCROLL_SCRIPT = """
 var end=P.length?+P[P.length-1].dataset.o+size(P[P.length-1]):0;
 window.partHeight=P.length?document.body.getBoundingClientRect().height:null;
 function box(p,k){var r=null;if(p.className!='image'){var q=document.createRange(),c=size(p);for(var i=0;i<c&&!r;i++){[k-i,k+i].forEach(function(j){
-if(r||j<0||j>=c)return;var l=letterIn(p,j);q.setStart(l[0],l[1]);q.setEnd(l[0],l[1]+1);var a=q.getClientRects();if(a.length)r=a[a.length-1]})}}
+if(r||j<0||j>=c)return;var l=letterIn(p,j);q.setStart(l[0],l[1]);q.setEnd(l[0],l[1]+1);r=place(q.getClientRects())})}}
 r=r||p.getBoundingClientRect();return [r.top+scrollY,r.bottom+scrollY]}
 function first(test){var l=0,h=P.length;while(l<h){var m=(l+h)>>1;if(test(box(P[m],size(P[m])-1)))h=m;else l=m+1}if(l==P.length)return end;
 var a=0,b=size(P[l])-1;while(a<b){var c=(a+b)>>1;if(test(box(P[l],c)))b=c;else a=c+1}return +P[l].dataset.o+a}

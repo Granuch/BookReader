@@ -114,6 +114,9 @@ internal fun PagePlace.zoomed(to: Float, focusX: Float, focusY: Float): PagePlac
 class FixedPagerView(context: Context) : View(context), Pager {
     var onPage: (page: Page, turned: Boolean) -> Unit = { _, _ -> }
     var onCenterTap: () -> Unit = {}
+
+    /** The same as in [BookView]. */
+    var onTap: () -> Boolean = { false }
     var onEdgeSlide: (Float?) -> Unit = {}
 
     /** Called when somebody wants to go on after the last page. */
@@ -498,12 +501,12 @@ class FixedPagerView(context: Context) : View(context), Pager {
             // At the edges a tap turns at once. Only in the middle it may become a double tap.
             override fun onSingleTapUp(e: MotionEvent): Boolean {
                 if (dismissing) return true.also { clearSelection() }
-                if (!isCenter(e.x)) turn(if (e.x < width / 2) -nextSide else nextSide)
+                if (!isCenter(e.x) && !onTap()) turn(if (e.x < width / 2) -nextSide else nextSide)
                 return true
             }
 
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                if (!dismissing && isCenter(e.x)) quoteAt(e.x, e.y)?.let(onQuote) ?: performClick()
+                if (!dismissing && isCenter(e.x) && !onTap()) quoteAt(e.x, e.y)?.let(onQuote) ?: performClick()
                 return true
             }
 

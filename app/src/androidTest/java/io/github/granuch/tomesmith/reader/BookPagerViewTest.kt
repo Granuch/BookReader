@@ -44,6 +44,8 @@ class BookPagerViewTest {
     private val shown = LinkedBlockingQueue<Pair<Page, Boolean>>()
     private val failures = LinkedBlockingQueue<Unit>()
     private val requested = CopyOnWriteArrayList<String>()
+    private val numbers = LinkedBlockingQueue<PageNumber>()
+    private val sizes = SavedSizes()
     private var fontDelay = 0L
     private var ends = 0
     private lateinit var pager: BookPagerView
@@ -86,12 +88,13 @@ class BookPagerViewTest {
     private fun open(content: BookContent, offset: Int, width: Int = FrameLayout.LayoutParams.MATCH_PARENT, image: ByteArray? = null) = main {
         pager = BookPagerView(activity)
         pager.onPage = { page, turned -> shown += page to turned }
+        pager.onNumber = { numbers += it }
         pager.onFailure = { failures += Unit }
         pager.onEnd = { ends++ }
         activity.setContentView(FrameLayout(activity).apply { addView(pager, width, FrameLayout.LayoutParams.MATCH_PARENT) })
         pager.fonts = { name -> fonts.open(name).also { if (it != null) Thread.sleep(fontDelay) } }
         val images = BookImages({ requested += it; image }, {})
-        pager.open(OpenBook("Test", content, images, BookFormat.FB2), style, offset)
+        pager.open(OpenBook("Test", content, images, BookFormat.FB2, sizes = sizes), style, offset)
     }
 
     /** Turns pages one by one until the book does not move any more. */
@@ -139,6 +142,72 @@ class BookPagerViewTest {
         swipe(1)
         assertEquals("A swipe means the same", 2, ends)
         assertEquals(forward.reversed(), turnAll(-1, forward.last()) { it.start == 0 })
+    }
+
+    /** The number when all pages are counted. */
+    private fun counted(): PageNumber = generateSequence { requireNotNull(numbers.poll(20, TimeUnit.SECONDS)) { "The pages were not counted" } }.first { it.exact }
+
+    @Test fun everyTurnedPageIsOneMore() {
+        val content = text(parts = 5, paragraphs = 25)
+        open(content, 0)
+        val first = next().first
+        val number = counted()
+        assertEquals(1, number.page)
+        val pages = turnAll(1, first) { it.end == content.length }
+        assertEquals("The parts that nobody had seen were counted as they are read", pages.size, number.of)
+        assertEquals((2..pages.size).map { PageNumber(it, pages.size, exact = true) }, generateSequence { numbers.poll() }.toList())
+        // Another width, other pages.
+        main { pager.layoutParams = pager.layoutParams.apply { width = pager.width * 2 / 3 } }
+        val last = next().first
+        val narrow = counted()
+        assertTrue("$narrow", narrow.of > pages.size)
+        // The text of the last wide page may take two narrow ones.
+        val end = turnAll(1, last) { it.end == content.length }.last()
+        assertEquals(PageNumber(narrow.of, narrow.of, exact = true), generateSequence { numbers.poll() }.lastOrNull() ?: narrow)
+        assertEquals(narrow.of, turnAll(-1, end) { it.start == 0 }.size)
+        assertEquals(1, generateSequence { numbers.poll() }.last().page)
+        // The next time nothing has to be counted.
+        val width = pager.width
+        main { pager.release() }
+        open(content, content.parts[4].start, width)
+        next()
+        assertEquals(narrow.of, numbers.poll()?.takeIf { it.exact }?.of)
+    }
+
+    @Test fun aTurnGoesBeforeTheCounting() {
+        val content = text(parts = 8, paragraphs = 120)
+        open(content, 0)
+        next()
+        // The page that is read, its neighbor, and the part that is only counted.
+        val reading = 2
+        repeat(200) { if (pager.childCount <= reading) Thread.sleep(20) }
+        main {
+            assertEquals(reading + 1, pager.childCount)
+            pager.turn(1)
+            assertEquals("The engine is free for the next page", reading, pager.childCount)
+        }
+        next()
+        assertEquals("And then it goes on", 2, counted().page)
+    }
+
+    @Test fun aTapThatClosesAMenuDoesNotTurn() {
+        val content = text(parts = 1, paragraphs = 30)
+        open(content, 0)
+        next()
+        var open = true
+        var taps = 0
+        main {
+            pager.onTap = { open.also { open = false } }
+            pager.onCenterTap = { taps++ }
+        }
+        Finger(pager.width - 10f, pager.height / 2f).lift()
+        assertEquals("The menu is closed and nothing else", null, shown.poll(600, TimeUnit.MILLISECONDS))
+        assertEquals(false, open)
+        Finger(pager.width - 10f, pager.height / 2f).lift()
+        assertEquals("The next one turns", true, next().second)
+        open = true
+        Finger(pager.width / 2f, pager.height / 2f).lift()
+        assertEquals("It does not open again", false to 0, open to taps)
     }
 
     @Test fun quickTurnsAreNotLost() {
@@ -379,6 +448,13 @@ class BookPagerViewTest {
 
     private fun hold(x: Float, y: Float) = Finger(x, y).also { SystemClock.sleep(ViewConfiguration.getLongPressTimeout() + 250L) }
 
+    /** Holds the finger until the word is selected. The page may need a moment to tell where its letters are, and nobody lifts the finger before. */
+    private fun select(word: Found) {
+        val finger = hold(word.x, word.y)
+        repeat(400) { if (selections.isEmpty()) Thread.sleep(25) }
+        finger.lift()
+    }
+
     @Test fun aHeldFingerSelectsAWordAndItsEndsCanBePulled() {
         val content = text(parts = 1, paragraphs = 30)
         val text = BookText(content)
@@ -386,7 +462,7 @@ class BookPagerViewTest {
         val page = next().first
         main { pager.onSelection = { selections += listOfNotNull(it) } }
         val word = find("бричка")[1]
-        hold(word.x, word.y).lift()
+        select(word)
         assertEquals(word.range, settled()!!.range)
 
         val last = find("мельницу")[2]
@@ -406,6 +482,45 @@ class BookPagerViewTest {
         assertEquals("The page was turned", null, shown.poll(500, TimeUnit.MILLISECONDS))
         Finger(pager.width - 10f, 10f).lift()
         assertEquals(page.end, next().first.start)
+    }
+
+    /** One long paragraph, so every page ends inside of it: with a space that the line swallowed or in a divided word. */
+    @Test fun theEndsFollowTheFingerWhereAPageDividesAParagraph() {
+        val sentence = "Дорога тянулась по холмам, и бричка медленно катилась вдоль поля, пока солнце не опустилось за далёкую мельницу. "
+        val out = ContentBuilder(mergeBelow = 0)
+        out.startSection()
+        out.startBlock(ContentBuilder.Block.PARAGRAPH)
+        out.text(sentence.repeat(80).trim())
+        val content = out.build(emptyMap(), "ru")
+        val radius = 9 * activity.resources.displayMetrics.density
+        open(content, 0)
+        next()
+        main { pager.onSelection = { selections += listOfNotNull(it) } }
+        for (size in 14..24 step 2) {
+            main { pager.restyle(style(TextSettings(size = size))) }
+            val page = next().first
+            assertTrue("$page", page.end < content.length)
+            selections.clear()
+            val word = find("бричка")[1]
+            select(word)
+            assertEquals("Size $size", word.range, settled()!!.range)
+
+            val end = find("поля").first { it.range.start > word.range.end }
+            Finger(word.right, word.bottom + radius).run {
+                moveTo(end.right, end.bottom + radius)
+                assertEquals("The finger is far from the end of the page", null, shown.poll(1_000, TimeUnit.MILLISECONDS))
+                lift()
+            }
+            assertEquals("Size $size", TextRange(word.range.start, end.range.end), settled()!!.range)
+
+            val start = find("холмам").first()
+            Finger(word.left, word.bottom + radius).run {
+                moveTo(start.left, start.bottom + radius)
+                assertEquals("Nor is it at its beginning", null, shown.poll(1_000, TimeUnit.MILLISECONDS))
+                lift()
+            }
+            assertEquals("Size $size", TextRange(start.range.start, end.range.end), settled()!!.range)
+        }
     }
 
     @Test fun aSelectionGoesOnOverTheNextPartAndBecomesAQuote() {

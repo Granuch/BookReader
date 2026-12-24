@@ -180,6 +180,8 @@
     <string name="open_failed_engine">The text could not be drawn. Your place in the book is safe; try to open it again.</string>
     <string name="back_to_library">Back to the library</string>
     <string name="battery">Battery %1$d%%</string>
+    <!-- For screen readers. -->
+    <string name="battery_charging">Battery %1$d%%, charging</string>
     <string name="percent">%1$d%%</string>
     <string name="contents">Contents</string>
     <string name="bookmarks">Bookmarks</string>
@@ -242,7 +244,11 @@
     <string name="picture_share">Share the picture</string>
     <string name="picture_not_shared">This picture could not be shared.</string>
     <string name="page_broken">This page cannot be shown</string>
-    <string name="chapter_of">%1$d of %2$d</string>
+    <!-- Next to the clock, so it has to be short. -->
+    <string name="chapter_of">Chapter %1$d of %2$d</string>
+    <!-- Below the page of a book, so they have to be short. The second one is shown while the pages are still being counted. -->
+    <string name="page_short">%1$d of %2$d</string>
+    <string name="page_short_guessed">%1$d of ~%2$d</string>
 
     <string name="import_failed">The other app did not hand over the file. Try to open it again.</string>
     <string name="remove">Remove</string>

@@ -57,10 +57,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -124,7 +127,8 @@ fun ReaderScreen(
 @Composable
 private fun Failure(state: ReaderState.Failed, onBack: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 20.dp, vertical = 48.dp),
+        // The page may be dark while the rest of the app is light.
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 20.dp, vertical = 48.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(stringResource(R.string.open_failed), style = MaterialTheme.typography.headlineMedium)
@@ -186,6 +190,8 @@ private fun OpenedBook(
     }
     val found = searched?.takeIf { it.query == query }
     var pager by remember { mutableStateOf<Pager?>(null) }
+    /** The page of a text, whose pages are counted by the view that lays them out. */
+    var number by remember { mutableStateOf<PageNumber?>(null) }
     val jump: (Int) -> Unit = { offset ->
         onJump(offset)
         pager?.goTo(offset)
@@ -224,6 +230,8 @@ private fun OpenedBook(
         selection = now
         if (now != null) overlay = Overlay.NONE
     }
+    /** A tap beside a menu or a panel only closes it. While found places are looked through, the pages go on turning. */
+    val closeOverlay: () -> Boolean = { (overlay != Overlay.NONE && overlay != Overlay.FOUND).also { if (it) overlay = Overlay.NONE } }
     val share: (String) -> Unit = { share(context, sharedQuote(it, state.book.title, notes.author)) }
     BackHandler(enabled = overlay != Overlay.NONE && overlay != Overlay.MENU) {
         overlay = if (overlay == Overlay.FOUND) Overlay.SEARCH else Overlay.NONE
@@ -245,7 +253,7 @@ private fun OpenedBook(
         // Only the camera cutout moves the text. The system bars appear over it, so that opening the
         // menu does not lay out the pages again.
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
-            ClockAndBattery(bookmarked)
+            ClockAndBattery(if (place.page == null || state.book.pages != null) null else chapterOf(state, place.offset), bookmarked)
             val pages = state.book.pages
             if (pages != null) {
                 val pagesLook = PagesLook(colors.background.toArgb(), colors.pageText.toArgb(), text.animation, rightToLeft, colors.primary.toArgb())
@@ -266,7 +274,8 @@ private fun OpenedBook(
                         it.release()
                     },
                     update = {
-                        it.onCenterTap = { overlay = if (overlay == Overlay.NONE) Overlay.MENU else Overlay.NONE }
+                        it.onTap = closeOverlay
+                        it.onCenterTap = { overlay = Overlay.MENU }
                         it.onQuote = onQuote
                         it.onSelection = onSelection
                         it.onEnd = { overlay = Overlay.END }
@@ -292,6 +301,7 @@ private fun OpenedBook(
                         view.apply {
                             this.onFailure = { latestOnFailure() }
                             this.onEdgeSlide = brightness::slide
+                            this.onNumber = { number = it }
                             this.fonts = fonts::open
                             open(state.book, style, place.offset)
                             pager = this
@@ -304,7 +314,8 @@ private fun OpenedBook(
                         it.release()
                     },
                     update = {
-                        it.onCenterTap = { overlay = if (overlay == Overlay.NONE) Overlay.MENU else Overlay.NONE }
+                        it.onTap = closeOverlay
+                        it.onCenterTap = { overlay = Overlay.MENU }
                         it.onPicture = { held ->
                             picture = held
                             overlay = Overlay.PICTURE
@@ -328,7 +339,7 @@ private fun OpenedBook(
                 )
             }
             Box {
-                Progress(state, place, rightToLeft, speed, jumpBack)
+                Progress(state, place, number, rightToLeft, speed, jumpBack)
                 if (overlay == Overlay.FOUND) {
                     FoundBar(
                         selected = selectedHit,
@@ -471,12 +482,16 @@ private fun OpenedBook(
     }
 }
 
+/** Which chapter this is and how many there are; null when there is only one. */
+private fun chapterOf(state: ReaderState.Ready, offset: Int): Pair<Int, Int>? =
+    (segmentAt(state.segments, offset) + 1 to state.segments.size).takeIf { it.second > 1 }
+
 /** A thin line at the top, on both sides of a camera that may be in the middle. A small ribbon stands for a bookmark. */
 @Composable
-private fun ClockAndBattery(bookmarked: Boolean) {
+private fun ClockAndBattery(chapter: Pair<Int, Int>?, bookmarked: Boolean) {
     val context = LocalContext.current
     var time by remember { mutableStateOf("") }
-    var battery by remember { mutableStateOf<Int?>(null) }
+    var battery by remember { mutableStateOf<Battery?>(null) }
     DisposableEffect(context) {
         fun readTime() {
             time = DateFormat.getTimeFormat(context).format(Date())
@@ -484,9 +499,13 @@ private fun ClockAndBattery(bookmarked: Boolean) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 if (intent.action != Intent.ACTION_BATTERY_CHANGED) return readTime()
-                val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-                val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 0)
-                battery = if (level >= 0 && scale > 0) level * 100 / scale else null
+                // Comes with every change, also when the phone is plugged in or unplugged.
+                battery = batteryOf(
+                    level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1),
+                    scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 0),
+                    plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0),
+                    status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN),
+                )
             }
         }
         readTime()
@@ -504,14 +523,32 @@ private fun ClockAndBattery(bookmarked: Boolean) {
             .fillMaxWidth()
             .heightIn(min = 40.dp)
             .padding(horizontal = 24.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        // The room for the camera.
+        horizontalArrangement = Arrangement.spacedBy(32.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(time, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        val color = MaterialTheme.colorScheme.onSurfaceVariant
+        val style = MaterialTheme.typography.labelSmall
+        Row(Modifier.weight(1f), Arrangement.spacedBy(10.dp)) {
+            Text(time, color = color, maxLines = 1, style = style)
+            chapter?.let { (which, of) -> Text(stringResource(R.string.chapter_of, which, of), color = color, overflow = TextOverflow.Ellipsis, maxLines = 1, style = style) }
+        }
+        Row(Modifier.weight(1f), Arrangement.spacedBy(10.dp, Alignment.End), Alignment.CenterVertically) {
             if (bookmarked) Icon(painterResource(R.drawable.ic_bookmark_set), stringResource(R.string.bookmark_here), Modifier.size(18.dp), MaterialTheme.colorScheme.primary)
-            battery?.let {
-                Text(stringResource(R.string.battery, it), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+            battery?.let { (percent, charging) ->
+                val spoken = stringResource(R.string.battery_charging, percent)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(R.string.battery, percent),
+                        // With large letters the words give way, not the sign.
+                        modifier = Modifier.weight(1f, fill = false).then(if (charging) Modifier.semantics { contentDescription = spoken } else Modifier),
+                        color = color,
+                        maxLines = 1,
+                        style = style,
+                    )
+                    // As high as the line, so that it grows with the letters.
+                    if (charging) Icon(painterResource(R.drawable.ic_charging), null, Modifier.size(with(LocalDensity.current) { style.lineHeight.toDp() }), color)
+                }
             }
         }
     }
@@ -519,7 +556,7 @@ private fun ClockAndBattery(bookmarked: Boolean) {
 
 /** The line below the page. Right after a jump it also offers the way back. */
 @Composable
-private fun Progress(state: ReaderState.Ready, place: Place, rightToLeft: Boolean, speed: Speed?, onJumpBack: () -> Unit) {
+private fun Progress(state: ReaderState.Ready, place: Place, number: PageNumber?, rightToLeft: Boolean, speed: Speed?, onJumpBack: () -> Unit) {
     val length = state.book.content.length
     // The empty texts keep the height while the first page is not there yet.
     val shown = place.page != null
@@ -529,14 +566,17 @@ private fun Progress(state: ReaderState.Ready, place: Place, rightToLeft: Boolea
             Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 val style = MaterialTheme.typography.labelMedium
+                val page = number?.let { stringResource(R.string.page_of, it.page, it.of) }.orEmpty()
                 Text(
                     text = when {
                         !shown -> ""
                         state.book.pages != null -> stringResource(R.string.page_of, place.offset + 1, length)
-                        state.segments.size < 2 -> ""
-                        else -> stringResource(R.string.chapter_of, segmentAt(state.segments, place.offset) + 1, state.segments.size)
+                        number == null -> ""
+                        else -> stringResource(if (number.exact) R.string.page_short else R.string.page_short_guessed, number.page, number.of)
                     },
+                    modifier = if (shown && number != null) Modifier.semantics { contentDescription = page } else Modifier,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
                     style = style,
                 )
                 // The way back after a jump needs this place.

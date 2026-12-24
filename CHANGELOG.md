@@ -2,6 +2,20 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
+## [0.7.1] - 2026-12-24
+
+The number of pages in every book, and a selection that follows the finger.
+
+### Reading
+- The number of the page and of all pages is shown below the text, for example "120 of 340", as it already was for PDF and comics. They are the pages on your screen, so another font or another size of the text changes them. When a book is opened for the first time, its pages are counted while you read; until then "~340" is a guess. With scrolling, a page is what one tap moves.
+- The number of the chapter has moved up next to the clock.
+- A small lightning bolt next to the battery level shows that the phone is charging.
+
+### Fixed
+- The round ends of a selection follow the finger. On a page that ended in the middle of a paragraph, pulling one of them selected everything up to the end of the page and then turned it.
+- A tap beside an open menu or panel closes it, wherever it is. Near the edges it used to turn the page, and the menu stayed.
+- When a book could not be opened, the message was hard to read with a dark page in a light app.
+
 ## [0.7.0] - 2026-12-23
 
 From one volume straight to the next, pictures on the whole screen, and backups that hold your books too.

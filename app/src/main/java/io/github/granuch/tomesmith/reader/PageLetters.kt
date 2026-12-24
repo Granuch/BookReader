@@ -75,11 +75,15 @@ class PageLetters(private val runs: List<LetterRun>, private val hasNeighbors: B
         return if (gap - word.start < word.end - gap) word.start else word.end
     }
 
+    /** The lines at the edges, found by where they lie: a single letter that got a wrong place must not decide about the whole page. */
+    private val highest = lines.minByOrNull { it.top }
+    private val lowest = lines.maxByOrNull { it.bottom }
+
     /** 1 behind the last letter of the page, -1 before the first one, and 0 between them. */
     fun beyond(x: Float, y: Float): Int {
         if (!hasNeighbors) return 0
-        val first = lines.first()
-        val last = lines.last()
+        val first = highest ?: return 0
+        val last = lowest ?: return 0
         return when {
             y > last.bottom || y > last.top && x > last.right -> 1
             y < first.top || y < first.bottom && x < first.left -> -1

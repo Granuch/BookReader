@@ -32,6 +32,7 @@ class BookScrollViewTest {
     ) as ComponentActivity
     private val shown = LinkedBlockingQueue<Pair<Page, Boolean>>()
     private val read = LinkedBlockingQueue<Page>()
+    private val numbers = LinkedBlockingQueue<PageNumber>()
     private var ends = 0
     private lateinit var view: BookScrollView
 
@@ -70,6 +71,7 @@ class BookScrollViewTest {
         view = BookScrollView(activity)
         view.onRest = { page, moved -> shown += page to moved }
         view.onRead = { piece, _ -> read += piece }
+        view.onNumber = { numbers += it }
         view.onEnd = { ends++ }
         activity.setContentView(FrameLayout(activity).apply { addView(view) })
         view.open(OpenBook("Test", content, BookImages({ null }, {}), BookFormat.FB2), style(), offset)
@@ -101,6 +103,21 @@ class BookScrollViewTest {
             screens += last()
             check(screens.size < 100) { "The beginning was never reached: $screens" }
         }
+    }
+
+    @Test fun everyTapIsOnePageMore() {
+        open(0)
+        var page = last()
+        var number = generateSequence { requireNotNull(numbers.poll(20, TimeUnit.SECONDS)) { "The pages were not counted" } }.first { it.exact }
+        assertEquals(1, number.page)
+        while (page.end < content.length) {
+            main { view.turn(1) }
+            page = last()
+            val now = generateSequence { numbers.poll() }.last()
+            assertEquals(number.copy(page = number.page + 1), now)
+            number = now
+        }
+        assertEquals(number.of, number.page)
     }
 
     @Test fun aPlaceStaysAtTheTopWithAnotherFont() {
