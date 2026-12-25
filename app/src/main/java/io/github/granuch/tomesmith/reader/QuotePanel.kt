@@ -139,17 +139,18 @@ internal fun Quoted(words: String, maxLines: Int, modifier: Modifier = Modifier,
     )
 }
 
-/** A quote in a list, with its note and a line about its [place]. */
+/** A quote in a list, with its note and a line about its [place]. A long one is cut off unless it is wanted [whole]. */
 @Composable
-internal fun QuoteRow(quote: QuoteEntity, onChoose: (() -> Unit)?, onRemove: () -> Unit, place: @Composable () -> Unit) {
+internal fun QuoteRow(quote: QuoteEntity, onChoose: (() -> Unit)?, onRemove: () -> Unit, whole: Boolean = false, place: @Composable () -> Unit) {
     var asking by rememberSaveable { mutableStateOf(false) }
+    val lines = if (whole) Int.MAX_VALUE else 6
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(
             modifier = Modifier.weight(1f).clickable(enabled = onChoose != null) { onChoose?.invoke() }.padding(start = 20.dp, top = 12.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Quoted(quote.text, maxLines = 6, line = MaterialTheme.colorScheme.quoteLine(quote.color))
-            quote.note?.let { Text(it, maxLines = 6, overflow = TextOverflow.Ellipsis) }
+            Quoted(quote.text, maxLines = lines, line = MaterialTheme.colorScheme.quoteLine(quote.color))
+            quote.note?.let { Text(it, maxLines = lines, overflow = TextOverflow.Ellipsis) }
             place()
         }
         MenuButton(R.drawable.ic_close, R.string.quote_delete, { if (quote.note == null) onRemove() else asking = true })

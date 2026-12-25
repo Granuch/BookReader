@@ -2,6 +2,7 @@ package io.github.granuch.tomesmith.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.granuch.tomesmith.book.folded
 import io.github.granuch.tomesmith.data.LibraryBook
 import io.github.granuch.tomesmith.data.LibraryDao
 import io.github.granuch.tomesmith.data.NotesDao
@@ -23,9 +24,23 @@ fun quotesByBook(quotes: List<QuoteEntity>, books: List<LibraryBook>, here: Set<
         .sortedByDescending { group -> group.quotes.maxOf { it.createdAt } }
 }
 
-/** The quotes of one [color], or all of them. A book without such quotes is left out. */
-fun List<BookQuotes>.only(color: QuoteColor?): List<BookQuotes> =
-    if (color == null) this else map { group -> group.copy(quotes = group.quotes.filter { it.color == color }) }.filter { it.quotes.isNotEmpty() }
+/**
+ * The quotes of one [color], or of all when it is null, that have every word of [query] in their text, in the note,
+ * or in the title and the authors of the book. A book without such quotes is left out.
+ */
+fun List<BookQuotes>.only(color: QuoteColor?, query: String = ""): List<BookQuotes> {
+    val words = folded(query).split(' ').filter { it.isNotEmpty() }
+    return map { group ->
+        val book = folded("${group.book.title} ${group.book.authors.orEmpty()}")
+        group.copy(
+            quotes = group.quotes.filter { quote ->
+                if (color != null && quote.color != color) return@filter false
+                val text by lazy { folded("${quote.text} ${quote.note.orEmpty()}") }
+                words.all { it in book || it in text }
+            },
+        )
+    }.filter { it.quotes.isNotEmpty() }
+}
 
 /** All quotes of a book as plain text, for other apps. */
 fun quotesAsText(group: BookQuotes, noteLabel: String): String = buildString {

@@ -1,5 +1,6 @@
 package io.github.granuch.tomesmith.library
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,20 +48,25 @@ fun QuotesScreen(all: List<BookQuotes>, onOpen: (bookId: Long, offset: Int) -> U
     val colors = remember(all) { all.flatMapTo(sortedSetOf<QuoteColor>()) { group -> group.quotes.map { it.color } }.toList() }
     // The last quote of the chosen color may have been deleted.
     val color = chosen?.takeIf { it in colors }
-    val groups = remember(all, color) { all.only(color) }
+    val words = rememberTextFieldState()
+    var searching by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = searching) { searching = false }
+    val query = if (searching) words.text.toString() else ""
+    val groups = remember(all, color, query) { all.only(color, query) }
     Column(Modifier.fillMaxSize().padding(start = contentPadding.calculateStartPadding(direction), top = contentPadding.calculateTopPadding(), end = contentPadding.calculateEndPadding(direction))) {
         val count = groups.sumOf { it.quotes.size }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        if (searching) SearchRow(words, stringResource(R.string.quotes_search), onClose = { searching = false }) else Row(verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) MenuButton(R.drawable.ic_back, R.string.back, onBack)
-            ScreenHeader(stringResource(R.string.quotes), Modifier.padding(start = if (onBack == null) 20.dp else 0.dp), if (count > 0) count.toString() else null)
+            ScreenHeader(stringResource(R.string.quotes), Modifier.weight(1f).padding(start = if (onBack == null) 20.dp else 0.dp), if (count > 0) count.toString() else null)
+            if (all.isNotEmpty()) MenuButton(R.drawable.ic_search, R.string.quotes_search, { searching = true })
         }
-        if (groups.isEmpty()) Text(stringResource(R.string.no_quotes), Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (colors.size > 1) QuoteColors(colors, color, onChoose = { chosen = if (it == color) null else it }, Modifier.padding(horizontal = 8.dp))
+        if (groups.isEmpty()) Text(stringResource(if (all.isEmpty()) R.string.no_quotes else R.string.search_nothing), Modifier.padding(horizontal = 20.dp, vertical = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp)) {
             groups.forEachIndexed { i, group ->
                 item(key = "book ${group.book.id}") { BookHeader(group, first = i == 0) }
                 items(group.quotes, key = { it.id }) { quote ->
-                    QuoteRow(quote, onChoose = if (group.here) ({ onOpen(group.book.id, quote.startOffset) }) else null, onRemove = { onRemove(quote.id) }) { PlaceAndTime(group.book, quote) }
+                    QuoteRow(quote, onChoose = if (group.here) ({ onOpen(group.book.id, quote.startOffset) }) else null, onRemove = { onRemove(quote.id) }, whole = query.isNotBlank()) { PlaceAndTime(group.book, quote) }
                 }
             }
         }

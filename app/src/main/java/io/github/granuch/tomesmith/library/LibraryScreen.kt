@@ -107,7 +107,7 @@ fun LibraryScreen(
     val end = contentPadding.calculateEndPadding(direction) + (if (view.list) Side else Side - 8.dp) + if (letters.isEmpty()) 0.dp else 14.dp
     Column(Modifier.fillMaxSize().padding(top = contentPadding.calculateTopPadding())) {
         if (searching) {
-            SearchRow(words, onClose = { searching = false })
+            SearchRow(words, stringResource(R.string.library_search), onClose = { searching = false })
         } else {
             Row(Modifier.padding(start = start, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 ScreenHeader(stringResource(R.string.tab_library), Modifier.weight(1f), headerNote(state))

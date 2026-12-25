@@ -7,6 +7,7 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 ### Quotes
 - Quotes in four colors: blue, yellow, green and red. Tap a quote to change its color; the next quotes get the same one. All quotes that you have already are blue.
 - The list of quotes can show only one color.
+- Search in your quotes and notes. The title and the author of a book count too.
 
 ### Good to know
 - This version changes the database. An older version cannot be installed over it.
