@@ -146,6 +146,22 @@ class BookPagerViewTest {
         assertEquals(forward.reversed(), turnAll(-1, forward.last()) { it.start == 0 })
     }
 
+    /** The space below the last paragraph of a part must not become an empty page. */
+    @Test fun spaceBetweenParagraphsMakesNoEmptyPages() {
+        val content = text(parts = 6, paragraphs = 9)
+        for (size in listOf(17, 19, 23)) {
+            style = style(TextSettings(size = size, paragraphGap = 150, indent = 300, thickness = 5, letterSpacing = 10))
+            open(content, 0)
+            val pages = turnAll(1, next().first) { it.end == content.length }
+            pages.zipWithNext().forEach { (a, b) -> assertEquals(a.end, b.start) }
+            assertTrue("$size: $pages", pages.all { it.end > it.start })
+            main { pager.release() }
+        }
+        // Something has to be there for the cleaning up afterwards.
+        open(content, 0)
+        next()
+    }
+
     /** The number when all pages are counted. */
     private fun counted(): PageNumber = generateSequence { requireNotNull(numbers.poll(20, TimeUnit.SECONDS)) { "The pages were not counted" } }.first { it.exact }
 
@@ -709,7 +725,7 @@ class BookPagerViewTest {
         val before = next().first
         for (settings in listOf(
             TextSettings(size = 30), TextSettings(TextFont.LITERATA, size = 14), TextSettings(TextFont.PT_SANS, margin = 64, lineHeight = 220),
-            TextSettings(TextFont.PT_SERIF, justify = false, hyphens = false), TextSettings(),
+            TextSettings(TextFont.PT_SERIF, justify = false, hyphens = false), TextSettings(paragraphGap = 100, indent = 0, thickness = 3, letterSpacing = 5), TextSettings(),
         )) {
             main { pager.restyle(style(settings)) }
             val (page, turned) = next()

@@ -2,6 +2,11 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Reading
+- Four more settings for the text: the space between paragraphs, the indent of their first line, thicker letters, and the space between letters. Thicker letters work with every font, also with a font file of your own.
+
 ## [0.8.1] - 2026-12-25
 
 Pages turn calmly, in books, PDF and comics.

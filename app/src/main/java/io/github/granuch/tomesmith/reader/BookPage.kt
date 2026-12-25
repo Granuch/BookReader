@@ -17,6 +17,9 @@ internal const val PAGE_ADDRESS = "https://book.invalid/"
 /** Fonts are asked for at this address and come from [FontStore]. */
 internal const val FONT_PATH = "/font/"
 
+/** One step of [TextSettings.thickness] in font sizes. A line around the letters works with every font and moves no letter. */
+private const val THICKER = 0.008f
+
 /** The rules that load the font of the user's choice, and the name to use for it. */
 private fun fontCss(settings: TextSettings): Pair<String, String> {
     val font = settings.font
@@ -58,12 +61,12 @@ internal fun pageHtml(part: BookPart, language: String?, style: PageStyle): Stri
 <style>
 $faces
 $layout
-font:${text.size}px/${text.lineHeight / 100f} $family;text-align:${if (text.justify) "justify" else "start"};hyphens:${if (text.hyphens) "auto" else "manual"};overflow-wrap:break-word;color:${style.text};background:${style.background}}
+font:${text.size}px/${text.lineHeight / 100f} $family;text-align:${if (text.justify) "justify" else "start"};hyphens:${if (text.hyphens) "auto" else "manual"};letter-spacing:${text.letterSpacing / 100f}em;-webkit-text-stroke:${text.thickness * THICKER}em;overflow-wrap:break-word;color:${style.text};background:${style.background}}
 p,h2,h3,.image{padding:0 ${text.margin}px}
-p{margin:0;text-indent:1.5em;orphans:2;widows:2}
+p{margin:0 0 ${text.paragraphGap / 100f}em;text-indent:${text.indent / 100f}em;orphans:2;widows:2}
 h2,h3{text-align:left;hyphens:manual;line-height:1.25;break-after:avoid;break-inside:avoid}
 h2{font-size:1.35em;margin:0 0 .8em}p+h2,.image+h2{margin-top:1.2em}h2+h2{margin-top:-.5em}h3{font-size:1.1em;margin:1em 0 .5em}
-.quote,.verse,.signature{margin-left:1.5em;text-indent:0}.quote{font-style:italic}.verse{text-align:left}.signature{text-align:right;font-style:italic}
+.quote,.verse,.signature{margin-left:1.5em;text-indent:0}.quote{font-style:italic}.verse{text-align:left;margin-bottom:0}.signature{text-align:right;font-style:italic}
 .item{text-indent:0;margin-left:1em}.gap{height:1em}.break{${if (text.scroll) "height:4em" else "break-before:column"}}
 .image{text-align:center;break-inside:avoid;margin:.5em 0}img{max-width:100%;max-height:92vh}
 a[data-t]{color:${style.accent}}::highlight(found){background-color:${style.accent}40}::highlight(current){background-color:${style.accent};color:${style.background}}

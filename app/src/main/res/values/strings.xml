@@ -362,6 +362,10 @@
     <string name="text_size">Size</string>
     <string name="text_lines">Line spacing</string>
     <string name="text_margins">Margins</string>
+    <string name="text_paragraph_gap">Space between paragraphs</string>
+    <string name="text_indent">First line indent</string>
+    <string name="text_thickness">Thicker letters</string>
+    <string name="text_letter_spacing">Letter spacing</string>
     <string name="text_justify">Straight right edge</string>
     <string name="text_hyphens">Hyphenation</string>
     <string name="brightness">Brightness</string>

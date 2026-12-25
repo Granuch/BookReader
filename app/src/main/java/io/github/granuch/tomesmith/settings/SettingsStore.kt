@@ -119,6 +119,10 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             size = settings[SIZE] ?: default.size,
             lineHeight = settings[LINE_HEIGHT] ?: default.lineHeight,
             margin = settings[MARGIN] ?: default.margin,
+            paragraphGap = settings[PARAGRAPH_GAP] ?: default.paragraphGap,
+            indent = settings[INDENT] ?: default.indent,
+            thickness = settings[THICKNESS] ?: default.thickness,
+            letterSpacing = settings[LETTER_SPACING] ?: default.letterSpacing,
             justify = settings[JUSTIFY] ?: default.justify,
             hyphens = settings[HYPHENS] ?: default.hyphens,
             theme = settings.enum(PAGE_THEME, default.theme),
@@ -139,6 +143,10 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         settings[SIZE] = text.size
         settings[LINE_HEIGHT] = text.lineHeight
         settings[MARGIN] = text.margin
+        settings[PARAGRAPH_GAP] = text.paragraphGap
+        settings[INDENT] = text.indent
+        settings[THICKNESS] = text.thickness
+        settings[LETTER_SPACING] = text.letterSpacing
         settings[JUSTIFY] = text.justify
         settings[HYPHENS] = text.hyphens
         settings[PAGE_THEME] = text.theme.name
@@ -162,6 +170,10 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             .put("size", text.size)
             .put("lineHeight", text.lineHeight)
             .put("margin", text.margin)
+            .put("paragraphGap", text.paragraphGap)
+            .put("indent", text.indent)
+            .put("thickness", text.thickness)
+            .put("letterSpacing", text.letterSpacing)
             .put("justify", text.justify)
             .put("hyphens", text.hyphens)
             .put("pageTheme", text.theme.name)
@@ -188,6 +200,10 @@ class SettingsStore(private val store: DataStore<Preferences>) {
                 size = saved.optInt("size", now.size),
                 lineHeight = saved.optInt("lineHeight", now.lineHeight),
                 margin = saved.optInt("margin", now.margin),
+                paragraphGap = saved.optInt("paragraphGap", now.paragraphGap),
+                indent = saved.optInt("indent", now.indent),
+                thickness = saved.optInt("thickness", now.thickness),
+                letterSpacing = saved.optInt("letterSpacing", now.letterSpacing),
                 justify = saved.optBoolean("justify", now.justify),
                 hyphens = saved.optBoolean("hyphens", now.hyphens),
                 theme = PageTheme.entries.find { it.name == saved.optString("pageTheme") } ?: now.theme,
@@ -213,6 +229,10 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         private val SIZE = intPreferencesKey("size")
         private val LINE_HEIGHT = intPreferencesKey("lineHeight")
         private val MARGIN = intPreferencesKey("margin")
+        private val PARAGRAPH_GAP = intPreferencesKey("paragraphGap")
+        private val INDENT = intPreferencesKey("indent")
+        private val THICKNESS = intPreferencesKey("thickness")
+        private val LETTER_SPACING = intPreferencesKey("letterSpacing")
         private val JUSTIFY = booleanPreferencesKey("justify")
         private val HYPHENS = booleanPreferencesKey("hyphens")
         private val PAGE_THEME = stringPreferencesKey("pageTheme")
