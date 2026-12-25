@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -53,10 +54,13 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.granuch.tomesmith.R
+import io.github.granuch.tomesmith.data.QuoteColor
 import io.github.granuch.tomesmith.data.QuoteEntity
 import io.github.granuch.tomesmith.library.FormHeader
 import io.github.granuch.tomesmith.settings.TextSettings
 import io.github.granuch.tomesmith.ui.MenuButton
+import io.github.granuch.tomesmith.ui.QuoteColors
+import io.github.granuch.tomesmith.ui.quoteLine
 import java.io.File
 
 internal class PanelAction(@get:DrawableRes val icon: Int, @get:StringRes val label: Int, val onClick: () -> Unit)
@@ -91,13 +95,15 @@ internal fun SelectionBar(top: Boolean, actions: List<PanelAction>, modifier: Mo
 
 /** A quote that was tapped, with its note. */
 @Composable
-internal fun QuotePanel(quote: QuoteEntity, text: TextSettings, ownFont: File?, onNote: () -> Unit, onCopy: () -> Unit, onShare: () -> Unit, onDelete: () -> Unit, onClose: () -> Unit) {
+internal fun QuotePanel(quote: QuoteEntity, text: TextSettings, ownFont: File?, onColor: (QuoteColor) -> Unit, onNote: () -> Unit, onCopy: () -> Unit, onShare: () -> Unit, onDelete: () -> Unit, onClose: () -> Unit) {
     var asking by rememberSaveable { mutableStateOf(false) }
     BottomPanel(stringResource(R.string.quote), onClose) {
         quote.note?.let {
             PanelText(it, text, ownFont, bottom = 12.dp)
             HorizontalDivider()
         }
+        QuoteColors(QuoteColor.entries, quote.color, onColor, Modifier.padding(horizontal = 8.dp))
+        HorizontalDivider()
         PanelActions(
             listOf(
                 PanelAction(R.drawable.ic_note, R.string.note, onNote),
@@ -124,8 +130,7 @@ internal fun DeleteQuoteDialog(onDelete: () -> Unit, onClose: () -> Unit) {
 
 /** Words of the book in a list or above a note: a line at the side tells them from the user's own. */
 @Composable
-internal fun Quoted(words: String, maxLines: Int, modifier: Modifier = Modifier) {
-    val line = MaterialTheme.colorScheme.primary
+internal fun Quoted(words: String, maxLines: Int, modifier: Modifier = Modifier, line: Color = MaterialTheme.colorScheme.primary) {
     Text(
         text = words,
         modifier = modifier.drawBehind { drawRect(line, size = Size(2.dp.toPx(), size.height)) }.padding(start = 12.dp),
@@ -143,7 +148,7 @@ internal fun QuoteRow(quote: QuoteEntity, onChoose: (() -> Unit)?, onRemove: () 
             modifier = Modifier.weight(1f).clickable(enabled = onChoose != null) { onChoose?.invoke() }.padding(start = 20.dp, top = 12.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Quoted(quote.text, maxLines = 6)
+            Quoted(quote.text, maxLines = 6, line = MaterialTheme.colorScheme.quoteLine(quote.color))
             quote.note?.let { Text(it, maxLines = 6, overflow = TextOverflow.Ellipsis) }
             place()
         }

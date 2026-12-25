@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.granuch.tomesmith.data.LibraryBook
 import io.github.granuch.tomesmith.data.LibraryDao
 import io.github.granuch.tomesmith.data.NotesDao
+import io.github.granuch.tomesmith.data.QuoteColor
 import io.github.granuch.tomesmith.data.QuoteEntity
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +22,10 @@ fun quotesByBook(quotes: List<QuoteEntity>, books: List<LibraryBook>, here: Set<
     return quotes.groupBy { it.bookId }.mapNotNull { (id, list) -> known[id]?.let { BookQuotes(it, list, id in here) } }
         .sortedByDescending { group -> group.quotes.maxOf { it.createdAt } }
 }
+
+/** The quotes of one [color], or all of them. A book without such quotes is left out. */
+fun List<BookQuotes>.only(color: QuoteColor?): List<BookQuotes> =
+    if (color == null) this else map { group -> group.copy(quotes = group.quotes.filter { it.color == color }) }.filter { it.quotes.isNotEmpty() }
 
 /** All quotes of a book as plain text, for other apps. */
 fun quotesAsText(group: BookQuotes, noteLabel: String): String = buildString {

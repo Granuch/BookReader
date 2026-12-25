@@ -215,6 +215,11 @@
     <string name="note_new">New note</string>
     <string name="note_edit">Your note</string>
     <string name="note_hint">What do you think about it?</string>
+    <!-- The colors of quotes, for screen readers. -->
+    <string name="color_blue">Blue</string>
+    <string name="color_yellow">Yellow</string>
+    <string name="color_green">Green</string>
+    <string name="color_red">Red</string>
     <string name="quote_delete">Delete the quote</string>
     <string name="quote_delete_text">Your note is deleted with it.</string>
     <string name="look_up_in">Look up in</string>

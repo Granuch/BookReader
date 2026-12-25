@@ -154,6 +154,7 @@ class PageCountTest {
         val settings = TextSettings()
         val look = lookOf(book("<p>Hello</p>"), style(settings), "1080-2000")
         assertEquals(look, lookOf(book("<p>Hello</p>"), style(settings.copy(theme = PageTheme.BLACK, animation = !settings.animation, volumeKeys = !settings.volumeKeys, cropMargins = !settings.cropMargins, scrollPages = !settings.scrollPages), text = "#ffffff"), "1080-2000"))
+        assertEquals("Marks of quotes move nothing", look, lookOf(book("<p>Hello</p>"), style(settings).copy(accent = "#8fb0ff", dark = true), "1080-2000"))
         val others = listOf(
             lookOf(book("<p>Hallo</p>"), style(settings), "1080-2000"),
             lookOf(book("<p>Hello</p>"), style(settings), "2000-1080"),
@@ -166,5 +167,15 @@ class PageCountTest {
         )
         others.forEach { assertNotEquals(look, it) }
         assertEquals(others.size, others.toSet().size)
+    }
+
+    @Test fun everyQuoteHasARuleOnThePage() {
+        fun html(dark: Boolean) = pageHtml(BookPart("", 0, 0), "en", PageStyle("#000000", "#ffffff", "#1e48b4", TextSettings(), dark))
+        assertEquals(8, quoteMarkNames.toSet().size)
+        for (name in quoteMarkNames) assertTrue(name, "::highlight($name){background-color:#" in html(dark = false))
+        // The transparency comes last.
+        assertTrue("::highlight(blue){background-color:#1e48b426}" in html(dark = false))
+        assertTrue("::highlight(yellowNoted){background-color:#f5c51866;text-decoration:underline;text-decoration-color:#cb9100ff}" in html(dark = false))
+        assertTrue("::highlight(yellow){background-color:#e8be4a38}" in html(dark = true))
     }
 }

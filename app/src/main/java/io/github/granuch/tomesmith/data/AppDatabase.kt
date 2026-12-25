@@ -14,7 +14,7 @@ import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 
 @Database(
-    version = 15,
+    version = 16,
     entities = [
         BookEntity::class, BookFileEntity::class, AuthorEntity::class, BookAuthorEntity::class, SeriesEntity::class,
         BookGenreEntity::class, ReadingPositionEntity::class, ReadingSessionEntity::class, PageVisitEntity::class,
@@ -39,6 +39,7 @@ import kotlinx.coroutines.Dispatchers
         AutoMigration(from = 12, to = 13),
         AutoMigration(from = 13, to = 14, spec = AppDatabase.FinishDays::class),
         AutoMigration(from = 14, to = 15),
+        AutoMigration(from = 15, to = 16),
     ],
 )
 abstract class AppDatabase : RoomDatabase() {

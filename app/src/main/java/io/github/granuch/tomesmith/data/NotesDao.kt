@@ -36,7 +36,7 @@ interface NotesDao {
     @Query("SELECT * FROM quote WHERE bookId = :bookId ORDER BY startOffset, startLetter, endOffset, endLetter")
     fun quotes(bookId: Long): Flow<List<QuoteEntity>>
 
-    /** Marking the same words twice makes one quote. A note that is already there is never replaced. */
+    /** Marking the same words twice makes one quote, in the color of the last time. A note that is already there is never replaced. */
     @Transaction
     suspend fun save(quote: QuoteEntity) {
         val same = sameQuotes(quote.bookId, quote.startOffset, quote.endOffset, quote.startLetter, quote.endLetter)
@@ -44,6 +44,7 @@ interface NotesDao {
         when {
             same.isEmpty() || quote.note != null && free == null -> add(quote)
             quote.note != null && free != null -> setNote(free.id, quote.note)
+            else -> same.forEach { setColor(it.id, quote.color) }
         }
     }
 
@@ -55,6 +56,9 @@ interface NotesDao {
 
     @Query("UPDATE quote SET note = :note WHERE id = :id")
     suspend fun setNote(id: Long, note: String?)
+
+    @Query("UPDATE quote SET color = :color WHERE id = :id")
+    suspend fun setColor(id: Long, color: QuoteColor)
 
     @Query("DELETE FROM quote WHERE id = :id")
     suspend fun removeQuote(id: Long)

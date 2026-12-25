@@ -255,11 +255,8 @@ abstract class BookView(context: Context) : FrameLayout(context), Pager {
         fun list(ranges: List<TextRange>) = ranges.filter { it.start < start + length && it.end > start && it.end > it.start }
             .joinToString(",", "[", "]") { "[${maxOf(it.start, start)},${minOf(it.end, start + length)}]" }
         fun SearchHit.range() = TextRange(this.start, end)
-        val (noted, plain) = quotes.partition { it.noted }
         // The later ones lie on top.
-        val sets = listOf(
-            "quote" to plain.map { it.range },
-            "noted" to noted.map { it.range },
+        val sets = quotes.groupBy(QuoteMark::name).let { byName -> quoteMarkNames.map { it to byName[it].orEmpty().map(QuoteMark::range) } } + listOf(
             "found" to hits.map { it.range() },
             "current" to listOfNotNull(hits.getOrNull(currentHit)?.range()),
         )

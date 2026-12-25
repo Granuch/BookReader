@@ -69,6 +69,18 @@ class NotesDaoTest {
         assertEquals(listOf(20 to "Second", 30 to null), all())
     }
 
+    @Test fun theLastColorCountsAndTouchesNothingElse() = runBlocking {
+        suspend fun all() = notes.quotes(7).first().map { Triple(it.endOffset, it.color, it.note) }
+        notes.save(quote("Mine"))
+        notes.save(quote(null, end = 30))
+        assertEquals(listOf(Triple(20, QuoteColor.BLUE, "Mine"), Triple(30, QuoteColor.BLUE, null)), all())
+        notes.save(quote(null).copy(color = QuoteColor.GREEN))
+        assertEquals("The same words once more", listOf(Triple(20, QuoteColor.GREEN, "Mine"), Triple(30, QuoteColor.BLUE, null)), all())
+        notes.setColor(notes.quotes(7).first().last().id, QuoteColor.RED)
+        notes.save(quote("Later", end = 30))
+        assertEquals("A note does not change the color", listOf(Triple(20, QuoteColor.GREEN, "Mine"), Triple(30, QuoteColor.RED, "Later")), all())
+    }
+
     @Test fun quotesOnOnePageAreToldApartByTheirLetters() = runBlocking {
         fun onPage(start: Int, note: String? = null) = QuoteEntity(bookId = 7, startOffset = 3, endOffset = 4, text = "words", note = note, createdAt = 1, startLetter = start, endLetter = start + 5)
         for (start in listOf(90, 10, 40, 10)) notes.save(onPage(start))

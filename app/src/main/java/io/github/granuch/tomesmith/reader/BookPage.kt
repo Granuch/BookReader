@@ -2,11 +2,13 @@ package io.github.granuch.tomesmith.reader
 
 import io.github.granuch.tomesmith.book.BookContent
 import io.github.granuch.tomesmith.book.BookPart
+import io.github.granuch.tomesmith.data.QuoteColor
 import io.github.granuch.tomesmith.settings.TextFont
 import io.github.granuch.tomesmith.settings.TextSettings
+import io.github.granuch.tomesmith.ui.quoteInk
 
-/** The look of a page. Colors are CSS values, for example `#1d222b`. */
-data class PageStyle(val text: String, val background: String, val accent: String, val settings: TextSettings) {
+/** The look of a page. Colors are CSS values of the form `#1d222b`; [dark] says which kind the background is. */
+data class PageStyle(val text: String, val background: String, val accent: String, val settings: TextSettings, val dark: Boolean = false) {
     /** Whether a page looks the same in both. The ways of turning it and the settings of a PDF are not a part of it. */
     fun looksLike(other: PageStyle) = this == other.copy(settings = other.settings.copy(animation = settings.animation, volumeKeys = settings.volumeKeys, cropMargins = settings.cropMargins, scrollPages = settings.scrollPages, warmth = settings.warmth, rotation = settings.rotation))
 }
@@ -43,6 +45,24 @@ private fun fontCss(settings: TextSettings): Pair<String, String> {
     } to "Book,serif"
 }
 
+private fun markName(color: QuoteColor, noted: Boolean) = color.name.lowercase() + if (noted) "Noted" else ""
+
+/** The marks of the quotes on a web page: every color without and with the line below that stands for a note. */
+internal val quoteMarkNames = QuoteColor.entries.flatMap { listOf(markName(it, noted = false), markName(it, noted = true)) }
+
+internal val QuoteMark.name: String get() = markName(color, noted)
+
+private fun quoteCss(style: PageStyle): String = QuoteColor.entries.joinToString("") { color ->
+    val ink = quoteInk(color, style.accent.removePrefix("#").toInt(16) or OPAQUE, style.dark)
+    val fill = "background-color:${css(ink.fill)}"
+    "::highlight(${markName(color, noted = false)}){$fill}::highlight(${markName(color, noted = true)}){$fill;text-decoration:underline;text-decoration-color:${css(ink.line)}}"
+}
+
+private const val OPAQUE = 0xFF shl 24
+
+/** Android puts the transparency first, a web page puts it last. */
+private fun css(argb: Int) = "#%06x%02x".format(argb and 0xFFFFFF, argb ushr 24)
+
 /** Turns a part of a book into a page: its columns are the screens, or it is one long strip to scroll. */
 internal fun pageHtml(part: BookPart, language: String?, style: PageStyle): String {
     // The language comes from the book and goes into an attribute.
@@ -70,7 +90,7 @@ h2{font-size:1.35em;margin:0 0 .8em}p+h2,.image+h2{margin-top:1.2em}h2+h2{margin
 .item{text-indent:0;margin-left:1em}.gap{height:1em}.break{${if (text.scroll) "height:4em" else "break-before:column"}}
 .image{text-align:center;break-inside:avoid;margin:.5em 0}img{max-width:100%;max-height:92vh}
 a[data-t]{color:${style.accent}}::highlight(found){background-color:${style.accent}40}::highlight(current){background-color:${style.accent};color:${style.background}}
-::highlight(quote){background-color:${style.accent}26}::highlight(noted){background-color:${style.accent}26;text-decoration:underline;text-decoration-color:${style.accent}}
+${quoteCss(style)}
 .note,sup,sub{font-size:.75em;line-height:0}.note{vertical-align:super}
 </style></head><body>${part.html}</body></html>"""
 }
@@ -80,7 +100,7 @@ a[data-t]{color:${style.accent}}::highlight(found){background-color:${style.acce
  * is what the phone adds. Two times the same name means that every part has the same size again.
  */
 internal fun lookOf(content: BookContent, style: PageStyle, screen: String): String {
-    val rules = pageHtml(BookPart("", 0, 0), content.language, style.copy(text = "", background = "", accent = ""))
+    val rules = pageHtml(BookPart("", 0, 0), content.language, style.copy(text = "", background = "", accent = "#000000", dark = false))
     val text = content.parts.fold(0) { hash, part -> 31 * hash + part.html.hashCode() }
     return "%s-%08x-%08x".format(screen, rules.hashCode(), text)
 }

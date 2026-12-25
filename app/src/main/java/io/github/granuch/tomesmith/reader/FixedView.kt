@@ -24,6 +24,7 @@ import io.github.granuch.tomesmith.book.UsualMargins
 import io.github.granuch.tomesmith.book.ink
 import io.github.granuch.tomesmith.book.linkAt
 import io.github.granuch.tomesmith.book.usualMargins
+import io.github.granuch.tomesmith.ui.quoteInk
 import java.io.IOException
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -494,9 +495,10 @@ abstract class FixedView(context: Context) : View(context), Pager {
     private fun drawMarks(canvas: Canvas, i: Int, place: LetterPlace, dx: Float) {
         val text = texts[i] ?: return
         for ((mark, range) in marksOn(i)) for (area in text.letters.areas(range).map(place::toScreen)) {
-            markPaint.color = look!!.accent
+            val ink = quoteInk(mark.color, look!!.accent, look!!.dark)
+            markPaint.color = ink.line
             if (mark.noted) canvas.drawRect(area.left + dx, area.bottom - density, area.right + dx, area.bottom, markPaint)
-            markPaint.alpha = MARK_ALPHA
+            markPaint.color = ink.fill
             canvas.drawRect(area.left + dx, area.top, area.right + dx, area.bottom, markPaint)
         }
         val chosen = current?.takeIf { it.first == i }?.second
@@ -758,8 +760,6 @@ abstract class FixedView(context: Context) : View(context), Pager {
         /** How far beside a link a finger may be, in dp. */
         private const val LINK_REACH = 6f
 
-        /** As light as the marks in a text. */
-        private const val MARK_ALPHA = 0x26
         private const val FOUND_ALPHA = 0x40
         private const val CHOSEN_ALPHA = 0x90
 

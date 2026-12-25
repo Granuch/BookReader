@@ -256,9 +256,9 @@ private fun OpenedBook(
     if (text.volumeKeys && overlay == Overlay.NONE && selection == null) TurnWithVolumeKeys { pager?.turn(it) }
     val bookmarked = hasBookmark(notes.bookmarks, place.page)
     val colors = MaterialTheme.colorScheme
-    val style = PageStyle(css(colors.pageText), css(colors.background), css(colors.primary), text)
-    val pageMarks = remember(notes.quotes) { notes.quotes.mapNotNull { quote -> quote.place.letters?.let { PageMark(quote.id, quote.startOffset, it, quote.text, quote.note != null) } } }
-    val marks = remember(notes.quotes) { notes.quotes.map { QuoteMark(it.id, TextRange(it.startOffset, it.endOffset), it.note != null) } }
+    val style = PageStyle(css(colors.pageText), css(colors.background), css(colors.primary), text, colors.isDark)
+    val pageMarks = remember(notes.quotes) { notes.quotes.mapNotNull { quote -> quote.place.letters?.let { PageMark(quote.id, quote.startOffset, it, quote.text, quote.note != null, quote.color) } } }
+    val marks = remember(notes.quotes) { notes.quotes.map { QuoteMark(it.id, TextRange(it.startOffset, it.endOffset), it.note != null, it.color) } }
     val latestOnPage by rememberUpdatedState(onPage)
     val latestOnRest by rememberUpdatedState(onRest)
     val latestOnRead by rememberUpdatedState(onRead)
@@ -270,7 +270,7 @@ private fun OpenedBook(
             ClockAndBattery(if (place.page == null || state.book.pages != null) null else chapterOf(state, place.offset), bookmarked)
             val pages = state.book.pages
             if (pages != null) {
-                val pagesLook = PagesLook(colors.background.toArgb(), colors.pageText.toArgb(), text.animation, rightToLeft, colors.primary.toArgb(), text.cropMargins)
+                val pagesLook = PagesLook(colors.background.toArgb(), colors.pageText.toArgb(), text.animation, rightToLeft, colors.primary.toArgb(), text.cropMargins, colors.isDark)
                 val broken = stringResource(R.string.page_broken)
                 // The drawings of a comic are pages and nothing else.
                 val scrolled = text.scrollPages && !pages.isArt
@@ -429,6 +429,7 @@ private fun OpenedBook(
                     quote = it,
                     text = text,
                     ownFont = ownFont,
+                    onColor = { color -> actions.setColor(it.id, color) },
                     onNote = { overlay = Overlay.EDITOR },
                     onCopy = {
                         overlay = Overlay.NONE

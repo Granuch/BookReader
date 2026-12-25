@@ -6,11 +6,13 @@ import io.github.granuch.tomesmith.book.BookText
 import io.github.granuch.tomesmith.data.BookmarkEntity
 import io.github.granuch.tomesmith.data.LibraryDao
 import io.github.granuch.tomesmith.data.NotesDao
+import io.github.granuch.tomesmith.data.QuoteColor
 import io.github.granuch.tomesmith.data.QuoteEntity
 import io.github.granuch.tomesmith.settings.SettingsStore
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -40,6 +42,9 @@ interface NoteActions {
     /** An empty note is the same as none. */
     fun setNote(id: Long, note: String)
 
+    /** New quotes get the same color from now on. */
+    fun setColor(id: Long, color: QuoteColor)
+
     fun removeQuote(id: Long)
 
     fun usedToLookUp(app: String)
@@ -68,11 +73,18 @@ class NotesViewModel(private val bookId: Long, private val notes: NotesDao, libr
             bookId = bookId, startOffset = place.start, endOffset = place.end, text = text, note = note?.trim()?.ifEmpty { null },
             createdAt = System.currentTimeMillis(), startLetter = place.letters?.start, endLetter = place.letters?.end,
         )
-        viewModelScope.launch { notes.save(quote) }
+        viewModelScope.launch { notes.save(quote.copy(color = settings.quoteColor.first())) }
     }
 
     override fun setNote(id: Long, note: String) {
         viewModelScope.launch { notes.setNote(id, note.trim().ifEmpty { null }) }
+    }
+
+    override fun setColor(id: Long, color: QuoteColor) {
+        viewModelScope.launch {
+            notes.setColor(id, color)
+            settings.setQuoteColor(color)
+        }
     }
 
     override fun removeQuote(id: Long) {
