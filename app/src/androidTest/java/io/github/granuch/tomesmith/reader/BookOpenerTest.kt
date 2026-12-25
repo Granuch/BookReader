@@ -35,6 +35,7 @@ import io.github.granuch.tomesmith.data.LibraryScanner
 import io.github.granuch.tomesmith.data.OwnBooks
 import io.github.granuch.tomesmith.data.ReadingPositionEntity
 import io.github.granuch.tomesmith.data.ScanResult
+import io.github.granuch.tomesmith.library.BookSearch
 import io.github.granuch.tomesmith.library.ProgressTransfer
 import io.github.granuch.tomesmith.library.SeriesFinder
 import io.github.granuch.tomesmith.library.TransferPlan
@@ -114,6 +115,30 @@ class BookOpenerTest {
         val id = addBook()
         database.library().saveCorrection(BookCorrectionEntity(id, title = "Better"))
         opener.open(id).use { assertEquals("Better", it.title) }
+    }
+
+    @Test fun theSearchInAllBooksGoesOnWhereABookCannotBeRead() = runBlocking {
+        settings.setFolder("folder")
+        folder.put("1", "a.fb2", book("One lamp</p><p>Nothing here</p><p>and the LAMP again"))
+        folder.put("2", "b.pdf", textPdf(listOf("No light"), listOf("A lamp and a lamp")))
+        folder.put("3", "c.cbz", comic("1.png" to page(100, 150, Color.RED)))
+        folder.put("4", "d.txt", "A text without it. ".repeat(300))
+        folder.put("5", "e.fb2", book("A lamp that is gone"))
+        LibraryScanner(database.library(), indexer, File(directory, "tmp")).scan(folder)
+        val names = database.library().files().associate { it.bookId!! to it.name }
+        folder.files.remove("5")
+        val states = BookSearch(database.library(), opener).find("lamp").toList()
+        val end = states.last()
+        assertEquals("After every book", (0..5).toList(), states.map { it.done })
+        assertEquals(false, end.running)
+        assertTrue(states.dropLast(1).all { it.running })
+        val found = end.found.associate { names[it.book.id] to it.hits.map { hit -> Triple(hit.start, hit.nth, hit.match) } }
+        assertEquals(listOf(Triple(4, 0, "lamp"), Triple(28, 0, "LAMP")), found["a.fb2"])
+        val letters = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM || SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) >= 13
+        assertEquals("On the second page", if (letters) listOf(Triple(1, 0, "lamp"), Triple(1, 1, "lamp")) else null, found["b.pdf"])
+        assertEquals("The comic and the missing file", if (letters) 2 else 3, end.skipped)
+        assertEquals(if (letters) 2 else 1, found.size)
+        assertEquals(if (letters) 4 else 2, end.places)
     }
 
     @Test fun theTextTellsWhatTheBookIs() = runBlocking {

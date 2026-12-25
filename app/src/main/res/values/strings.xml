@@ -261,6 +261,17 @@
     <string name="search_too_many">The first %1$d places. A longer phrase finds fewer.</string>
     <!-- While a PDF is being searched: pages that are done, all pages, places found so far. -->
     <string name="search_running">Searching: page %1$d of %2$d. Found so far: %3$d</string>
+    <!-- The search in the texts of all books. -->
+    <string name="search_books">Search in all books</string>
+    <string name="search_books_for">Search for “%1$s” in the text of all books</string>
+    <!-- Books that are done, all books, places found so far. -->
+    <string name="search_books_running">Searching: book %1$d of %2$d. Found so far: %3$d</string>
+    <string name="search_books_all">Show all %1$d places</string>
+    <string name="search_books_first">Show the first %1$d places</string>
+    <plurals name="search_books_skipped">
+        <item quantity="one">%d book was left out: comics and scans have no words, and a book with a password or a missing file cannot be read.</item>
+        <item quantity="other">%d books were left out: comics and scans have no words, and books with a password or a missing file cannot be read.</item>
+    </plurals>
     <string name="search_no_words">There are no words in this book. Scanned pages are only pictures.</string>
     <string name="search_clear">Clear</string>
     <string name="search_previous">Previous place</string>

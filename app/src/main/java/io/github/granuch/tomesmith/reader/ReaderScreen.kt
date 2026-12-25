@@ -96,6 +96,9 @@ private enum class Overlay { NONE, MENU, TEXT, CONTENTS, NOTES, QUOTE, SHARE, ED
 /** How long the screen stays on without a page turn. After that the phone's own timeout applies. */
 private const val SCREEN_ON_MS = 5 * 60_000L
 
+/** The book was opened at a place where [query] was found: the [nth] one that begins at [start]. */
+data class Arrival(val query: String, val start: Int, val nth: Int)
+
 @Composable
 fun ReaderScreen(
     state: ReaderState,
@@ -103,6 +106,7 @@ fun ReaderScreen(
     speed: Speed?,
     look: Look,
     direction: ReadingDirection,
+    arrival: Arrival?,
     @StringRes fontError: Int?,
     fonts: FontStore,
     onPage: (Page, Boolean) -> Unit,
@@ -128,7 +132,7 @@ fun ReaderScreen(
         ReaderState.Loading -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         is ReaderState.Failed -> Failure(state, onBack)
         is ReaderState.Locked -> PasswordScreen(state, onPassword, onBack)
-        is ReaderState.Ready -> OpenedBook(state, place, speed, look, direction, fontError, fonts, onPage, onRest, onRead, onJump, onJumpBack, onJumpForward, onFailure, onText, onOwnText, onBrightness, onDirection, onChooseFont, notes, actions, end, onBack)
+        is ReaderState.Ready -> OpenedBook(state, place, speed, look, direction, arrival, fontError, fonts, onPage, onRest, onRead, onJump, onJumpBack, onJumpForward, onFailure, onText, onOwnText, onBrightness, onDirection, onChooseFont, notes, actions, end, onBack)
     }
 }
 
@@ -158,6 +162,7 @@ private fun OpenedBook(
     speed: Speed?,
     look: Look,
     direction: ReadingDirection,
+    arrival: Arrival?,
     @StringRes fontError: Int?,
     fonts: FontStore,
     onPage: (Page, Boolean) -> Unit,
@@ -190,7 +195,7 @@ private fun OpenedBook(
     var picture by rememberSaveable { mutableStateOf("") }
     /** The address of the link that was tapped in a PDF. */
     var address by rememberSaveable { mutableStateOf("") }
-    val words = rememberTextFieldState()
+    val words = rememberTextFieldState(arrival?.query.orEmpty())
     val query = words.text.toString()
     // A chosen place belongs to the words it was found with.
     var chosenHit by rememberSaveable { mutableIntStateOf(-1) }
@@ -217,6 +222,19 @@ private fun OpenedBook(
             chosenFor = query
             jump(it.start)
         }
+    }
+    /** The found place that the book was opened with has still to be marked. */
+    var arriving by rememberSaveable { mutableStateOf(arrival != null) }
+    LaunchedEffect(found) {
+        if (!arriving || arrival == null || found == null) return@LaunchedEffect
+        val i = found.hits.indexOfFirst { it.start == arrival.start && it.nth == arrival.nth }
+        if (i >= 0 && overlay == Overlay.NONE) {
+            chosenHit = i
+            chosenFor = query
+            overlay = Overlay.FOUND
+        }
+        // In a PDF the places come one after another.
+        if (i >= 0 || found.searched == null) arriving = false
     }
     var selection by remember { mutableStateOf<Selection?>(null) }
     BackHandler(enabled = selection != null) { pager?.clearSelection() }
@@ -247,7 +265,8 @@ private fun OpenedBook(
     /** A tap beside a menu or a panel only closes it. While found places are looked through, the pages go on turning. */
     val closeOverlay: () -> Boolean = { (overlay != Overlay.NONE && overlay != Overlay.FOUND).also { if (it) overlay = Overlay.NONE } }
     BackHandler(enabled = overlay != Overlay.NONE && overlay != Overlay.MENU) {
-        overlay = if (overlay == Overlay.FOUND) Overlay.SEARCH else Overlay.NONE
+        // The list that led here may be the one of all books.
+        if (overlay == Overlay.FOUND && query == arrival?.query) onBack() else overlay = if (overlay == Overlay.FOUND) Overlay.SEARCH else Overlay.NONE
     }
     FullScreen(barsVisible = overlay == Overlay.MENU || overlay == Overlay.CONTENTS || overlay == Overlay.NOTES || overlay == Overlay.SEARCH)
     KeepScreenOn(place.page)

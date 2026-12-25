@@ -3,6 +3,7 @@ package io.github.granuch.tomesmith.library
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -29,6 +31,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,9 +47,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.granuch.tomesmith.R
@@ -79,6 +84,7 @@ fun LibraryScreen(
     onShelf: (Long?) -> Unit,
     onSeries: (String) -> Unit,
     onVersions: () -> Unit,
+    onSearchBooks: (String) -> Unit,
     onView: ((LibraryView) -> LibraryView) -> Unit,
     onChooseFolder: () -> Unit,
     onRefresh: () -> Unit,
@@ -134,6 +140,12 @@ fun LibraryScreen(
                             if (backupProblem != null) Notice(stringResource(backupProblem), stringResource(R.string.try_again), onBackUp)
                             if (state.oldVersions > 0) Notice(pluralStringResource(R.plurals.versions_found, state.oldVersions, state.oldVersions), stringResource(R.string.versions_look), onVersions)
                             Top(state, showCurrent, coverFile, onOpen, onAbout, onChooseFolder, onRefresh)
+                            if (query.isNotBlank()) {
+                                Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { onSearchBooks(query) }.heightIn(min = 48.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                                    Icon(painterResource(R.drawable.ic_search), null, Modifier.size(22.dp), MaterialTheme.colorScheme.primary)
+                                    Text(stringResource(R.string.search_books_for, query.trim()), color = MaterialTheme.colorScheme.primary, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
                             if (query.isNotBlank() && sections.isEmpty()) Text(stringResource(R.string.library_nothing), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (query.isBlank() && view.group == LibraryGroup.FAVORITES && sections.isEmpty()) Text(stringResource(R.string.favorites_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }

@@ -41,6 +41,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.book.BookContent
+import io.github.granuch.tomesmith.book.SearchHit
 import io.github.granuch.tomesmith.book.SearchResult
 import io.github.granuch.tomesmith.ui.MenuButton
 import io.github.granuch.tomesmith.ui.SearchField
@@ -106,21 +107,27 @@ internal fun SearchPanel(
                         .padding(horizontal = 20.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    val accent = MaterialTheme.colorScheme.primary
-                    Text(
-                        text = buildAnnotatedString {
-                            append(hit.before)
-                            withStyle(SpanStyle(color = accent, fontWeight = FontWeight.Bold)) { append(hit.match) }
-                            append(hit.after)
-                        },
-                        maxLines = 4,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    FoundWords(hit)
                     PlaceLine(content, hit.start, page?.let { stringResource(it, hit.start + 1) })
                 }
             }
         }
     }
+}
+
+/** The words that were found, with what stands around them. */
+@Composable
+internal fun FoundWords(hit: SearchHit) {
+    val accent = MaterialTheme.colorScheme.primary
+    Text(
+        text = buildAnnotatedString {
+            append(hit.before)
+            withStyle(SpanStyle(color = accent, fontWeight = FontWeight.Bold)) { append(hit.match) }
+            append(hit.after)
+        },
+        maxLines = 4,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 /** Takes the place of the progress line while the found places are looked through. */

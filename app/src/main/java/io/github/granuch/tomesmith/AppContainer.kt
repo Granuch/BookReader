@@ -19,6 +19,7 @@ import io.github.granuch.tomesmith.data.LibraryScanner
 import io.github.granuch.tomesmith.data.OwnBooks
 import io.github.granuch.tomesmith.data.OwnCovers
 import io.github.granuch.tomesmith.data.SafFolderAccess
+import io.github.granuch.tomesmith.library.BookSearch
 import io.github.granuch.tomesmith.library.LibraryUpdater
 import io.github.granuch.tomesmith.library.ProgressTransfer
 import io.github.granuch.tomesmith.library.SeriesFinder
@@ -78,6 +79,7 @@ class AppContainer(private val context: Context) {
     val fonts = FontStore(context.assets, context.contentResolver, File(context.filesDir, "fonts"))
     val transfer = ProgressTransfer(library, reading, opener)
     val series = SeriesFinder(library, opener)
+    val search = BookSearch(library, opener)
     val versionCleaner = VersionCleaner(library, reading, notes, opener, remover)
     val recorder = ReadingRecorder(scope, library, reading)
     val backups = BackupManager(
