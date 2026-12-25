@@ -1,6 +1,11 @@
 package io.github.granuch.tomesmith.library
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,6 +47,9 @@ import io.github.granuch.tomesmith.ui.MenuButton
 import io.github.granuch.tomesmith.ui.QuoteColors
 import io.github.granuch.tomesmith.ui.ScreenHeader
 import io.github.granuch.tomesmith.ui.dateAndTime
+import io.github.granuch.tomesmith.ui.label
+import io.github.granuch.tomesmith.ui.shareFile
+import kotlinx.coroutines.launch
 
 /** Quotes under the names of their books. [onBack] is null when this is a tab and not the page of one book. */
 @Composable
@@ -58,6 +69,8 @@ fun QuotesScreen(all: List<BookQuotes>, onOpen: (bookId: Long, offset: Int) -> U
         if (searching) SearchRow(words, stringResource(R.string.quotes_search), onClose = { searching = false }) else Row(verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) MenuButton(R.drawable.ic_back, R.string.back, onBack)
             ScreenHeader(stringResource(R.string.quotes), Modifier.weight(1f).padding(start = if (onBack == null) 20.dp else 0.dp), if (count > 0) count.toString() else null)
+            // On the page of one book its own button does the same.
+            if (groups.size > 1) ExportButton(groups, title = null)
             if (all.isNotEmpty()) MenuButton(R.drawable.ic_search, R.string.quotes_search, { searching = true })
         }
         if (colors.size > 1) QuoteColors(colors, color, onChoose = { chosen = if (it == color) null else it }, Modifier.padding(horizontal = 8.dp))
@@ -75,8 +88,6 @@ fun QuotesScreen(all: List<BookQuotes>, onOpen: (bookId: Long, offset: Int) -> U
 
 @Composable
 private fun BookHeader(group: BookQuotes, first: Boolean) {
-    val context = LocalContext.current
-    val noteLabel = stringResource(R.string.note)
     Column {
         if (!first) HorizontalDivider(Modifier.padding(top = 12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -86,7 +97,32 @@ private fun BookHeader(group: BookQuotes, first: Boolean) {
                 group.book.authors?.let { Text(it, color = muted, style = MaterialTheme.typography.bodySmall) }
                 if (!group.here) Text(stringResource(R.string.quotes_book_gone), color = muted, style = MaterialTheme.typography.bodySmall)
             }
-            MenuButton(R.drawable.ic_share, R.string.quotes_share, { share(context, quotesAsText(group, noteLabel)) })
+            ExportButton(listOf(group), group.book.title)
+        }
+    }
+}
+
+/** Hands the quotes of [groups] to another app or saves them. [title] is null for several books. */
+@Composable
+private fun ExportButton(groups: List<BookQuotes>, title: String?) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val words = ExportWords(stringResource(R.string.note), QuoteColor.entries.associateWith { stringResource(it.label) }, stringResource(R.string.language))
+    var choosing by remember { mutableStateOf(false) }
+    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MARKDOWN)) { target ->
+        if (target != null) scope.launch {
+            val saved = writeExport(context, target, quotesAsMarkdown(groups, words))
+            Toast.makeText(context, if (saved) R.string.quotes_saved else R.string.quotes_not_saved, Toast.LENGTH_LONG).show()
+        }
+    }
+    Box {
+        MenuButton(R.drawable.ic_share, if (title == null) R.string.quotes_share_all else R.string.quotes_share, { choosing = true })
+        DropdownMenu(choosing, onDismissRequest = { choosing = false }) {
+            @Composable
+            fun Choice(@StringRes name: Int, action: () -> Unit) = DropdownMenuItem(text = { Text(stringResource(name)) }, onClick = { choosing = false; action() })
+            Choice(R.string.quotes_as_text) { share(context, groups.joinToString("\n\n\n") { quotesAsText(it, words.note) }) }
+            Choice(R.string.quotes_as_file) { scope.launch { shareFile(context, R.string.quotes_not_shared) { exportFile(it, title, quotesAsMarkdown(groups, words)) } } }
+            Choice(R.string.quotes_save) { saver.launch(exportName(title)) }
         }
     }
 }

@@ -6,6 +6,7 @@ import io.github.granuch.tomesmith.data.LibraryBook
 import io.github.granuch.tomesmith.data.QuoteColor
 import io.github.granuch.tomesmith.data.QuoteEntity
 import org.junit.Assert.assertEquals
+import java.time.ZoneOffset
 import org.junit.Test
 
 class QuotesTest {
@@ -44,6 +45,62 @@ class QuotesTest {
         assertEquals(listOf(5, 8), found(" road "))
         assertEquals(listOf(7), found("words", QuoteColor.RED))
         assertEquals("Not all of the words are there", emptyList<Int>(), found("road two"))
+    }
+
+    private val words = ExportWords("Note", mapOf(QuoteColor.BLUE to "Blue", QuoteColor.RED to "Red"), "en", ZoneOffset.UTC)
+
+    @Test fun markdownHasEverythingThatIsKnownAboutAQuote() {
+        val first = quote(1, 25, "Read again.\nSoon.").copy(text = "One.\nTwo.", color = QuoteColor.RED)
+        val groups = listOf(
+            BookQuotes(book(1, "The Road", "A. Example").copy(length = 100), listOf(first, quote(1, 50, time = 86_400_000)), here = true),
+            BookQuotes(book(2, "Two", null), listOf(quote(2, 7)), here = false),
+        )
+        assertEquals(
+            """
+            # The Road
+
+            A. Example
+
+            > One.
+            >
+            > Two.
+
+            **Note:** Read again.
+
+            Soon.
+
+            *Red, 25%, 1 January 1970*
+
+            > words 50
+
+            *Blue, 50%, 2 January 1970*
+
+            # Two
+
+            > words 7
+
+            *Blue, 1 January 1970*
+
+            """.trimIndent(),
+            quotesAsMarkdown(groups, words),
+        )
+    }
+
+    @Test fun wordsThatLookLikeMarkdownStayWords() {
+        fun line(text: String) = quotesAsMarkdown(listOf(BookQuotes(book(1, "T", null), listOf(quote(1, 1).copy(text = text)), here = true)), words).lines()[2]
+        assertEquals("> \\*Stars\\*, \\_lines\\_, \\[links\\], \\<b\\> and \\#tags", line("*Stars*, _lines_, [links], <b> and #tags"))
+        assertEquals("> 5\\$ or 6\\$, \\==no mark\\==, a\\\\b, \\&amp;", line("5$ or 6$, ==no mark==, a\\b, &amp;"))
+        assertEquals("> 12\\. Not a list", line("12. Not a list"))
+        assertEquals("> \\- Nor this", line("- Nor this"))
+        assertEquals("> In 1984. Fish & chips - 3.5", line("In 1984. Fish & chips - 3.5"))
+    }
+
+    @Test fun aFileCanAlwaysHaveItsName() {
+        assertEquals("What Now.md", exportName(" What: \"Now?\"."))
+        assertEquals("Quotes.md", exportName(null))
+        assertEquals("Quotes.md", exportName("../"))
+        assertEquals("Степь.md", exportName("Степь"))
+        assertEquals(83, exportName("a".repeat(300)).length)
     }
 
     @Test fun otherAppsGetPlainText() {
