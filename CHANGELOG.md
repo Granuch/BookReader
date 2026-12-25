@@ -8,6 +8,7 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 - Four more settings for the text: the space between paragraphs, the indent of their first line, thicker letters, and the space between letters. Thicker letters work with every font, also with a font file of your own.
 - Warmer light for the evening: a setting that takes the blue out of the page, in PDF and comics too. Black stays black.
 - The page can be darker than the phone allows. Go on sliding down along the left edge when the brightness is at 0%.
+- Keep the screen upright or sideways while a book is open, whatever the phone does. The switch is in the text settings and holds the screen as it is at that moment.
 
 ## [0.8.1] - 2026-12-25
 

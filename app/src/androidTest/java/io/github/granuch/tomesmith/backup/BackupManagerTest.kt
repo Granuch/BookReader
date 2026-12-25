@@ -24,6 +24,7 @@ import io.github.granuch.tomesmith.settings.AppTheme
 import io.github.granuch.tomesmith.settings.BookOrder
 import io.github.granuch.tomesmith.settings.LibraryGroup
 import io.github.granuch.tomesmith.settings.LibraryView
+import io.github.granuch.tomesmith.settings.PageRotation
 import io.github.granuch.tomesmith.settings.SettingsStore
 import io.github.granuch.tomesmith.settings.TextSettings
 import java.io.ByteArrayOutputStream
@@ -125,7 +126,7 @@ class BackupManagerTest {
     @Test fun everythingReturnsFromABackup() = runBlocking {
         read("a", minutes = 30)
         settings.setTheme(AppTheme.DARK)
-        settings.updateText { it.copy(size = 27, paragraphGap = 40, indent = 50, thickness = 2, letterSpacing = 3, warmth = 4) }
+        settings.updateText { it.copy(size = 27, paragraphGap = 40, indent = 50, thickness = 2, letterSpacing = 3, warmth = 4, rotation = PageRotation.SIDEWAYS) }
         settings.updateLibrary { LibraryView(LibraryGroup.SERIES, BookOrder.TITLE, list = true) }
         work { chooseFolder("folder") }
         assertEquals(BackupState.IDLE, manager.state.value)
@@ -144,7 +145,7 @@ class BackupManagerTest {
         manager.restore(prepared)
 
         assertEquals(AppTheme.DARK, settings.theme.first())
-        assertEquals(TextSettings(size = 27, paragraphGap = 40, indent = 50, thickness = 2, letterSpacing = 3, warmth = 4), settings.text.first())
+        assertEquals(TextSettings(size = 27, paragraphGap = 40, indent = 50, thickness = 2, letterSpacing = 3, warmth = 4, rotation = PageRotation.SIDEWAYS), settings.text.first())
         assertEquals(LibraryView(LibraryGroup.SERIES, BookOrder.TITLE, list = true), settings.library.first())
         val restored = AppDatabase.open(context, pending.path)
         assertEquals(30 * 60_000L, restored.reading().summary().readMs)
