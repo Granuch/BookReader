@@ -26,7 +26,7 @@ Android 13 or later
 <tr><td><b>Reads</b></td><td>FB2, FB2.ZIP, EPUB, PDF, TXT, and comics in CBZ, a manga from right to left</td></tr>
 <tr><td><b>Makes PDF readable</b></td><td>The empty margins are cut off, pages turn or scroll, and the whole book can be searched. The table of contents, links, quotes and files with a password work too</td></tr>
 <tr><td><b>Keeps order</b></td><td>Authors, genres, status and shelves of your own. Series with a page for each and the next volume one tap away. Favorites with a star. Wrong titles, authors and covers can be corrected without changing the file, also with the help of an open catalogue</td></tr>
-<tr><td><b>Feels like a book</b></td><td>Fonts, spacing, margins and four page colors. The number of the page and of all pages below the text. Footnotes open over the page, one tap leads back after a jump, and pictures open on the whole screen</td></tr>
+<tr><td><b>Feels like a book</b></td><td>Fonts, spacing, margins and four page colors, for all books or for one. Warmer light in the evening. Pages turn by themselves at your own speed when you like. The number of the page and of all pages below the text. Footnotes open over the page, one tap leads back after a jump, and pictures open on the whole screen</td></tr>
 <tr><td><b>Remembers</b></td><td>Bookmarks, quotes and your own notes. Words can be looked up in the dictionary on your phone</td></tr>
 <tr><td><b>Counts honestly</b></td><td>Time by day, week, month and year, your speed, a calendar, when you will probably finish, and what you have finished. No goals and no streaks</td></tr>
 <tr><td><b>Gets books easily</b></td><td>From a folder, from other apps, or from any browser in the same Wi-Fi</td></tr>

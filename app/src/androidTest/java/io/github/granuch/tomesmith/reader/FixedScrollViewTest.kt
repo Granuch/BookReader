@@ -101,6 +101,28 @@ class FixedScrollViewTest {
         return last
     }
 
+    @Test fun pagesThatFlowAreReportedOneByOneUntilTheEnd() {
+        open(pdf(*Array(8) { 300 to 200 }))
+        assertTrue(view.canFlow)
+        assertEquals("One page", view.width * 2 / 3f, view.flowHeight, 3f)
+        var going = true
+        var steps = 0
+        while (going) {
+            main {
+                going = view.flow(view.flowHeight / 30)
+                if (++steps % 10 == 0) view.tellPlace()
+            }
+            Thread.sleep(8)
+            check(steps < 2_000) { "The end was never reached" }
+        }
+        main { view.tellPlace() }
+        rest()
+        val pages = shown.filter { it.second }.map { it.first }
+        assertEquals("Forward only", pages.sorted().distinct(), pages)
+        assertEquals(7, pages.last())
+        assertEquals("Arriving is not going on", 0, ends)
+    }
+
     @Test fun pagesFollowEachOther() {
         open(pdf(*Array(8) { 300 to 200 }))
         repeat(20) { if (squares().size < 4) Thread.sleep(200) }

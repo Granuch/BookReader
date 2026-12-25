@@ -203,6 +203,23 @@ class FixedScrollView(context: Context) : FixedView(context) {
         postInvalidateOnAnimation()
     }
 
+    override val canFlow get() = true
+
+    override val flowHeight get() = bottom(reported, placeOf(reported)) - top(reported, placeOf(reported))
+
+    private fun placeOf(page: Int) = shown().find { it.first == page }?.second ?: place
+
+    override fun flow(distance: Float): Boolean {
+        if (touching || !scroller.isFinished || book == null || width == 0) return true
+        if (isAtEnd) return false
+        moveBy(0f, -distance)
+        return true
+    }
+
+    override fun tellPlace() {
+        if (!touching) rest()
+    }
+
     private fun startScroller() {
         scrolledX = 0
         scrolledY = 0
