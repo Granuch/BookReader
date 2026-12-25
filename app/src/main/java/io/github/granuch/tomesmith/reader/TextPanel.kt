@@ -110,6 +110,14 @@ fun TextPanel(
                         onChange { it.copy(lineHeight = it.lineHeight + 10 * step) }
                     }
                     Stepper(R.string.text_margins, text.margin.toString(), text.margin, TextSettings.MARGINS) { step -> onChange { it.copy(margin = it.margin + 4 * step) } }
+                    Stepper(R.string.text_paragraph_gap, "%.1f".format(text.paragraphGap / 100f), text.paragraphGap, TextSettings.PARAGRAPH_GAPS) { step ->
+                        onChange { it.copy(paragraphGap = it.paragraphGap + 10 * step) }
+                    }
+                    Stepper(R.string.text_indent, "%.1f".format(text.indent / 100f), text.indent, TextSettings.INDENTS) { step -> onChange { it.copy(indent = it.indent + 50 * step) } }
+                    Stepper(R.string.text_thickness, text.thickness.toString(), text.thickness, TextSettings.THICKNESSES) { step -> onChange { it.copy(thickness = it.thickness + step) } }
+                    Stepper(R.string.text_letter_spacing, text.letterSpacing.toString(), text.letterSpacing, TextSettings.LETTER_SPACINGS) { step ->
+                        onChange { it.copy(letterSpacing = it.letterSpacing + step) }
+                    }
                     Toggle(R.string.text_justify, text.justify) { on -> onChange { it.copy(justify = on) } }
                     Toggle(R.string.text_hyphens, text.hyphens) { on -> onChange { it.copy(hyphens = on) } }
                     Toggle(R.string.text_scroll, text.scroll) { on -> onChange { it.copy(scroll = on) } }

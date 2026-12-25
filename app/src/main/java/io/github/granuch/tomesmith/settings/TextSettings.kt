@@ -27,6 +27,13 @@ data class TextSettings(
     /** In percent of the font size. */
     val lineHeight: Int = 150,
     val margin: Int = 24,
+    /** The space between two paragraphs and before the first line of one, in percent of the font size. */
+    val paragraphGap: Int = 0,
+    val indent: Int = 150,
+    /** How much thicker the letters are than the font draws them, in steps. */
+    val thickness: Int = 0,
+    /** Additional space between letters, in hundredths of the font size. */
+    val letterSpacing: Int = 0,
     val justify: Boolean = true,
     val hyphens: Boolean = true,
     val theme: PageTheme = PageTheme.APP,
@@ -46,11 +53,19 @@ data class TextSettings(
         size = size.coerceIn(SIZES),
         lineHeight = lineHeight.coerceIn(LINE_HEIGHTS),
         margin = margin.coerceIn(MARGINS),
+        paragraphGap = paragraphGap.coerceIn(PARAGRAPH_GAPS),
+        indent = indent.coerceIn(INDENTS),
+        thickness = thickness.coerceIn(THICKNESSES),
+        letterSpacing = letterSpacing.coerceIn(LETTER_SPACINGS),
     )
 
     companion object {
         val SIZES = 12..40
         val LINE_HEIGHTS = 100..220
         val MARGINS = 8..64
+        val PARAGRAPH_GAPS = 0..150
+        val INDENTS = 0..300
+        val THICKNESSES = 0..5
+        val LETTER_SPACINGS = 0..10
     }
 }
