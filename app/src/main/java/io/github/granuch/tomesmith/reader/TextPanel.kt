@@ -76,6 +76,9 @@ fun TextPanel(
     onDirection: (ReadingDirection) -> Unit,
     ownFont: File?,
     @StringRes fontError: Int?,
+    /** Whether changes are meant for this book only. */
+    own: Boolean,
+    onOwn: (Boolean) -> Unit,
     onChange: ((TextSettings) -> TextSettings) -> Unit,
     onChooseFont: () -> Unit,
     brightness: BrightnessControl,
@@ -107,6 +110,7 @@ fun TextPanel(
             HorizontalDivider()
             Column(Modifier.padding(horizontal = 20.dp)) {
                 Spacer(Modifier.height(6.dp))
+                Toggle(R.string.text_own, own, onOwn)
                 if (hasText) {
                     Stepper(R.string.text_size, text.size.toString(), text.size, TextSettings.SIZES) { step -> onChange { it.copy(size = it.size + step) } }
                     Stepper(R.string.text_lines, "%.1f".format(text.lineHeight / 100f), text.lineHeight, TextSettings.LINE_HEIGHTS) { step ->

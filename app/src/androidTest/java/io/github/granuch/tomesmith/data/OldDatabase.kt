@@ -46,6 +46,7 @@ object OldDatabase {
                 // The second book was read to its end.
                 connection.execSQL("INSERT INTO reading_position (bookId, charOffset, bookLength, updatedAt) VALUES (8, 0, 60, 3)")
             }
+            if (version >= 14) connection.execSQL("INSERT INTO book_finish (id, bookId, finishedAt, zone) VALUES (1, 8, 2500, 'UTC')")
             if (version >= 3) {
                 connection.execSQL("INSERT INTO shelf (id, name) VALUES (5, 'Дача')")
                 connection.execSQL("INSERT INTO shelf_book (shelfId, bookId) VALUES (5, 7)")

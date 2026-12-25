@@ -11,6 +11,10 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 - Keep the screen upright or sideways while a book is open, whatever the phone does. The switch is in the text settings and holds the screen as it is at that moment.
 - Go to the previous and the next chapter with the arrows beside its name in the menu. The number of the page is shown there too, also while you move the slider.
 - After “Back to 12%” you can go forward again to the place that you have just left.
+- Text settings for one book: switch on “Only for this book”, and what you change then stays with this book. Everything else still follows the settings for all books.
+
+### Good to know
+- This version changes the database. An older version cannot be installed over it.
 
 ## [0.8.1] - 2026-12-25
 

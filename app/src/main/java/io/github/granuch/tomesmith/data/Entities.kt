@@ -1,5 +1,6 @@
 package io.github.granuch.tomesmith.data
 
+import androidx.room3.Embedded
 import androidx.room3.Entity
 import androidx.room3.ForeignKey
 import androidx.room3.Index
@@ -7,6 +8,7 @@ import androidx.room3.PrimaryKey
 import io.github.granuch.tomesmith.book.BookError
 import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.book.ReadingDirection
+import io.github.granuch.tomesmith.settings.BookText
 import io.github.granuch.tomesmith.book.TextEncoding
 
 enum class BookStatus { PLANNED, READING, FINISHED, DROPPED }
@@ -83,6 +85,13 @@ data class BookEncodingEntity(@PrimaryKey val bookId: Long, val encoding: TextEn
     foreignKeys = [ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["bookId"])],
 )
 data class BookDirectionEntity(@PrimaryKey val bookId: Long, val direction: ReadingDirection)
+
+/** The look that the user has chosen for this book only. A row without any value means that nothing was changed yet. */
+@Entity(
+    tableName = "book_text",
+    foreignKeys = [ForeignKey(entity = BookEntity::class, parentColumns = ["id"], childColumns = ["bookId"])],
+)
+data class BookTextEntity(@PrimaryKey val bookId: Long, @Embedded val text: BookText)
 
 /** An older version of a book that the user wants to keep. */
 @Entity(
