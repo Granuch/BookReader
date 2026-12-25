@@ -157,6 +157,17 @@ class FixedPagerViewTest {
         nothing()
     }
 
+    /** The page is there at once, but nobody has gone on from it yet. */
+    @Test fun arrivingAtTheLastPageWithoutSlidingIsNotTheEnd() {
+        open(book.pageCount - 2, PagesLook(Color.WHITE, Color.BLACK, false))
+        touch(0.8f to 0.5f, 0.2f to 0.5f)
+        assertEquals(book.pageCount - 1 to true, next())
+        main { assertEquals(0, ends) }
+        touch(0.8f to 0.5f, 0.2f to 0.5f)
+        main { assertEquals(1, ends) }
+        nothing()
+    }
+
     @Test fun aSwipeRightAfterATapIsNoDoubleTap() {
         open()
         touch(0.85f to 0.5f)
@@ -446,6 +457,30 @@ class FixedPagerViewTest {
         assertEquals(0, centerTaps)
         touch(spot(290f, 200f))
         assertEquals(1 to true, next())
+    }
+
+    /** The page stands still when the tap is complete, but it was moving when the finger came. */
+    @Test fun aTapOnAMovingPageFollowsNoLink() {
+        book.close()
+        file.writeBytes(linkedPdf())
+        book = PdfBook(file)
+        val followed = LinkedBlockingQueue<PageLink>()
+        open(1)
+        main { pager.onLink = { followed += it } }
+        Thread.sleep(300)
+        main { pager.turn(-1) }
+        Thread.sleep(150)
+        touch(spot(150f, 90f))
+        assertEquals(0 to true, next())
+        assertEquals("In the middle", null, followed.poll(1, TimeUnit.SECONDS))
+        assertEquals(1, centerTaps)
+        main { pager.goTo(1) }
+        assertEquals(1 to false, next())
+        main { pager.turn(-1) }
+        Thread.sleep(150)
+        touch(spot(250f, 50f), spot(250f, 50f), wait = 45)
+        assertEquals("At the side", listOf(0, 1), List(2) { next().first })
+        assertEquals(null, followed.poll())
     }
 
     /** Opens a PDF with [pages] of text and waits for it to be drawn. */

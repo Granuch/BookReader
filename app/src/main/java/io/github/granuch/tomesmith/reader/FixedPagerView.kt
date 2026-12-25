@@ -389,8 +389,10 @@ class FixedPagerView(context: Context) : FixedView(context) {
             pulled > 0 && (speed > flingSpeed || pulled > width * 0.35f && speed > -flingSpeed) -> -nextSide
             else -> 0
         }
-        slideTo(if (canTurn(step)) step else 0, if (follows(shift)) speed else speed / GIVE)
-        if (step > 0 && isAtEnd) onEnd()
+        val turns = canTurn(step)
+        slideTo(if (turns) step else 0, if (follows(shift)) speed else speed / GIVE)
+        // Without sliding the last page is already there now, but arriving at it is not going on from it.
+        if (step > 0 && !turns && isAtEnd) onEnd()
     }
 
     override fun fling(speedX: Float, speedY: Float) {

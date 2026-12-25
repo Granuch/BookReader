@@ -581,6 +581,7 @@ abstract class FixedView(context: Context) : View(context), Pager {
     }
 
     private fun linkAt(x: Float, y: Float): PageLink? {
+        if (passing) return null
         val (page, place) = pageAt(y) ?: return null
         val links = pages[page]?.links?.takeIf { it.isNotEmpty() } ?: return null
         val at = lettersOn(page, place)
@@ -589,6 +590,7 @@ abstract class FixedView(context: Context) : View(context), Pager {
 
     /** The shortest quote at this place, because of several that share a word it could not be reached otherwise. */
     private fun quoteAt(x: Float, y: Float): Long? {
+        if (passing) return null
         val (page, place) = pageAt(y) ?: return null
         val at = lettersOn(page, place)
         val letter = texts[page]?.letters?.letterUnder((x - at.x) / at.scale, (y - at.y) / at.scale) ?: return null
@@ -628,6 +630,9 @@ abstract class FixedView(context: Context) : View(context), Pager {
     /** The finger has only stopped the pages. */
     private var stopped = false
 
+    /** The page was moving to the side when the finger came, so the finger was not meant for a link or a quote. */
+    private var passing = false
+
     /** Changes whenever a finger comes or goes. */
     private var touches = 0
     private var drag = Drag.NONE
@@ -642,6 +647,7 @@ abstract class FixedView(context: Context) : View(context), Pager {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             stopped = isRolling
             caught()
+            passing = shown().isEmpty()
             decided = false
             downX = event.x
             downY = event.y
