@@ -108,6 +108,7 @@ fun ReaderScreen(
     onRead: (Page, Boolean) -> Unit,
     onJump: (Int) -> Unit,
     onJumpBack: () -> Int?,
+    onJumpForward: () -> Int?,
     onFailure: () -> Unit,
     onPassword: (String) -> Unit,
     onText: ((TextSettings) -> TextSettings) -> Unit,
@@ -123,7 +124,7 @@ fun ReaderScreen(
         ReaderState.Loading -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         is ReaderState.Failed -> Failure(state, onBack)
         is ReaderState.Locked -> PasswordScreen(state, onPassword, onBack)
-        is ReaderState.Ready -> OpenedBook(state, place, speed, look, direction, fontError, fonts, onPage, onRest, onRead, onJump, onJumpBack, onFailure, onText, onBrightness, onDirection, onChooseFont, notes, actions, end, onBack)
+        is ReaderState.Ready -> OpenedBook(state, place, speed, look, direction, fontError, fonts, onPage, onRest, onRead, onJump, onJumpBack, onJumpForward, onFailure, onText, onBrightness, onDirection, onChooseFont, notes, actions, end, onBack)
     }
 }
 
@@ -160,6 +161,7 @@ private fun OpenedBook(
     onRead: (Page, Boolean) -> Unit,
     onJump: (Int) -> Unit,
     onJumpBack: () -> Int?,
+    onJumpForward: () -> Int?,
     onFailure: () -> Unit,
     onText: ((TextSettings) -> TextSettings) -> Unit,
     onBrightness: (Float?) -> Unit,
@@ -203,6 +205,7 @@ private fun OpenedBook(
         pager?.goTo(offset)
     }
     val jumpBack: () -> Unit = { onJumpBack()?.let { pager?.goTo(it) } }
+    val jumpForward: () -> Unit = { onJumpForward()?.let { pager?.goTo(it) } }
     val selectHit: (Int) -> Unit = { i ->
         found?.hits?.getOrNull(i)?.let {
             chosenHit = i
@@ -495,9 +498,11 @@ private fun OpenedBook(
                 MenuBottom(
                     state = state,
                     place = place,
+                    number = number,
                     rightToLeft = rightToLeft,
                     onJump = jump,
                     onJumpBack = jumpBack,
+                    onJumpForward = jumpForward,
                     onContents = { overlay = Overlay.CONTENTS },
                     onNotes = { overlay = Overlay.NOTES },
                     onPage = { overlay = Overlay.GO_TO },

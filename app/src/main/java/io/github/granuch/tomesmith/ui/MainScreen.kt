@@ -360,6 +360,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             onRead = model::onRead,
                             onJump = model::jump,
                             onJumpBack = model::jumpBack,
+                            onJumpForward = model::jumpForward,
                             onFailure = model::onFailure,
                             onPassword = model::unlock,
                             onText = lookModel::change,

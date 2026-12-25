@@ -38,13 +38,13 @@ class ReadingLogicTest {
 
     @Test fun oneStepLeadsBackFromSeveralJumpsInARow() {
         val jumps = JumpHistory()
-        assertNull(jumps.back())
+        assertNull(jumps.back(from = 0))
         jumps.jumped(from = 100)
         jumps.jumped(from = 5_000)
         jumps.jumped(from = 9_000)
         assertEquals(listOf(100), jumps.places)
-        assertEquals(100, jumps.back())
-        assertNull(jumps.back())
+        assertEquals(100, jumps.back(from = 0))
+        assertNull(jumps.back(from = 0))
     }
 
     @Test fun aPlaceWhereReadingWentOnIsRememberedToo() {
@@ -52,11 +52,58 @@ class ReadingLogicTest {
         jumps.jumped(from = 100)
         jumps.turned()
         jumps.jumped(from = 5_000)
-        assertEquals(5_000, jumps.back())
+        assertEquals(5_000, jumps.back(from = 0))
         // From here a new jump does not forget this place.
         jumps.jumped(from = 5_000)
-        assertEquals(5_000, jumps.back())
-        assertEquals(100, jumps.back())
+        assertEquals(5_000, jumps.back(from = 0))
+        assertEquals(100, jumps.back(from = 0))
+    }
+
+    @Test fun goingBackCanBeTakenBack() {
+        val jumps = JumpHistory()
+        assertNull(jumps.forward(from = 7))
+        jumps.jumped(from = 100)
+        jumps.turned()
+        jumps.jumped(from = 5_000)
+        assertEquals(5_000, jumps.back(from = 9_000))
+        assertEquals(100, jumps.back(from = 5_000))
+        assertEquals(listOf(9_000, 5_000), jumps.ahead)
+        assertEquals(5_000, jumps.forward(from = 100))
+        assertEquals(9_000, jumps.forward(from = 5_000))
+        assertNull(jumps.forward(from = 9_000))
+        assertEquals("The way back is there again", listOf(100, 5_000), jumps.places)
+        // It survives when Android stops the app.
+        jumps.back(from = 9_000)
+        val again = JumpHistory(jumps.places, jumps.turns, jumps.ahead)
+        assertEquals(9_000, again.forward(from = 5_000))
+    }
+
+    @Test fun whoeverReadsOnOrJumpsDoesNotGoForwardAnyMore() {
+        val jumps = JumpHistory()
+        jumps.jumped(from = 100)
+        jumps.back(from = 5_000)
+        repeat(3) { jumps.turned() }
+        assertEquals("Only a few pages", listOf(5_000), jumps.ahead)
+        repeat(3) { jumps.turned() }
+        assertEquals(emptyList<Int>(), jumps.ahead)
+        jumps.jumped(from = 200)
+        jumps.back(from = 5_000)
+        jumps.jumped(from = 200)
+        assertEquals(emptyList<Int>(), jumps.ahead)
+    }
+
+    @Test fun chaptersAreReachedOneByOne() {
+        val list = chapters(1_000 to 0, 3_000 to 0, 3_100 to 1, 6_000 to 0)
+        fun at(offset: Int, page: Page?) = Place(offset, page).let { chapterBefore(list, it) to chapterAfter(list, it, 9_000) }
+        assertEquals("In the middle: first to the beginning of this one", 1_000 to 3_000, at(2_000, Page(2_000, 2_500)))
+        assertEquals("At its beginning: to the one before", 0 to 3_000, at(1_000, Page(1_000, 1_500)))
+        assertEquals("What is on the page already is not the next one", 1_000 to 6_000, at(3_000, Page(3_000, 3_500)))
+        assertEquals(null to 1_000, at(0, Page(0, 500)))
+        assertEquals(3_100 to null, at(6_000, Page(6_000, 6_500)))
+        // Right after a jump the page is still the one that was left.
+        assertEquals(0 to 3_000, at(1_000, Page(7_000, 7_500)))
+        assertEquals(0 to 3_000, at(1_000, null))
+        assertEquals(null to null, Place(0, Page(0, 10)).let { chapterBefore(emptyList(), it) to chapterAfter(emptyList(), it, 10) })
     }
 
     @Test fun theWayBackIsOfferedOnlyForAFewPages() {
