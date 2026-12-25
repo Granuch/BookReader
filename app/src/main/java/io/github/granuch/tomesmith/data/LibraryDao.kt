@@ -153,7 +153,7 @@ interface LibraryDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun keepVersions(versions: List<VersionKeptEntity>)
 
-    /** Puts the book [to] on the shelves of [from] and gives it the corrections and the direction, unless it has its own. */
+    /** Puts the book [to] on the shelves of [from] and gives it the corrections, the direction and the look, unless it has its own. */
     @Transaction
     suspend fun inherit(from: Long, to: Long) {
         inheritShelves(from, to)
@@ -162,6 +162,7 @@ interface LibraryDao {
         inheritCover(from, to)
         inheritLeftAsIs(from, to)
         moveFinishes(from, to)
+        if (bookText(to) == null) bookText(from)?.let { saveBookText(it.copy(bookId = to)) }
         if (correction(to) == null) correction(from)?.let { saveCorrection(it.copy(bookId = to)) }
     }
 
@@ -236,6 +237,19 @@ interface LibraryDao {
 
     @Query("INSERT OR IGNORE INTO book_direction (bookId, direction) SELECT :to, direction FROM book_direction WHERE bookId = :from")
     suspend fun inheritDirection(from: Long, to: Long)
+
+    /** Null while the book looks like all others. */
+    @Query("SELECT * FROM book_text WHERE bookId = :bookId")
+    fun bookTextChanges(bookId: Long): Flow<BookTextEntity?>
+
+    @Query("SELECT * FROM book_text WHERE bookId = :bookId")
+    suspend fun bookText(bookId: Long): BookTextEntity?
+
+    @Upsert
+    suspend fun saveBookText(text: BookTextEntity)
+
+    @Query("DELETE FROM book_text WHERE bookId = :bookId")
+    suspend fun removeBookText(bookId: Long)
 
     @Query("SELECT * FROM shelf")
     fun shelves(): Flow<List<ShelfEntity>>

@@ -6,6 +6,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.granuch.tomesmith.book.ReadingDirection
 import io.github.granuch.tomesmith.book.TextEncoding
+import io.github.granuch.tomesmith.settings.BookText
+import io.github.granuch.tomesmith.settings.PageRotation
+import io.github.granuch.tomesmith.settings.PageTheme
+import io.github.granuch.tomesmith.settings.TextFont
 import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -31,6 +35,30 @@ class MigrationTest {
         OldDatabase.check(database)
         database.library().saveCorrection(BookCorrectionEntity(7, title = "Степь. История одной поездки"))
         assertEquals("Степь. История одной поездки", database.library().books().first().single().title)
+        database.close()
+    }
+
+    @Test fun theFourteenthVersionKeepsTheDaysAndLearnsTheLookOfABook() = runBlocking {
+        val file = File(directory, "library.db")
+        OldDatabase.create(file, version = 14)
+        val database = AppDatabase.open(context, file.path)
+        val library = database.library()
+        assertEquals(listOf(BookFinishEntity(1, 8, 2500, "UTC")), database.reading().finishes().first())
+        assertEquals("Every book looks like before", null, library.bookText(7))
+        val look = BookText(font = TextFont.PT_SANS, size = 25, justify = false, theme = PageTheme.BLACK, rotation = PageRotation.SIDEWAYS)
+        library.saveBookText(BookTextEntity(7, look))
+        assertEquals(BookTextEntity(7, look), library.bookText(7))
+        // Nothing was changed yet, but changes are meant for this book.
+        library.saveBookText(BookTextEntity(8, BookText()))
+        library.inherit(from = 7, to = 8)
+        assertEquals("What a book has already is not replaced", BookTextEntity(8, BookText()), library.bookText(8))
+        library.removeBookText(8)
+        library.inherit(from = 7, to = 8)
+        assertEquals("A new version of the book takes it over", BookTextEntity(8, look), library.bookText(8))
+        library.removeFavorite(7)
+        library.removeOwnCover(7)
+        library.removeCorrection(7)
+        OldDatabase.check(database, shelves = "5")
         database.close()
     }
 

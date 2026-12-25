@@ -112,6 +112,7 @@ fun ReaderScreen(
     onFailure: () -> Unit,
     onPassword: (String) -> Unit,
     onText: ((TextSettings) -> TextSettings) -> Unit,
+    onOwnText: (Boolean) -> Unit,
     onBrightness: (Float?) -> Unit,
     onDirection: (ReadingDirection) -> Unit,
     onChooseFont: () -> Unit,
@@ -124,7 +125,7 @@ fun ReaderScreen(
         ReaderState.Loading -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         is ReaderState.Failed -> Failure(state, onBack)
         is ReaderState.Locked -> PasswordScreen(state, onPassword, onBack)
-        is ReaderState.Ready -> OpenedBook(state, place, speed, look, direction, fontError, fonts, onPage, onRest, onRead, onJump, onJumpBack, onJumpForward, onFailure, onText, onBrightness, onDirection, onChooseFont, notes, actions, end, onBack)
+        is ReaderState.Ready -> OpenedBook(state, place, speed, look, direction, fontError, fonts, onPage, onRest, onRead, onJump, onJumpBack, onJumpForward, onFailure, onText, onOwnText, onBrightness, onDirection, onChooseFont, notes, actions, end, onBack)
     }
 }
 
@@ -164,6 +165,7 @@ private fun OpenedBook(
     onJumpForward: () -> Int?,
     onFailure: () -> Unit,
     onText: ((TextSettings) -> TextSettings) -> Unit,
+    onOwnText: (Boolean) -> Unit,
     onBrightness: (Float?) -> Unit,
     onDirection: (ReadingDirection) -> Unit,
     onChooseFont: () -> Unit,
@@ -525,7 +527,7 @@ private fun OpenedBook(
                 },
                 onClose = { overlay = Overlay.NONE },
             )
-            Overlay.TEXT -> TextPanel(text, rightToLeft.takeIf { state.book.pages != null }, state.book.pages?.isArt == false, onDirection, ownFont, fontError, onText, onChooseFont, brightness, Modifier.align(Alignment.BottomCenter))
+            Overlay.TEXT -> TextPanel(text, rightToLeft.takeIf { state.book.pages != null }, state.book.pages?.isArt == false, onDirection, ownFont, fontError, look.own, onOwnText, onText, onChooseFont, brightness, Modifier.align(Alignment.BottomCenter))
         }
         lightFilter(text.warmth, brightness.level)?.let { LightFilter(it, Modifier.matchParentSize()) }
         // Far enough from the edge that the finger does not cover it, and above the filter: it shows the way back from the dark.

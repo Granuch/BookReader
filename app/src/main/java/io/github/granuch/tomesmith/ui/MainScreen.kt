@@ -338,7 +338,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     val place by model.place.collectAsStateWithLifecycle()
                     val speed by model.speed.collectAsStateWithLifecycle()
                     val direction by model.direction.collectAsStateWithLifecycle()
-                    val lookModel = viewModel { TextViewModel(container.settings, container.fonts) }
+                    val lookModel = viewModel { TextViewModel(route.bookId, container.settings, container.library, container.fonts) }
                     val look by lookModel.look.collectAsStateWithLifecycle()
                     val fontError by lookModel.fontError.collectAsStateWithLifecycle()
                     val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file: Uri? ->
@@ -364,6 +364,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             onFailure = model::onFailure,
                             onPassword = model::unlock,
                             onText = lookModel::change,
+                            onOwnText = lookModel::setOwn,
                             onBrightness = lookModel::setBrightness,
                             onDirection = model::setDirection,
                             // Many file managers do not know the type of a font, so every file is offered.
