@@ -161,13 +161,20 @@ class BackupManager(
         val time = now()
         val name = backupName(time, ZoneId.systemDefault(), beforeRestore)
         val local = temporary("backup.zip")
+        val saved: BackupFile
         try {
             archive.write(database, settings.export(), books.kept().mapTo(LinkedHashSet()) { it.ownHash }, time, local)
-            put(folder, local, name)
+            saved = put(folder, local, name)
         } finally {
             local.delete()
         }
         settings.setLastBackupAt(time)
+        // Without this every book would be copied once more, because its copy seems to be missing.
+        if (folder.list().none { it.documentId == saved.documentId }) {
+            Log.w(TAG, "The backup folder does not list the new backup")
+            if (books.kept().isEmpty()) return
+            throw BooksNotSavedException(IOException("Nobody can tell which books are saved"))
+        }
         // Not before a restore: the backup being restored could be the oldest one.
         if (!beforeRestore) {
             try {
@@ -191,12 +198,12 @@ class BackupManager(
     }
 
     /** Copies [file] into the folder. An interrupted copy keeps the unfinished name and is never taken for a whole one. */
-    private fun put(folder: BackupFolder, file: File, name: String) {
+    private fun put(folder: BackupFolder, file: File, name: String): BackupFile {
         val part = folder.create(name + UNFINISHED)
         folder.write(part).use { output -> file.inputStream().use { it.copyTo(output) } }
         val same = folder.read(part).use { saved -> saved.buffered().contentEquals(file) }
         if (!same) throw IOException("The copy was not written correctly")
-        folder.rename(part, name)
+        return folder.rename(part, name)
     }
 
     /** Every book that only the app has is copied once. One that fails does not keep the others from being saved. */

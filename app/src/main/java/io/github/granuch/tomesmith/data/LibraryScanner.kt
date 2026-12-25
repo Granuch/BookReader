@@ -30,8 +30,10 @@ class LibraryScanner(
         withContext(Dispatchers.IO) {
             // A scan that was killed leaves its temporary copy behind.
             temporary.deleteRecursively()
-            val found = folder.list().filter { isBook(it) }
+            val listed = folder.list()
+            val found = listed.filter { isBook(it) }
             val known = library.files().filter { !it.isOwn }.associateBy { it.documentId }
+            checkAnswer(folder, listed, known.keys)
             val outdated = indexer.outdated()
 
             // New files go first: a moved book then never disappears from the library in between.
@@ -49,6 +51,24 @@ class LibraryScanner(
             gone.chunked(500).forEach { library.removeFiles(it) }
             ScanResult(added, gone.size, failed)
         }
+    }
+
+    /**
+     * Android sometimes lists a folder as empty although nothing in it has changed, and reports no error. Taken for
+     * deleted files, that would hide the whole library. So a folder without anything never counts as an answer, and
+     * a file that is not listed but can still be opened proves that the list is not complete.
+     */
+    private fun checkAnswer(folder: BookFolder, listed: List<FolderFile>, known: Set<String>) {
+        if (listed.isEmpty() && known.isNotEmpty()) throw IOException("The folder is empty all of a sudden")
+        val missing = known - listed.mapTo(HashSet()) { it.documentId }
+        if (missing.any { opens(folder, it) }) throw IOException("The folder does not list every file")
+    }
+
+    private fun opens(folder: BookFolder, documentId: String): Boolean = try {
+        folder.open(documentId).close()
+        true
+    } catch (e: IOException) {
+        false
     }
 
     /** Until 0.8.0 a PDF with a password was no book. */

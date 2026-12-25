@@ -12,6 +12,7 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 - Share a quote as a picture, with the cover, the title and the author of the book, in the colors of the page.
 
 ### Safety
+- Books no longer disappear from the library when Android shows the folder as empty by mistake. Tomesmith says that the folder cannot be read right now and keeps showing your books. The backup folder is treated with the same care.
 - What you have read and marked goes into the main file of the database whenever you leave the app. Until now it could stay in a separate file for hours, and damage to that file would have cost all of it.
 
 ### Good to know
