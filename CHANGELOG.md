@@ -11,6 +11,9 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 - Share or save your quotes as a Markdown file, which Obsidian and many other apps for notes can read: those of one book, or everything that the list shows at the moment.
 - Share a quote as a picture, with the cover, the title and the author of the book, in the colors of the page.
 
+### Safety
+- What you have read and marked goes into the main file of the database whenever you leave the app. Until now it could stay in a separate file for hours, and damage to that file would have cost all of it.
+
 ### Good to know
 - This version changes the database. An older version cannot be installed over it.
 

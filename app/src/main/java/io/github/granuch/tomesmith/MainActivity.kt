@@ -27,6 +27,11 @@ class MainActivity : ComponentActivity() {
         (application as TomesmithApp).container.backups.backUpIfDue()
     }
 
+    override fun onStop() {
+        super.onStop()
+        (application as TomesmithApp).container.left()
+    }
+
     val volumeKeys = VolumeKeys()
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = volumeKeys.handle(event) || super.onKeyDown(keyCode, event)
