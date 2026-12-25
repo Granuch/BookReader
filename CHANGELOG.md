@@ -9,6 +9,8 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 - Warmer light for the evening: a setting that takes the blue out of the page, in PDF and comics too. Black stays black.
 - The page can be darker than the phone allows. Go on sliding down along the left edge when the brightness is at 0%.
 - Keep the screen upright or sideways while a book is open, whatever the phone does. The switch is in the text settings and holds the screen as it is at that moment.
+- Go to the previous and the next chapter with the arrows beside its name in the menu. The number of the page is shown there too, also while you move the slider.
+- After “Back to 12%” you can go forward again to the place that you have just left.
 
 ## [0.8.1] - 2026-12-25
 

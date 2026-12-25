@@ -81,7 +81,7 @@ class ReaderViewModel(
     }
 
     // Survives when Android stops the app in the background.
-    private val jumps = JumpHistory(saved.get<IntArray>(JUMPS)?.toList().orEmpty(), saved[TURNS] ?: 0)
+    private val jumps = JumpHistory(saved.get<IntArray>(JUMPS)?.toList().orEmpty(), saved[TURNS] ?: 0, saved.get<IntArray>(AHEAD)?.toList().orEmpty())
 
     /** Until the first page is turned, the place where the reading stopped is not replaced. */
     private var visiting = false
@@ -166,16 +166,22 @@ class ReaderViewModel(
     }
 
     /** Returns to where the last jump began; null when there was none. */
-    fun jumpBack(): Int? {
-        val offset = jumps.back() ?: return null
+    fun jumpBack(): Int? = returnTo(jumps.back(place.value.offset))
+
+    /** Takes back the last [jumpBack]; null when there was none. */
+    fun jumpForward(): Int? = returnTo(jumps.forward(place.value.offset))
+
+    private fun returnTo(offset: Int?): Int? {
+        if (offset == null) return null
         visiting = false
         setPlace(offset, place.value.page)
         return offset
     }
 
     private fun setPlace(offset: Int, page: Page?) {
-        _place.value = Place(offset, page, jumps.places.lastOrNull(), jumps.justJumped)
+        _place.value = Place(offset, page, jumps.places.lastOrNull(), jumps.ahead.lastOrNull(), jumps.justJumped)
         saved[JUMPS] = jumps.places.toIntArray()
+        saved[AHEAD] = jumps.ahead.toIntArray()
         saved[TURNS] = jumps.turns
     }
 
@@ -194,6 +200,7 @@ class ReaderViewModel(
     private companion object {
         const val TAG = "ReaderViewModel"
         const val JUMPS = "jumps"
+        const val AHEAD = "ahead"
         const val TURNS = "turns"
         const val ARRIVED = "arrived"
     }

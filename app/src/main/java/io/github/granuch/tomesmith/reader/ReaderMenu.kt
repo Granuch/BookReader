@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -69,9 +71,12 @@ internal fun Menu(title: String, bookmarked: Boolean, onBookmark: () -> Unit, on
 internal fun MenuBottom(
     state: ReaderState.Ready,
     place: Place,
+    /** The page of a text, once some of its pages were counted. */
+    number: PageNumber?,
     rightToLeft: Boolean,
     onJump: (Int) -> Unit,
     onJumpBack: () -> Unit,
+    onJumpForward: () -> Unit,
     onContents: () -> Unit,
     onNotes: () -> Unit,
     /** Asks for the number of a page. Only the pages of a PDF and a comic have numbers that never change. */
@@ -92,18 +97,40 @@ internal fun MenuBottom(
     ) {
         HorizontalDivider()
         Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, top = if (state.book.pages != null) 6.dp else 14.dp, end = 20.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-                Text(
-                    text = content.chapters.getOrNull(chapterAt(content.chapters, offset))?.title.orEmpty(),
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            Row(Modifier.fillMaxWidth().padding(end = 20.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    val before = chapterBefore(content.chapters, place)
+                    val after = chapterAfter(content.chapters, place, content.length)
+                    // The next chapter is on the side where the next page is.
+                    if (content.chapters.isEmpty()) {
+                        Spacer(Modifier.width(20.dp))
+                    } else if (rightToLeft) {
+                        ChapterButton(R.drawable.ic_earlier, R.string.chapter_next, after, onJump)
+                    } else {
+                        ChapterButton(R.drawable.ic_earlier, R.string.chapter_previous, before, onJump)
+                    }
+                    Text(
+                        text = content.chapters.getOrNull(chapterAt(content.chapters, offset))?.title.orEmpty(),
+                        modifier = Modifier.weight(1f, fill = false),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (content.chapters.isNotEmpty()) {
+                        if (rightToLeft) ChapterButton(R.drawable.ic_later, R.string.chapter_previous, before, onJump) else ChapterButton(R.drawable.ic_later, R.string.chapter_next, after, onJump)
+                    }
+                }
                 if (state.book.pages != null) {
                     Text(
                         text = stringResource(R.string.page_of, offset + 1, content.length),
                         modifier = Modifier.clickable(onClickLabel = stringResource(R.string.go_to_page), onClick = onPage, role = Role.Button).padding(horizontal = 4.dp, vertical = 8.dp),
                         color = MaterialTheme.colorScheme.primary,
+                    )
+                } else if (number != null) {
+                    // Which page it will be is known only when it is there.
+                    val there = chosen?.let { number.copy(page = (offset.toLong() * number.of / content.length).toInt() + 1, exact = false) } ?: number
+                    Text(
+                        text = stringResource(if (there.exact) R.string.page_short else if (chosen != null) R.string.page_short_near else R.string.page_short_guessed, there.page, there.of),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Text(stringResource(R.string.percent, percent), fontWeight = FontWeight.Bold)
@@ -119,25 +146,29 @@ internal fun MenuBottom(
                     chosen = null
                 },
             )
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), Arrangement.SpaceBetween) {
-                Row {
-                    PanelButton(R.drawable.ic_contents, R.string.contents, onContents)
-                    PanelButton(R.drawable.ic_quote, R.string.notes, onNotes)
-                }
-                if (place.returnTo != null) {
-                    Box(
-                        modifier = Modifier.height(48.dp).clickable(onClick = onJumpBack, role = Role.Button).padding(horizontal = 16.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.back_to_percent, percentOf(place.returnTo, content.length)),
-                            color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                    }
+            if (place.returnTo != null || place.forwardTo != null) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), Arrangement.SpaceBetween) {
+                    if (place.returnTo != null) JumpButton(R.string.back_to_percent, percentOf(place.returnTo, content.length), onJumpBack) else Spacer(Modifier)
+                    if (place.forwardTo != null) JumpButton(R.string.forward_to_percent, percentOf(place.forwardTo, content.length), onJumpForward)
                 }
             }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                PanelButton(R.drawable.ic_contents, R.string.contents, onContents)
+                PanelButton(R.drawable.ic_quote, R.string.notes, onNotes)
+            }
         }
+    }
+}
+
+/** Leads to the beginning of a chapter at [start]; null when there is no such chapter. */
+@Composable
+private fun ChapterButton(@DrawableRes icon: Int, @StringRes label: Int, start: Int?, onJump: (Int) -> Unit) =
+    MenuButton(icon, label, { start?.let(onJump) }, enabled = start != null)
+
+@Composable
+private fun JumpButton(@StringRes label: Int, percent: Int, onClick: () -> Unit) {
+    Box(Modifier.height(48.dp).clickable(onClick = onClick, role = Role.Button).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+        Text(stringResource(label, percent), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
     }
 }
 

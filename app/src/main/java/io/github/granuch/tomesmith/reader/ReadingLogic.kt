@@ -15,6 +15,8 @@ data class Place(
     val page: Page? = null,
     /** Where the last jump began, if there is something to return to. */
     val returnTo: Int? = null,
+    /** The place that was left by going back a moment ago. */
+    val forwardTo: Int? = null,
     /** Whether the jump was a moment ago, so that the way back should be at hand. */
     val justJumped: Boolean = false,
 )
@@ -37,34 +39,59 @@ fun chapterAt(chapters: List<Chapter>, offset: Int): Int {
     return if (start < 0) -1 else chapters.indexOfLast { it.start == start }
 }
 
+/** The page of [place] if it is really there. Right after a jump it is still the old one. */
+private fun pageOf(place: Place): Page? = place.page?.takeIf { place.offset in it.start until it.end }
+
+/** The beginning of the chapter, or of the one before when this one begins on the page. Null at the beginning of the book. */
+fun chapterBefore(chapters: List<Chapter>, place: Place): Int? {
+    val from = pageOf(place)?.start ?: place.offset
+    return (chapters.map { it.start } + 0).filter { it < from }.maxOrNull()
+}
+
+/** The next chapter that does not begin on the page already. */
+fun chapterAfter(chapters: List<Chapter>, place: Place, length: Int): Int? {
+    val from = pageOf(place)?.end ?: (place.offset + 1)
+    return chapters.map { it.start }.filter { it in from until length }.minOrNull()
+}
+
 /**
  * Remembers where jumps began. Looking through several places in a row counts as one jump, so that a
  * single step leads back to where the reading was interrupted.
  */
-class JumpHistory(places: List<Int> = emptyList(), turns: Int = 0) {
+class JumpHistory(places: List<Int> = emptyList(), turns: Int = 0, ahead: List<Int> = emptyList()) {
     private val list = ArrayList(places)
+    private val left = ArrayList(ahead)
 
     /** Pages turned since the last jump. */
     var turns = turns
         private set
 
     val places: List<Int> get() = list
+
+    /** The places that were left by going back, the next one last. Whoever jumps or reads on does not need them any more. */
+    val ahead: List<Int> get() = left
     val justJumped: Boolean get() = turns < 5
 
     fun jumped(from: Int) {
         if ((list.isEmpty() || turns > 0) && list.lastOrNull() != from) list += from
         if (list.size > 20) list.removeAt(0)
+        left.clear()
         turns = 0
     }
 
     fun turned() {
         turns++
+        if (!justJumped) left.clear()
     }
 
-    fun back(): Int? {
+    fun back(from: Int): Int? = move(list, left, from)
+
+    fun forward(from: Int): Int? = move(left, list, from)
+
+    private fun move(source: MutableList<Int>, target: MutableList<Int>, from: Int): Int? {
         // Another jump from the place reached now has to be remembered.
         turns = 1
-        return list.removeLastOrNull()
+        return source.removeLastOrNull()?.also { target += from }
     }
 }
 

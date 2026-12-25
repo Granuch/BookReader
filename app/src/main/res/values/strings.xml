@@ -224,6 +224,9 @@
     <string name="place_in_book">Place in the book</string>
     <!-- Returns to where the reader was before a jump. -->
     <string name="back_to_percent">Back to %1$d%%</string>
+    <string name="forward_to_percent">Forward to %1$d%%</string>
+    <string name="chapter_previous">Previous chapter</string>
+    <string name="chapter_next">Next chapter</string>
     <string name="footnote">Footnote</string>
     <string name="show_in_book">Show in the book</string>
     <string name="search">Search in the book</string>
@@ -257,6 +260,8 @@
     <!-- Below the page of a book, so they have to be short. The second one is shown while the pages are still being counted. -->
     <string name="page_short">%1$d of %2$d</string>
     <string name="page_short_guessed">%1$d of ~%2$d</string>
+    <!-- While the slider is moved. -->
+    <string name="page_short_near">~%1$d of %2$d</string>
 
     <string name="import_failed">The other app did not hand over the file. Try to open it again.</string>
     <string name="remove">Remove</string>
