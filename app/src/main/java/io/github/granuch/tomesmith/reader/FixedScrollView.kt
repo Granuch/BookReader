@@ -199,7 +199,7 @@ class FixedScrollView(context: Context) : FixedView(context) {
         }
         startScroller()
         glide = way
-        scroller.startScroll(0, 0, 0, way, TURN_MS.toInt())
+        scroller.startScroll(0, 0, 0, way, TURN_MS)
         postInvalidateOnAnimation()
     }
 
@@ -269,6 +269,7 @@ class FixedScrollView(context: Context) : FixedView(context) {
         const val GAP = 10f
         /** How far a finger has to pull at the end of the book, as a part of the height. */
         const val PULL = 0.12f
+        const val TURN_MS = 220
         const val LINE_ALPHA = 0x30
         const val FAR = 1_000_000
     }

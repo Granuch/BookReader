@@ -155,6 +155,9 @@ abstract class FixedView(context: Context) : View(context), Pager {
     /** Ends every movement at once and where it was going to end, so that quick taps never get lost. */
     protected abstract fun finishMoving()
 
+    /** A finger is down, or the next turn is wanted, while something may still move. */
+    protected open fun caught() = finishMoving()
+
     protected abstract fun moveBy(dx: Float, dy: Float)
 
     /** Whether the pages go on moving after a finger has pushed them. The next touch only stops them. */
@@ -578,6 +581,7 @@ abstract class FixedView(context: Context) : View(context), Pager {
     }
 
     private fun linkAt(x: Float, y: Float): PageLink? {
+        if (passing) return null
         val (page, place) = pageAt(y) ?: return null
         val links = pages[page]?.links?.takeIf { it.isNotEmpty() } ?: return null
         val at = lettersOn(page, place)
@@ -586,6 +590,7 @@ abstract class FixedView(context: Context) : View(context), Pager {
 
     /** The shortest quote at this place, because of several that share a word it could not be reached otherwise. */
     private fun quoteAt(x: Float, y: Float): Long? {
+        if (passing) return null
         val (page, place) = pageAt(y) ?: return null
         val at = lettersOn(page, place)
         val letter = texts[page]?.letters?.letterUnder((x - at.x) / at.scale, (y - at.y) / at.scale) ?: return null
@@ -625,6 +630,9 @@ abstract class FixedView(context: Context) : View(context), Pager {
     /** The finger has only stopped the pages. */
     private var stopped = false
 
+    /** The page was moving to the side when the finger came, so the finger was not meant for a link or a quote. */
+    private var passing = false
+
     /** Changes whenever a finger comes or goes. */
     private var touches = 0
     private var drag = Drag.NONE
@@ -638,7 +646,8 @@ abstract class FixedView(context: Context) : View(context), Pager {
         if (selection.selecting) return true.also { select(event) }
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             stopped = isRolling
-            finishMoving()
+            caught()
+            passing = shown().isEmpty()
             decided = false
             downX = event.x
             downY = event.y
@@ -734,7 +743,6 @@ abstract class FixedView(context: Context) : View(context), Pager {
 
     protected companion object {
         private const val TAG = "FixedView"
-        const val TURN_MS = 220L
         const val MAX_ZOOM = 6f
 
         /** The largest picture of a page, which takes four bytes for each. More detail is drawn only for the visible part. */

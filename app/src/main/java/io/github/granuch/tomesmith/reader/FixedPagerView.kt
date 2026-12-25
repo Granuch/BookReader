@@ -1,15 +1,11 @@
 package io.github.granuch.tomesmith.reader
 
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
-import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorMatrix
 import android.graphics.RectF
 import android.util.SizeF
-import android.view.animation.DecelerateInterpolator
 import android.widget.OverScroller
 import io.github.granuch.tomesmith.book.UsualMargins
 import kotlin.math.abs
@@ -150,9 +146,21 @@ internal fun PagePlace.zoomed(to: Float, focusX: Float, focusY: Float): PagePlac
 class FixedPagerView(context: Context) : FixedView(context) {
     private var index = 0
     private var place = PagePlace(1f, 0f, 0f)
+
+    /** How far the current page is moved to the side. */
     private var shift = 0f
-    private var animator: ValueAnimator? = null
-    private val scroller = OverScroller(context)
+
+    /** The turn that is complete when the page has arrived: forward (1), back (-1), or none when it only goes back to its place. */
+    private var turning = 0
+    private val motion = PageMotion(::show, ::arrived)
+
+    /** Where the page was when the finger took it, and how far the finger went since. */
+    private var grabbed = 0f
+    private var pulled = 0f
+
+    /** The page that is going away, and how it stood. It keeps its place until it is out of the screen. */
+    private var leaving: Pair<Int, PagePlace>? = null
+    private val scroller = OverScroller(context, PageGlide::ease)
 
     /** Where the page is going to stand when the next piece of it comes into the screen. */
     private var glide: PagePlace? = null
@@ -161,7 +169,7 @@ class FixedPagerView(context: Context) : FixedView(context) {
 
     override fun wanted() = listOf(index, index + 1, index - 1).filter { it in 0 until (book?.pageCount ?: 0) }
 
-    override fun shown() = if (animator != null || shift != 0f) emptyList() else listOf(index to place)
+    override fun shown() = if (motion.isRunning || shift != 0f) emptyList() else listOf(index to place)
 
     /** The pictures are drawn for the whole page. What is enlarged is drawn once more. */
     override fun usualZoom(area: RectF) = 1f
@@ -176,7 +184,7 @@ class FixedPagerView(context: Context) : FixedView(context) {
     }
 
     override fun rest() {
-        if (animator != null || !isDrawn(index)) return
+        if (motion.isRunning || !isDrawn(index)) return
         view = arranged()
         sharpen()
     }
@@ -186,28 +194,37 @@ class FixedPagerView(context: Context) : FixedView(context) {
      * page. One that is not drawn yet appears empty for a moment.
      */
     override fun turn(step: Int) {
-        finishMoving()
+        caught()
         clearSelection()
         val shown = place.apply(area(index))
         val rest = if (isDrawn(index)) restOfPage(step, shown.top, shown.bottom, height) else 0f
-        if (rest > 0) glideTo(place.copy(y = place.y - step * rest)) else if (canTurn(step)) animate(0f, step) else if (step > 0 && isAtEnd) onEnd()
+        when {
+            rest > 0 -> {
+                // One way at a time: a page that comes from the side does not move up as well.
+                finishMoving()
+                glideTo(place.copy(y = place.y - step * rest))
+            }
+            canTurn(step) -> slideTo(step)
+            step > 0 && isAtEnd -> onEnd()
+        }
     }
 
     private fun glideTo(target: PagePlace) {
-        if (look?.animation == false) {
+        if (!slides) {
             move(target)
             return rest()
         }
         glide = target
-        scroller.startScroll(place.x.toInt(), place.y.toInt(), 0, (target.y - place.y).toInt(), TURN_MS.toInt())
+        scroller.startScroll(place.x.toInt(), place.y.toInt(), 0, (target.y - place.y).toInt(), PageGlide.TURN_MS.toInt())
         postInvalidateOnAnimation()
     }
+
+    private val slides get() = look?.animation != false && !PageMotion.isUnwanted(context)
 
     private val isAtEnd get() = book?.let { index == it.pageCount - 1 } == true
 
     override fun release() {
-        animator?.removeAllListeners()
-        animator?.cancel()
+        motion.stop()
         super.release()
     }
 
@@ -239,7 +256,7 @@ class FixedPagerView(context: Context) : FixedView(context) {
     override fun onDraw(canvas: Canvas) {
         drawPage(canvas, index, place, shift)
         val coming = comingStep()
-        if (coming != 0 && canTurn(coming)) drawPage(canvas, index + coming, placed(index + coming, neighbor(coming)), if (shift < 0) shift + width else shift - width)
+        if (coming != 0 && canTurn(coming)) drawPage(canvas, index + coming, placeBeside(coming), if (shift < 0) shift + width else shift - width)
         drawSelection(canvas)
     }
 
@@ -253,32 +270,55 @@ class FixedPagerView(context: Context) : FixedView(context) {
     /** The next page keeps the enlargement and begins at its top, the previous one at its bottom. */
     private fun neighbor(step: Int): PagesView = arranged().copy(page = index + step, top = if (step > 0) 0f else 1f)
 
-    private fun animate(from: Float, step: Int) {
-        val target = -step * nextSide * width.toFloat()
-        val animation = ValueAnimator.ofFloat(from, target)
-        animation.duration = if (look?.animation == false) 0 else (TURN_MS * abs(target - from) / width.coerceAtLeast(1)).toLong().coerceIn(60, TURN_MS)
-        animation.interpolator = DecelerateInterpolator()
-        animation.addUpdateListener {
-            shift = it.animatedValue as Float
-            invalidate()
-        }
-        animation.addListener(object : AnimatorListenerAdapter() {
-            override fun onAnimationEnd(animation: Animator) {
-                animator = null
-                if (step != 0) {
-                    view = neighbor(step)
-                    arrange()
-                }
-                shift = 0f
-                if (step != 0) {
-                    loadAround()
-                    report(turned = true)
-                }
-                invalidate()
-            }
-        })
-        animator = animation
-        animation.start()
+    private fun placeBeside(step: Int): PagePlace = leaving?.takeIf { it.first == index + step }?.second ?: placed(index + step, neighbor(step))
+
+    private fun show(dx: Float) {
+        shift = dx
+        invalidate()
+    }
+
+    /**
+     * Lets the page slide from where it is, and as fast as it moves already, to the next one (1), the one before (-1)
+     * or back to its place (0).
+     */
+    private fun slideTo(step: Int, speed: Float = motion.speed) {
+        turning = step
+        if (slides) motion.start(shift, goal(step), speed, width) else arrived()
+    }
+
+    private fun goal(step: Int) = -step * nextSide * width.toFloat()
+
+    /** The page has come to its place, or has to be there at once. */
+    private fun arrived() {
+        motion.stop()
+        shift = goal(turning)
+        commit()
+        leaving = null
+        show(0f)
+        rest()
+    }
+
+    /** The page that is coming becomes the current one, although it may still be on its way. */
+    private fun commit() {
+        val step = turning
+        if (step == 0) return
+        turning = 0
+        val coming = placeBeside(step)
+        leaving = index to place
+        view = neighbor(step)
+        arrange()
+        place = coming
+        // Nothing moves on the screen. Whoever turns faster than the pages can follow misses a piece of the way.
+        shift = (shift - goal(step)).coerceIn(-width.toFloat(), width.toFloat())
+        loadAround()
+        report(turned = true)
+    }
+
+    /** The next turn begins where the eye is, and quick taps never get lost. */
+    override fun caught() {
+        if (!motion.isRunning) return finishMoving()
+        commit()
+        slideTo(0)
     }
 
     override fun finishMoving() {
@@ -288,7 +328,7 @@ class FixedPagerView(context: Context) : FixedView(context) {
             move(it)
             rest()
         }
-        animator?.end()
+        if (motion.isRunning) arrived()
     }
 
     private fun move(to: PagePlace) {
@@ -321,7 +361,11 @@ class FixedPagerView(context: Context) : FixedView(context) {
         // At the edge of an enlarged page there is nothing left to move, so the next page comes.
         val atEdge = if (dx < 0) shown.right <= width + 1 else shown.left >= -1
         return when {
-            abs(dx) > abs(dy) && atEdge -> Drag.TURN
+            abs(dx) > abs(dy) && atEdge -> {
+                motion.stop()
+                grabbed = shift
+                Drag.TURN
+            }
             canMove() -> Drag.MOVE
             abs(dy) >= abs(dx) && isAtBrightness -> Drag.SLIDE
             else -> Drag.NONE
@@ -329,24 +373,26 @@ class FixedPagerView(context: Context) : FixedView(context) {
     }
 
     override fun pull(dx: Float) {
-        val far = dx.coerceIn(-width.toFloat(), width.toFloat())
-        // The first and the last page only give way a little.
-        shift = if (canTurn(if (far < 0) nextSide else -nextSide)) far else far / 6
-        invalidate()
+        pulled = dx
+        val far = (grabbed + dx).coerceIn(-width.toFloat(), width.toFloat())
+        show(if (follows(far)) far else far / GIVE)
     }
+
+    /** Whether the page goes with the finger. The first and the last one only give way a little. */
+    private fun follows(dx: Float) = canTurn(if (dx < 0) nextSide else -nextSide)
 
     /** Turns the page after a quick movement or when it was pulled far enough, else puts it back. */
     override fun letGo(speed: Float, mayTurn: Boolean) {
-        // The last page gives way less than the finger went.
-        val pulled = if (canTurn(if (shift < 0) nextSide else -nextSide)) shift else shift * 6
         val step = when {
             !mayTurn -> 0
             pulled < 0 && (speed < -flingSpeed || pulled < -width * 0.35f && speed < flingSpeed) -> nextSide
             pulled > 0 && (speed > flingSpeed || pulled > width * 0.35f && speed > -flingSpeed) -> -nextSide
             else -> 0
         }
-        if (step > 0 && isAtEnd) onEnd()
-        animate(shift, if (canTurn(step)) step else 0)
+        val turns = canTurn(step)
+        slideTo(if (turns) step else 0, if (follows(shift)) speed else speed / GIVE)
+        // Without sliding the last page is already there now, but arriving at it is not going on from it.
+        if (step > 0 && !turns && isAtEnd) onEnd()
     }
 
     override fun fling(speedX: Float, speedY: Float) {
@@ -358,5 +404,10 @@ class FixedPagerView(context: Context) : FixedView(context) {
         val (minY, maxY) = range(place.y, shown.top, shown.bottom, height)
         scroller.fling(place.x.toInt(), place.y.toInt(), speedX.toInt(), speedY.toInt(), minX, maxX, minY, maxY)
         postInvalidateOnAnimation()
+    }
+
+    private companion object {
+        /** How much less than the finger a page moves when there is no other one behind it. */
+        const val GIVE = 6
     }
 }

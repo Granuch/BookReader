@@ -157,6 +157,17 @@ class FixedPagerViewTest {
         nothing()
     }
 
+    /** The page is there at once, but nobody has gone on from it yet. */
+    @Test fun arrivingAtTheLastPageWithoutSlidingIsNotTheEnd() {
+        open(book.pageCount - 2, PagesLook(Color.WHITE, Color.BLACK, false))
+        touch(0.8f to 0.5f, 0.2f to 0.5f)
+        assertEquals(book.pageCount - 1 to true, next())
+        main { assertEquals(0, ends) }
+        touch(0.8f to 0.5f, 0.2f to 0.5f)
+        main { assertEquals(1, ends) }
+        nothing()
+    }
+
     @Test fun aSwipeRightAfterATapIsNoDoubleTap() {
         open()
         touch(0.85f to 0.5f)
@@ -314,13 +325,29 @@ class FixedPagerViewTest {
         }
     }
 
-    /** Pulls the page and does not let go. The page is where it was before when the next touch begins. */
-    private fun drag(from: Float, to: Float) = main {
+    /** Pulls the page and does not let go. Before that, the page glides back from the last time. */
+    private fun drag(from: Float, to: Float) {
         fun send(action: Int, x: Float) = MotionEvent.obtain(1, 2, action, pager.width * x, pager.height * 0.7f, 0).let { pager.dispatchTouchEvent(it); it.recycle() }
-        send(MotionEvent.ACTION_CANCEL, from)
-        send(MotionEvent.ACTION_DOWN, from)
-        send(MotionEvent.ACTION_MOVE, from + (to - from) / 10)
-        send(MotionEvent.ACTION_MOVE, to)
+        main { send(MotionEvent.ACTION_CANCEL, from) }
+        Thread.sleep(600)
+        main {
+            send(MotionEvent.ACTION_DOWN, from)
+            send(MotionEvent.ACTION_MOVE, from + (to - from) / 10)
+            send(MotionEvent.ACTION_MOVE, to)
+        }
+    }
+
+    @Test fun aFingerCatchesAPageThatIsStillMoving() {
+        open()
+        repeat(3) { touch(0.8f to 0.5f, 0.3f to 0.5f, wait = 8) }
+        assertEquals(listOf(1, 2, 3), List(3) { next().first })
+        nothing()
+        // On its way to the next page it is pulled back.
+        main { pager.turn(1) }
+        Thread.sleep(100)
+        touch(0.3f to 0.5f, 0.8f to 0.5f)
+        assertEquals(listOf(4, 3), List(2) { next().first })
+        nothing()
     }
 
     @Test fun aDamagedPageDoesNotStopTheNextOne() {
@@ -366,7 +393,7 @@ class FixedPagerViewTest {
         assertEquals("Back means the end of the page before", 0, reds())
         // Quick taps are not lost on the way.
         main { repeat(3) { pager.turn(-1) } }
-        Thread.sleep(400)
+        Thread.sleep(700)
         assertEquals(267.0, reds().toDouble(), 3.0)
         main { repeat(3) { pager.turn(1) } }
         assertEquals(1 to true, next())
@@ -430,6 +457,30 @@ class FixedPagerViewTest {
         assertEquals(0, centerTaps)
         touch(spot(290f, 200f))
         assertEquals(1 to true, next())
+    }
+
+    /** The page stands still when the tap is complete, but it was moving when the finger came. */
+    @Test fun aTapOnAMovingPageFollowsNoLink() {
+        book.close()
+        file.writeBytes(linkedPdf())
+        book = PdfBook(file)
+        val followed = LinkedBlockingQueue<PageLink>()
+        open(1)
+        main { pager.onLink = { followed += it } }
+        Thread.sleep(300)
+        main { pager.turn(-1) }
+        Thread.sleep(150)
+        touch(spot(150f, 90f))
+        assertEquals(0 to true, next())
+        assertEquals("In the middle", null, followed.poll(1, TimeUnit.SECONDS))
+        assertEquals(1, centerTaps)
+        main { pager.goTo(1) }
+        assertEquals(1 to false, next())
+        main { pager.turn(-1) }
+        Thread.sleep(150)
+        touch(spot(250f, 50f), spot(250f, 50f), wait = 45)
+        assertEquals("At the side", listOf(0, 1), List(2) { next().first })
+        assertEquals(null, followed.poll())
     }
 
     /** Opens a PDF with [pages] of text and waits for it to be drawn. */

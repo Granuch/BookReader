@@ -1,14 +1,10 @@
 package io.github.granuch.tomesmith.reader
 
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
-import android.animation.ValueAnimator
 import android.content.Context
 import android.util.Log
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.ViewConfiguration
-import android.view.animation.DecelerateInterpolator
 import androidx.core.graphics.toColorInt
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -31,7 +27,13 @@ class BookPagerView(context: Context) : BookView(context) {
     /** The page with the old look, kept on top until the new one is ready, so that nothing flashes. */
     private var outgoing: PartView? = null
     private var index = 0
-    private var animator: ValueAnimator? = null
+
+    /** How far the current page is moved to the side. */
+    private var shift = 0f
+
+    /** The turn that is complete when the page has arrived: forward (1), back (-1), or none when it only goes back to its place. */
+    private var turning = 0
+    private val motion = PageMotion(::show, ::rest)
 
     /** Turns that wait until the next part is ready: how many, and forward (above 0) or back. */
     private var pendingTurns = 0
@@ -40,6 +42,9 @@ class BookPagerView(context: Context) : BookView(context) {
     private val flingSpeed = ViewConfiguration.get(context).scaledMinimumFlingVelocity * 4
     private var tracker: VelocityTracker? = null
     private var dragFrom = 0f
+
+    /** Where the page was when the finger took it. It may have been on its way. */
+    private var grabbed = 0f
     private var sliding = false
     private var slideFrom = 0f
 
@@ -48,7 +53,7 @@ class BookPagerView(context: Context) : BookView(context) {
     private var canGoOn = false
     private var dragging = false
 
-    override val isMoving get() = animator != null
+    override val isMoving get() = motion.isRunning
     override val isLoading get() = parts.values.any { it.pages == 0 }
     override val readyParts: List<PartWeb> get() = parts.values.filter { it.pages > 0 }
 
@@ -71,10 +76,10 @@ class BookPagerView(context: Context) : BookView(context) {
 
     override fun turn(step: Int) {
         pauseCounter()
-        finishAnimation()
+        arrive()
         when {
             pendingTurns * step < 0 -> pendingTurns += step
-            canTurn(step) -> animate(-step * width.toFloat(), step)
+            canTurn(step) -> slideTo(step)
             isComing(step) -> pendingTurns += step
             step > 0 && isAtEnd -> onEnd()
         }
@@ -90,13 +95,13 @@ class BookPagerView(context: Context) : BookView(context) {
         if (touching) return
         while (pendingTurns != 0) {
             val step = pendingTurns.sign
-            finishAnimation()
+            arrive()
             if (!canTurn(step)) {
                 if (!isComing(step)) pendingTurns = 0
                 return
             }
             pendingTurns -= step
-            animate(-step * width.toFloat(), step)
+            slideTo(step)
         }
     }
 
@@ -121,8 +126,7 @@ class BookPagerView(context: Context) : BookView(context) {
     }
 
     override fun release() {
-        animator?.removeAllListeners()
-        animator?.cancel()
+        motion.stop()
         clear()
         super.release()
     }
@@ -164,7 +168,11 @@ class BookPagerView(context: Context) : BookView(context) {
     private fun load(i: Int) {
         val content = book?.content ?: return
         if (i !in content.parts.indices || i in parts) return
-        parts[i] = PartView(i).also { it.load(pageHtml(content.parts[i], content.language, style!!)) }
+        parts[i] = PartView(i).also {
+            // Only the order of drawing is meant, not a shadow; see [show].
+            it.web.outlineProvider = null
+            it.load(pageHtml(content.parts[i], content.language, style!!))
+        }
     }
 
     override val sizeScript get() = "$PAGE_SCRIPT pageWidth&&pages"
@@ -202,32 +210,52 @@ class BookPagerView(context: Context) : BookView(context) {
 
     /** Draws the current page moved sideways by [dx], with the neighboring page next to it. */
     private fun show(dx: Float) {
+        shift = dx
         val part = parts[index] ?: return
         val step = if (dx < 0) 1 else -1
         val inside = dx == 0f || isInside(part, step)
         part.web.translationX = if (inside) 0f else dx
         val from = part.left(part.page)
         part.web.scrollTo(if (inside && dx != 0f) from + ((part.left(part.page + step) - from) * abs(dx) / width).roundToInt() else from, 0)
-        for ((i, other) in parts) {
-            if (i != index) other.web.translationX = if (!inside && i == index + step) dx + step * width else 0f
+        // Scrolling alone asks to be drawn with the next picture of the screen, so half of the steps of [motion] were never seen.
+        part.web.invalidate()
+        part.web.translationZ = 0f
+        for ((i, other) in parts) if (i != index) {
+            val comes = !inside && i == index + step
+            other.web.translationX = if (comes) dx + step * width else 0f
+            // The part on the other side is a neighbor as well, and nobody knows which of them lies higher.
+            other.web.translationZ = if (comes) 1f else 0f
         }
     }
 
-    private fun animate(target: Float, step: Int) {
-        val from = if (dragging) currentDrag else 0f
-        val animation = ValueAnimator.ofFloat(from, target)
-        animation.duration = if (style?.settings?.animation == false) 0 else (TURN_MS * abs(target - from) / width).toLong().coerceIn(60, TURN_MS)
-        animation.interpolator = DecelerateInterpolator()
-        animation.addUpdateListener { show(it.animatedValue as Float) }
-        animation.addListener(object : AnimatorListenerAdapter() {
-            override fun onAnimationEnd(animation: Animator) {
-                animator = null
-                if (step != 0) commit(step) else show(0f)
-                if (pendingTurns != 0) post { if (animator == null) turnPending() }
-            }
-        })
-        animator = animation
-        animation.start()
+    /**
+     * Lets the page slide from where it is, and as fast as it moves already, to the next one (1), the one before (-1)
+     * or back to its place (0).
+     */
+    private fun slideTo(step: Int, speed: Float = motion.speed) {
+        turning = step
+        if (style?.settings?.animation == false || PageMotion.isUnwanted(context)) rest() else motion.start(shift, -step * width.toFloat(), speed, width)
+    }
+
+    /** The page has come to its place, or has to be there at once. */
+    private fun rest() {
+        motion.stop()
+        shift = -turning * width.toFloat()
+        arrive()
+        show(0f)
+        if (pendingTurns != 0) post { if (!isMoving) turnPending() }
+    }
+
+    /**
+     * The page that is coming becomes the current one, although it may still be on its way. So the next turn begins
+     * where the eye is, and quick taps never get lost.
+     */
+    private fun arrive() {
+        val step = turning
+        if (step == 0) return
+        turning = 0
+        commit(step)
+        if (isMoving) slideTo(0)
     }
 
     override fun askLetters(answer: (PageLetters) -> Unit) {
@@ -238,20 +266,22 @@ class BookPagerView(context: Context) : BookView(context) {
         }
     }
 
-    /** Jumps to the end of a running animation, so that quick taps never get lost. */
+    /** Jumps to the end of a movement, because something else is going to be shown. */
     private fun finishAnimation() {
-        animator?.end()
+        if (isMoving) rest()
     }
 
     private fun commit(step: Int) {
         val part = parts[index] ?: return
+        // Nothing moves on the screen. Whoever turns faster than the pages can follow misses a piece of the way.
+        val moved = (shift + step * width).coerceIn(-width.toFloat(), width.toFloat())
         if (isInside(part, step)) {
             part.page += step
-            show(0f)
+            show(moved)
         } else {
             index += step
             parts[index]?.web?.bringToFront()
-            show(0f)
+            show(moved)
             loadNeighbors()
         }
         tellNumber(step)
@@ -279,16 +309,14 @@ class BookPagerView(context: Context) : BookView(context) {
         }
     }
 
-    /** How far the page is moved. */
-    private var currentDrag = 0f
-
     /** How far the finger went. The page follows it only a little when there is nothing to turn to yet. */
     private var fingerDrag = 0f
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                finishAnimation()
+                // The page glides on until the finger turns out to do something else with it.
+                arrive()
                 tracker = VelocityTracker.obtain()
                 touchBegins(event)
             }
@@ -303,14 +331,14 @@ class BookPagerView(context: Context) : BookView(context) {
                     slideFrom = event.y
                     canGoBack = canTurn(-1)
                     canGoOn = canTurn(1)
+                    grabbed = shift
+                    if (dragging) motion.stop()
                 }
                 if (sliding) onEdgeSlide((slideFrom - event.y) / height)
                 if (dragging) {
-                    val drag = (event.x - dragFrom).coerceIn(-width.toFloat(), width.toFloat())
-                    // The first and the last page only give way a little.
-                    fingerDrag = drag
-                    currentDrag = if (if (drag < 0) canGoOn else canGoBack) drag else drag / 6
-                    show(currentDrag)
+                    fingerDrag = event.x - dragFrom
+                    val drag = (grabbed + fingerDrag).coerceIn(-width.toFloat(), width.toFloat())
+                    show(if (follows(drag)) drag else drag / GIVE)
                 }
             }
             MotionEvent.ACTION_POINTER_DOWN -> touchIsNotHeld()
@@ -340,10 +368,13 @@ class BookPagerView(context: Context) : BookView(context) {
             tracker?.recycle()
             tracker = null
             // The part may have become ready while the finger was down.
-            if (pendingTurns != 0 && animator == null) turnPending()
+            if (pendingTurns != 0 && !isMoving) turnPending()
         }
         return true
     }
+
+    /** Whether the page goes with the finger. The first and the last one only give way a little. */
+    private fun follows(drag: Float) = if (drag < 0) canGoOn else canGoBack
 
     /** Turns the page after a quick movement or when it was pulled far enough, else puts it back. */
     private fun release(drag: Float, speed: Float) {
@@ -355,11 +386,10 @@ class BookPagerView(context: Context) : BookView(context) {
         val turns = step != 0 && pendingTurns * step >= 0 && canTurn(step)
         // The page goes back first, and turns as soon as the next part is there.
         if (step != 0 && !turns && (pendingTurns != 0 || isComing(step))) pendingTurns += step
-        animate(if (turns) -step * width.toFloat() else 0f, if (turns) step else 0)
-        if (step > 0 && !turns && isAtEnd) onEnd()
         dragging = false
-        currentDrag = 0f
         fingerDrag = 0f
+        slideTo(if (turns) step else 0, if (follows(shift)) speed else speed / GIVE)
+        if (step > 0 && !turns && isAtEnd) onEnd()
     }
 
     private inner class PartView(index: Int) : PartWeb(index) {
@@ -407,9 +437,11 @@ class BookPagerView(context: Context) : BookView(context) {
 
     private companion object {
         const val TAG = "BookPagerView"
-        const val TURN_MS = 220L
 
         /** The part of the width on the left where sliding up and down has a meaning of its own. */
         const val EDGE = 0.15f
+
+        /** How much less than the finger a page moves when there is no other one behind it. */
+        const val GIVE = 6
     }
 }

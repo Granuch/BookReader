@@ -2,6 +2,19 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
+## [0.8.1] - 2026-12-25
+
+Pages turn calmly, in books, PDF and comics.
+
+### Reading
+- A page glides to its place, with every picture that the screen can show. After a tap or a volume key it starts gently and slows down before it stops. After a swipe it goes on as fast as the finger was, and then slows down; until now it jumped the rest of the way.
+- The next tap or swipe does not have to wait until the page has arrived, and nothing jumps when it comes earlier. A finger can also catch a page that is still moving.
+- Pages glide even if the battery saver switches animations off, and always at the same speed. Pages still change at once when you have switched animations off for the whole phone, or "Slide pages" in the text settings.
+
+### Fixed
+- When the next chapter began, a page of the chapter before could come into the screen first and then change into the right one.
+- A tap on a page that is still moving turns it, and no longer follows a link that happens to come under the finger.
+
 ## [0.8.0] - 2026-12-24
 
 PDF files are read like every other book: scrolled, searched, and with their contents and links.
