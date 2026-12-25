@@ -9,6 +9,7 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 - The list of quotes can show only one color.
 - Search in your quotes and notes. The title and the author of a book count too.
 - Share or save your quotes as a Markdown file, which Obsidian and many other apps for notes can read: those of one book, or everything that the list shows at the moment.
+- Share a quote as a picture, with the cover, the title and the author of the book, in the colors of the page.
 
 ### Good to know
 - This version changes the database. An older version cannot be installed over it.

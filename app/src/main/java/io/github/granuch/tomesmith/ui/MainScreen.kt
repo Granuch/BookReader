@@ -344,7 +344,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file: Uri? ->
                         if (file != null) lookModel.addFont(file)
                     }
-                    val notesModel = viewModel { NotesViewModel(route.bookId, container.notes, container.library, container.settings) }
+                    val notesModel = viewModel { NotesViewModel(route.bookId, container.notes, container.library, container.settings, container.covers::file) }
                     val notes by notesModel.state.collectAsStateWithLifecycle()
                     look?.let {
                         ReaderScreen(

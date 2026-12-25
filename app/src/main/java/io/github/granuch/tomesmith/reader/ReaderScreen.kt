@@ -1,6 +1,5 @@
 package io.github.granuch.tomesmith.reader
 
-import io.github.granuch.tomesmith.MainActivity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -71,9 +70,11 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import io.github.granuch.tomesmith.MainActivity
 import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.book.ReadingDirection
 import io.github.granuch.tomesmith.book.SearchResult
+import io.github.granuch.tomesmith.data.QuoteColor
 import io.github.granuch.tomesmith.settings.TextSettings
 import io.github.granuch.tomesmith.stats.Speed
 import io.github.granuch.tomesmith.ui.ActionButton
@@ -84,12 +85,13 @@ import io.github.granuch.tomesmith.ui.isDark
 import io.github.granuch.tomesmith.ui.message
 import io.github.granuch.tomesmith.ui.pageText
 import io.github.granuch.tomesmith.ui.pages
+import io.github.granuch.tomesmith.ui.shareFile
 import java.util.Date
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** What is shown over the page. */
-private enum class Overlay { NONE, MENU, TEXT, CONTENTS, NOTES, QUOTE, EDITOR, LOOK_UP, NOTE, SEARCH, FOUND, GO_TO, LINK, END, PICTURE, AUTO }
+private enum class Overlay { NONE, MENU, TEXT, CONTENTS, NOTES, QUOTE, SHARE, EDITOR, LOOK_UP, NOTE, SEARCH, FOUND, GO_TO, LINK, END, PICTURE, AUTO }
 
 /** How long the screen stays on without a page turn. After that the phone's own timeout applies. */
 private const val SCREEN_ON_MS = 5 * 60_000L
@@ -244,7 +246,6 @@ private fun OpenedBook(
     }
     /** A tap beside a menu or a panel only closes it. While found places are looked through, the pages go on turning. */
     val closeOverlay: () -> Boolean = { (overlay != Overlay.NONE && overlay != Overlay.FOUND).also { if (it) overlay = Overlay.NONE } }
-    val share: (String) -> Unit = { share(context, sharedQuote(it, state.book.title, notes.author)) }
     BackHandler(enabled = overlay != Overlay.NONE && overlay != Overlay.MENU) {
         overlay = if (overlay == Overlay.FOUND) Overlay.SEARCH else Overlay.NONE
     }
@@ -404,7 +405,14 @@ private fun OpenedBook(
                             overlay = Overlay.LOOK_UP
                         }
                     },
-                    PanelAction(R.drawable.ic_share, R.string.share) { withSelected { _, words -> share(words) } },
+                    PanelAction(R.drawable.ic_share, R.string.share) {
+                        withSelected { place, words ->
+                            selected = words
+                            // The same words may be a quote already, and then they have a color.
+                            quoteId = notes.quotes.find { it.place == place }?.id
+                            overlay = Overlay.SHARE
+                        }
+                    },
                 ),
                 modifier = Modifier.align(if (now.below) Alignment.TopCenter else Alignment.BottomCenter),
             )
@@ -436,8 +444,8 @@ private fun OpenedBook(
                         copy(context, it.text)
                     },
                     onShare = {
-                        overlay = Overlay.NONE
-                        share(it.text)
+                        selected = it.text
+                        overlay = Overlay.SHARE
                     },
                     onDelete = {
                         overlay = Overlay.NONE
@@ -446,6 +454,22 @@ private fun OpenedBook(
                     onClose = { overlay = Overlay.NONE },
                 )
             }
+            Overlay.SHARE -> SharePanel(
+                onText = {
+                    overlay = Overlay.NONE
+                    share(context, sharedQuote(selected, state.book.title, notes.author))
+                },
+                onPicture = {
+                    overlay = Overlay.NONE
+                    if (selected.length > LONGEST_QUOTE_PICTURE) {
+                        Toast.makeText(context, R.string.share_picture_too_long, Toast.LENGTH_LONG).show()
+                    } else {
+                        val book = QuotedBook(notes.bookId, state.book.title, notes.author, notes.cover)
+                        scope.launch { shareFile(context, R.string.picture_not_shared) { pictureFile(it, quotePicture(context, selected.trim(), book, quote?.color ?: QuoteColor.BLUE, colors)) } }
+                    }
+                },
+                onClose = { overlay = Overlay.NONE },
+            )
             Overlay.EDITOR -> if (quoteId == null || quote != null) {
                 NoteEditor(
                     quoted = quote?.text ?: selected,

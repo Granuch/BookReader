@@ -93,6 +93,14 @@ internal fun SelectionBar(top: Boolean, actions: List<PanelAction>, modifier: Mo
     }
 }
 
+/** In which form words of the book go to another app. */
+@Composable
+internal fun SharePanel(onText: () -> Unit, onPicture: () -> Unit, onClose: () -> Unit) {
+    BottomPanel(stringResource(R.string.share), onClose) {
+        PanelActions(listOf(PanelAction(R.drawable.ic_text, R.string.share_text, onText), PanelAction(R.drawable.ic_picture, R.string.share_picture, onPicture)))
+    }
+}
+
 /** A quote that was tapped, with its note. */
 @Composable
 internal fun QuotePanel(quote: QuoteEntity, text: TextSettings, ownFont: File?, onColor: (QuoteColor) -> Unit, onNote: () -> Unit, onCopy: () -> Unit, onShare: () -> Unit, onDelete: () -> Unit, onClose: () -> Unit) {
