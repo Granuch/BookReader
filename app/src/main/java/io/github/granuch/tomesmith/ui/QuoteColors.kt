@@ -41,7 +41,7 @@ val ColorScheme.isDark: Boolean get() = background.luminance() < 0.5f
 fun ColorScheme.quoteLine(color: QuoteColor): Color = Color(quoteInk(color, primary.toArgb(), isDark).line)
 
 @get:StringRes
-private val QuoteColor.label: Int
+internal val QuoteColor.label: Int
     get() = when (this) {
         QuoteColor.BLUE -> R.string.color_blue
         QuoteColor.YELLOW -> R.string.color_yellow

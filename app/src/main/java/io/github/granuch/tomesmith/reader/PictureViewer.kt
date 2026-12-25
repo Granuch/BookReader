@@ -1,11 +1,7 @@
 package io.github.granuch.tomesmith.reader
 
-import android.content.ClipData
 import android.content.Context
-import android.content.Intent
 import android.graphics.BitmapFactory
-import android.util.Log
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,15 +25,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.content.FileProvider
 import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.book.BookPictures
 import io.github.granuch.tomesmith.ui.MenuButton
+import io.github.granuch.tomesmith.ui.shareFile
 import java.io.File
 import java.io.IOException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** The pictures of a book on the whole screen, beginning with [first]. The place in the book does not change. */
 @Composable
@@ -74,28 +68,12 @@ internal fun PictureViewer(pictures: BookPictures, first: String, animation: Boo
     }
 }
 
-/** Hands a copy of the picture to another app. The copy stays until the next one, because nobody tells when it was read. */
-private suspend fun sharePicture(context: Context, pictures: BookPictures, index: Int) {
-    val shared = try {
-        withContext(Dispatchers.IO) {
-            val data = pictures.data(index)
-            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(data, 0, data.size, options)
-            val type = options.outMimeType ?: throw IOException("Not a picture")
-            val folder = File(context.cacheDir, "shared")
-            folder.deleteRecursively()
-            if (!folder.mkdirs()) throw IOException("Cannot make a folder")
-            // The name inside of the book could lead out of the folder.
-            val file = File(folder, "picture-${index + 1}.${type.substringAfter('/').replace("jpeg", "jpg")}").apply { writeBytes(data) }
-            FileProvider.getUriForFile(context, "${context.packageName}.shared", file) to type
-        }
-    } catch (e: IOException) {
-        Log.w("PictureViewer", "The picture cannot be shared", e)
-        return Toast.makeText(context, R.string.picture_not_shared, Toast.LENGTH_LONG).show()
-    }
-    val (address, type) = shared
-    val send = Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, address).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    // Without this the preview of the chooser may not read the picture.
-    send.clipData = ClipData.newRawUri(null, address)
-    context.startActivity(Intent.createChooser(send, null))
+/** Hands a copy of the picture to another app. */
+private suspend fun sharePicture(context: Context, pictures: BookPictures, index: Int) = shareFile(context, R.string.picture_not_shared) { folder ->
+    val data = pictures.data(index)
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(data, 0, data.size, options)
+    val type = options.outMimeType ?: throw IOException("Not a picture")
+    // The name inside of the book could lead out of the folder.
+    File(folder, "picture-${index + 1}.${type.substringAfter('/').replace("jpeg", "jpg")}").apply { writeBytes(data) } to type
 }

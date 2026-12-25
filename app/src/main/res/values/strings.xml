@@ -200,7 +200,14 @@
     <string name="pdf_no_words">There are no words to select here. Scanned pages are only pictures.</string>
     <string name="pdf_words_android">This phone cannot tell the words of a PDF yet. A Google Play system update brings that, see the settings of the phone. Bookmarks work without it.</string>
     <string name="quotes_search">Search in quotes and notes</string>
-    <string name="quotes_share">Share all quotes of this book</string>
+    <string name="quotes_share">Share or save the quotes of this book</string>
+    <string name="quotes_share_all">Share or save all quotes shown here</string>
+    <string name="quotes_as_text">Share as text</string>
+    <string name="quotes_as_file">Share as a Markdown file</string>
+    <string name="quotes_save">Save as a Markdown file</string>
+    <string name="quotes_saved">The quotes are saved.</string>
+    <string name="quotes_not_saved">The quotes could not be saved. Try another folder.</string>
+    <string name="quotes_not_shared">The quotes could not be shared.</string>
     <string name="quotes_book_gone">This book is not on the phone any more.</string>
     <plurals name="quotes_count">
         <item quantity="one">%d quote</item>
