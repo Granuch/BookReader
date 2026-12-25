@@ -20,14 +20,17 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import coil3.compose.AsyncImage
@@ -95,40 +98,48 @@ internal fun drawnCoverColor(id: Long): Color = CoverPalette[id.mod(CoverPalette
 @Composable
 private fun DrawnCover(title: String, authors: String?, id: Long) {
     val measurer = rememberTextMeasurer()
-    val colors = CoverPalette[id.mod(CoverPalette.size)]
     Spacer(
         Modifier.fillMaxSize().drawWithCache {
-            val margin = size.width * 0.09f
-            val width = (size.width - 2 * margin).toInt().coerceAtLeast(1)
-            // The longest word has to fit into one line; half of the font size is a wide letter.
-            val longest = title.split(' ', '-').maxOf { it.length }.coerceAtLeast(1)
-            val titleSize = (width / (longest * 0.54f)).coerceIn(size.width * 0.09f, size.width * 0.17f)
-            val titleText = measurer.measure(
-                text = title,
-                style = TextStyle(colors.ink, titleSize.toSp(), FontWeight.Bold, fontFamily = InterfaceFont, lineHeight = 1.1.em),
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 5,
-                constraints = Constraints(maxWidth = width, maxHeight = (size.height * 0.62f).toInt()),
-            )
-            val authorText = authors?.let {
-                measurer.measure(
-                    text = it,
-                    style = TextStyle(colors.ink, (size.width * 0.1f).toSp(), fontFamily = InterfaceFont, lineHeight = 1.15.em),
-                    overflow = TextOverflow.Ellipsis,
-                    maxLines = 2,
-                    constraints = Constraints(maxWidth = width),
-                )
-            }
-            onDrawBehind {
-                drawRect(colors.paper)
-                drawText(titleText, topLeft = Offset(margin, margin))
-                if (authorText != null) {
-                    val top = size.height - margin - authorText.size.height
-                    drawText(authorText, topLeft = Offset(margin, top))
-                    val line = top - margin * 0.7f
-                    drawLine(colors.ink, Offset(margin, line), Offset(size.width - margin, line), strokeWidth = 1.dp.toPx())
-                }
-            }
+            val draw = drawnCover(measurer, size, title, authors, id)
+            onDrawBehind(draw)
         },
     )
+}
+
+/** Lays out a cover of this [size]. The answer draws it. */
+internal fun Density.drawnCover(measurer: TextMeasurer, size: Size, title: String, authors: String?, id: Long): DrawScope.() -> Unit {
+    val colors = CoverPalette[id.mod(CoverPalette.size)]
+    val margin = size.width * 0.09f
+    val width = (size.width - 2 * margin).toInt().coerceAtLeast(1)
+    // The longest word has to fit into one line; half of the font size is a wide letter.
+    val longest = title.split(' ', '-').maxOf { it.length }.coerceAtLeast(1)
+    val titleSize = (width / (longest * 0.54f)).coerceIn(size.width * 0.09f, size.width * 0.17f)
+    val titleText = measurer.measure(
+        text = title,
+        style = TextStyle(colors.ink, titleSize.toSp(), FontWeight.Bold, fontFamily = InterfaceFont, lineHeight = 1.1.em),
+        overflow = TextOverflow.Ellipsis,
+        maxLines = 5,
+        constraints = Constraints(maxWidth = width, maxHeight = (size.height * 0.62f).toInt()),
+        density = this,
+    )
+    val authorText = authors?.let {
+        measurer.measure(
+            text = it,
+            style = TextStyle(colors.ink, (size.width * 0.1f).toSp(), fontFamily = InterfaceFont, lineHeight = 1.15.em),
+            overflow = TextOverflow.Ellipsis,
+            maxLines = 2,
+            constraints = Constraints(maxWidth = width),
+            density = this,
+        )
+    }
+    return {
+        drawRect(colors.paper, size = size)
+        drawText(titleText, topLeft = Offset(margin, margin))
+        if (authorText != null) {
+            val top = size.height - margin - authorText.size.height
+            drawText(authorText, topLeft = Offset(margin, top))
+            val line = top - margin * 0.7f
+            drawLine(colors.ink, Offset(margin, line), Offset(size.width - margin, line), strokeWidth = 1.dp.toPx())
+        }
+    }
 }

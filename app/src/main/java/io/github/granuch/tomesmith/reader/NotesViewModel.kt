@@ -9,6 +9,7 @@ import io.github.granuch.tomesmith.data.NotesDao
 import io.github.granuch.tomesmith.data.QuoteColor
 import io.github.granuch.tomesmith.data.QuoteEntity
 import io.github.granuch.tomesmith.settings.SettingsStore
+import java.io.File
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -16,12 +17,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** What the user has left in the open book. [author] goes with a shared quote; [lookUpApp] was used last. */
+/** What the user has left in the open book. [author], [bookId] and [cover] go with a shared quote; [lookUpApp] was used last. */
 data class BookNotes(
     val bookmarks: List<BookmarkEntity> = emptyList(),
     val quotes: List<QuoteEntity> = emptyList(),
     val author: String? = null,
     val lookUpApp: String? = null,
+    val bookId: Long = 0,
+    val cover: File? = null,
 )
 
 /** Where words are: characters of the text, or a page of a PDF and its [letters]. */
@@ -50,9 +53,9 @@ interface NoteActions {
     fun usedToLookUp(app: String)
 }
 
-class NotesViewModel(private val bookId: Long, private val notes: NotesDao, library: LibraryDao, private val settings: SettingsStore) : ViewModel(), NoteActions {
+class NotesViewModel(private val bookId: Long, private val notes: NotesDao, library: LibraryDao, private val settings: SettingsStore, coverFile: (String) -> File) : ViewModel(), NoteActions {
     val state: StateFlow<BookNotes> = combine(notes.bookmarks(bookId), notes.quotes(bookId), library.shownBook(bookId), settings.lookUpApp) { bookmarks, quotes, book, app ->
-        BookNotes(bookmarks, quotes, book?.authors, app)
+        BookNotes(bookmarks, quotes, book?.authors, app, bookId, book?.coverFile?.let(coverFile))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BookNotes())
 
     override fun toggleBookmark(page: Page, text: BookText?) {

@@ -220,6 +220,9 @@
     <string name="copy">Copy</string>
     <string name="look_up">Look up</string>
     <string name="share">Share</string>
+    <string name="share_text">Text</string>
+    <string name="share_picture">Picture</string>
+    <string name="share_picture_too_long">These words are too long for a picture. Share them as text.</string>
     <string name="note_new">New note</string>
     <string name="note_edit">Your note</string>
     <string name="note_hint">What do you think about it?</string>
