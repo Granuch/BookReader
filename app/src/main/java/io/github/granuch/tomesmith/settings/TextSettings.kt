@@ -16,6 +16,9 @@ enum class TextFont(val title: String, val css: String?, val regular: String? = 
 /** Colors of the page. [APP] follows the theme of the rest of the app. */
 enum class PageTheme { APP, LIGHT, PAPER, GREY, BLACK }
 
+/** How the screen is held while a book is open. [PHONE] leaves it to the phone. */
+enum class PageRotation { PHONE, UPRIGHT, SIDEWAYS }
+
 /** [file] is a name in the font folder of the app, [title] is what the user has called it. */
 data class OwnFont(val file: String, val title: String)
 
@@ -48,6 +51,7 @@ data class TextSettings(
     val scrollPages: Boolean = false,
     /** How much blue is taken out of the page and its menus. */
     val warmth: Int = 0,
+    val rotation: PageRotation = PageRotation.PHONE,
 ) {
     /** Keeps every value in a range where a page still holds a few lines. */
     fun valid() = copy(

@@ -371,6 +371,8 @@
     <string name="brightness">Brightness</string>
     <string name="brightness_phone">Same brightness as the phone</string>
     <string name="brightness_hint">Slide up or down along the left edge of the page to change it. Below 0% the page gets darker than the phone allows.</string>
+    <string name="text_hold_upright">Keep the screen upright</string>
+    <string name="text_hold_sideways">Keep the screen sideways</string>
     <string name="text_warmth">Warmer light</string>
     <string name="text_scroll">Scroll instead of pages (experiment)</string>
     <!-- For the pages of a PDF or a comic: the next page is on the left. -->

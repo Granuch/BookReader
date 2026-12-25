@@ -176,6 +176,7 @@ private fun OpenedBook(
     val resolver = LocalContext.current.contentResolver
     val brightness = remember { BrightnessControl(look.brightness, { phoneBrightness(resolver) }, onBrightness) }
     ScreenBrightness(brightness.level)
+    HoldRotation(text.rotation)
     /** The name of the footnote that is shown. */
     var note by rememberSaveable { mutableStateOf("") }
     /** The picture that is shown on the whole screen. */

@@ -1,5 +1,6 @@
 package io.github.granuch.tomesmith.reader
 
+import android.content.res.Configuration
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -42,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -55,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.granuch.tomesmith.R
 import io.github.granuch.tomesmith.book.ReadingDirection
+import io.github.granuch.tomesmith.settings.PageRotation
 import io.github.granuch.tomesmith.settings.PageTheme
 import io.github.granuch.tomesmith.settings.TextFont
 import io.github.granuch.tomesmith.settings.TextSettings
@@ -129,6 +132,10 @@ fun TextPanel(
                 rightToLeft?.let { on -> Toggle(R.string.text_right_to_left, on) { onDirection(if (it) ReadingDirection.RIGHT_TO_LEFT else ReadingDirection.LEFT_TO_RIGHT) } }
                 Toggle(R.string.text_animation, text.animation) { on -> onChange { it.copy(animation = on) } }
                 Toggle(R.string.text_volume_keys, text.volumeKeys) { on -> onChange { it.copy(volumeKeys = on) } }
+                val sideways = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+                Toggle(if (sideways) R.string.text_hold_sideways else R.string.text_hold_upright, text.rotation != PageRotation.PHONE) { on ->
+                    onChange { it.copy(rotation = if (!on) PageRotation.PHONE else if (sideways) PageRotation.SIDEWAYS else PageRotation.UPRIGHT) }
+                }
                 Stepper(R.string.text_warmth, text.warmth.toString(), text.warmth, TextSettings.WARMTHS) { step -> onChange { it.copy(warmth = it.warmth + step) } }
                 Toggle(R.string.brightness_phone, brightness.level == null, brightness::followPhone)
                 Text(
