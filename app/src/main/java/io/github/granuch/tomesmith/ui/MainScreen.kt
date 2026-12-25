@@ -388,7 +388,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     val groups by model.state.collectAsStateWithLifecycle()
                     groups?.let {
                         QuotesScreen(
-                            groups = it,
+                            all = it,
                             onOpen = { id, offset -> backStack.add(ReaderRoute(id, offset)) },
                             onRemove = model::remove,
                             onBack = if (route.bookId == null) null else ({ backStack.remove(route) }),

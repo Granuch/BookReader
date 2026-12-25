@@ -38,6 +38,23 @@ class MigrationTest {
         database.close()
     }
 
+    @Test fun theFifteenthVersionKeepsTheQuotesAndLearnsTheirColors() = runBlocking {
+        val file = File(directory, "library.db")
+        OldDatabase.create(file, version = 15)
+        val database = AppDatabase.open(context, file.path)
+        val library = database.library()
+        assertEquals(BookTextEntity(7, BookText(size = 25)), library.bookText(7))
+        val old = listOf(QuoteEntity(4, 7, 120, 126, "Бричка", "Чья она?", 14), QuoteEntity(6, 7, 130, 131, "Степь", null, 16, startLetter = 2, endLetter = 7))
+        assertEquals("All quotes of before are blue", old.map { it.copy(color = QuoteColor.BLUE) }, database.notes().quotes(7).first())
+        database.notes().setColor(4, QuoteColor.YELLOW)
+        assertEquals(listOf(old[0].copy(color = QuoteColor.YELLOW), old[1]), database.notes().quotes(7).first())
+        library.removeFavorite(7)
+        library.removeOwnCover(7)
+        library.removeCorrection(7)
+        OldDatabase.check(database, shelves = "5")
+        database.close()
+    }
+
     @Test fun theFourteenthVersionKeepsTheDaysAndLearnsTheLookOfABook() = runBlocking {
         val file = File(directory, "library.db")
         OldDatabase.create(file, version = 14)

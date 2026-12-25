@@ -20,6 +20,7 @@ import io.github.granuch.tomesmith.book.linkedPdf
 import io.github.granuch.tomesmith.book.page
 import io.github.granuch.tomesmith.book.pdf
 import io.github.granuch.tomesmith.book.textPdf
+import io.github.granuch.tomesmith.data.QuoteColor
 import java.io.File
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -602,6 +603,25 @@ class FixedPagerViewTest {
             }
         }
         return found
+    }
+
+    @Test fun everyColorOfAQuoteIsSeen() {
+        openText(listOf("", "one two three four"))
+        val at = book.letters(0).joinToString("") { it?.text ?: " " }.indexOf("two")
+        fun shown(color: QuoteColor?): Triple<Int, Int, Int> {
+            main { pager.markQuotes(listOfNotNull(color?.let { PageMark(5, 0, TextRange(at, at + 3), "two", noted = false, it) })) }
+            Thread.sleep(300)
+            // Of all colors around the word, the paper behind the letters is the most frequent one that is not white.
+            val picture = picture()
+            val pixels = IntArray(picture.width * picture.height).also { picture.getPixels(it, 0, picture.width, 0, 0, picture.width, picture.height) }
+            val most = pixels.filter { maxOf(Color.red(it), Color.green(it), Color.blue(it)) - minOf(Color.red(it), Color.green(it), Color.blue(it)) > 8 }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: Color.WHITE
+            return Triple(Color.red(most), Color.green(most), Color.blue(most))
+        }
+        assertEquals(Triple(255, 255, 255), shown(null))
+        shown(QuoteColor.BLUE).let { (red, green, blue) -> assertTrue("$red $green $blue", blue > green && green > red) }
+        shown(QuoteColor.YELLOW).let { (red, green, blue) -> assertTrue("$red $green $blue", red >= green && green > blue + 40) }
+        shown(QuoteColor.GREEN).let { (red, green, blue) -> assertTrue("$red $green $blue", green > red + 15 && green > blue + 8) }
+        shown(QuoteColor.RED).let { (red, green, blue) -> assertTrue("$red $green $blue", red > green + 15 && red > blue + 15) }
     }
 
     @Test fun marksStayOnTheWordsOfAnEnlargedAndMovedPage() {

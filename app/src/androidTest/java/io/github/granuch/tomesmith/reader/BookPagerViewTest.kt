@@ -17,6 +17,7 @@ import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.book.BookPart
 import io.github.granuch.tomesmith.book.BookText
 import io.github.granuch.tomesmith.book.ContentBuilder
+import io.github.granuch.tomesmith.data.QuoteColor
 import io.github.granuch.tomesmith.settings.TextFont
 import io.github.granuch.tomesmith.settings.TextSettings
 import java.io.ByteArrayOutputStream
@@ -627,10 +628,10 @@ class BookPagerViewTest {
                 pager.clearSelection()
                 pager.onQuote = { tapped += it }
                 pager.onCenterTap = { tapped += -1L }
-                pager.markQuotes(listOf(QuoteMark(5, range, noted = false), QuoteMark(6, TextRange(end.range.start, end.range.end), noted = true)))
+                pager.markQuotes(listOf(QuoteMark(5, range, noted = false), QuoteMark(6, TextRange(end.range.start, end.range.end), noted = true, QuoteColor.YELLOW)))
             }
-            assertEquals(listOf(runBlocking { BookText(content).text(first.end, end.range.end) }.replace("\n", "")), highlighted("quote"))
-            assertEquals(listOf("холмам"), highlighted("noted"))
+            assertEquals(listOf(runBlocking { BookText(content).text(first.end, end.range.end) }.replace("\n", "")), highlighted("blue"))
+            assertEquals(listOf("холмам"), highlighted("yellowNoted"))
             main { pager.goTo(second.start) }
             next()
             SystemClock.sleep(300)
@@ -643,8 +644,8 @@ class BookPagerViewTest {
         }
         main { pager.turn(-1) }
         next()
-        assertEquals("The quote begins in the part before", 1, highlighted("quote").size)
-        assertTrue(highlighted("quote").single().startsWith("солнце"))
+        assertEquals("The quote begins in the part before", 1, highlighted("blue").size)
+        assertTrue(highlighted("blue").single().startsWith("солнце"))
     }
 
     private fun highlighted(name: String): List<String> {

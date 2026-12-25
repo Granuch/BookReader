@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import io.github.granuch.tomesmith.data.QuoteColor
 import java.io.File
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -46,6 +47,9 @@ class SettingsStore(private val store: DataStore<Preferences>) {
     /** The app that was used last to look up a word. */
     val lookUpApp: Flow<String?> = store.data.map { it[LOOK_UP_APP] }.distinctUntilChanged()
 
+    /** The color that a new quote gets: the one that was chosen last. */
+    val quoteColor: Flow<QuoteColor> = store.data.map { it.enum(QUOTE_COLOR, QuoteColor.BLUE) }.distinctUntilChanged()
+
     val library: Flow<LibraryView> = store.data.map(::readLibrary).distinctUntilChanged()
 
     val backupFolder: Flow<String?> = store.data.map { it[BACKUP_FOLDER] }.distinctUntilChanged()
@@ -73,6 +77,10 @@ class SettingsStore(private val store: DataStore<Preferences>) {
 
     suspend fun setLookUpApp(app: String) {
         store.edit { it[LOOK_UP_APP] = app }
+    }
+
+    suspend fun setQuoteColor(color: QuoteColor) {
+        store.edit { it[QUOTE_COLOR] = color.name }
     }
 
     suspend fun updateLibrary(change: (LibraryView) -> LibraryView) {
@@ -250,6 +258,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         private val BRIGHTNESS = floatPreferencesKey("brightness")
         private val GOOGLE_KEY = stringPreferencesKey("googleBooksKey")
         private val LOOK_UP_APP = stringPreferencesKey("lookUpApp")
+        private val QUOTE_COLOR = stringPreferencesKey("quoteColor")
         private val SCROLL = booleanPreferencesKey("scroll")
         private val VOLUME_KEYS = booleanPreferencesKey("volumeKeys")
         private val CROP_MARGINS = booleanPreferencesKey("cropMargins")

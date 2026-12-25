@@ -7,6 +7,7 @@ import android.graphics.ColorMatrix
 import android.graphics.RectF
 import android.util.SizeF
 import android.widget.OverScroller
+import io.github.granuch.tomesmith.data.QuoteColor
 import io.github.granuch.tomesmith.book.UsualMargins
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -36,10 +37,10 @@ interface Pager {
 }
 
 /** Colors of paper and ink, whether pages slide, whether the next page is on the left, and whether empty margins are cut off. */
-data class PagesLook(val paper: Int, val ink: Int, val animation: Boolean, val rightToLeft: Boolean = false, val accent: Int = ink, val crop: Boolean = false)
+data class PagesLook(val paper: Int, val ink: Int, val animation: Boolean, val rightToLeft: Boolean = false, val accent: Int = ink, val crop: Boolean = false, val dark: Boolean = false)
 
 /** A quote on a page. [letters] is where the [words] were when they were marked. */
-data class PageMark(val id: Long, val page: Int, val letters: TextRange, val words: String, val noted: Boolean)
+data class PageMark(val id: Long, val page: Int, val letters: TextRange, val words: String, val noted: Boolean, val color: QuoteColor = QuoteColor.BLUE)
 
 /**
  * White becomes [paper] and black [ink]. On dark paper light and dark change places, but a red picture

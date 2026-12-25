@@ -1,5 +1,6 @@
 package io.github.granuch.tomesmith.data
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Embedded
 import androidx.room3.Entity
 import androidx.room3.ForeignKey
@@ -10,6 +11,9 @@ import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.book.ReadingDirection
 import io.github.granuch.tomesmith.settings.BookText
 import io.github.granuch.tomesmith.book.TextEncoding
+
+/** The colors that a quote can have. All quotes were blue before there was a choice. */
+enum class QuoteColor { BLUE, YELLOW, GREEN, RED }
 
 enum class BookStatus { PLANNED, READING, FINISHED, DROPPED }
 
@@ -251,6 +255,7 @@ data class QuoteEntity(
     val createdAt: Long,
     val startLetter: Int? = null,
     val endLetter: Int? = null,
+    @ColumnInfo(defaultValue = "BLUE") val color: QuoteColor = QuoteColor.BLUE,
 )
 
 /** A book with a star. */

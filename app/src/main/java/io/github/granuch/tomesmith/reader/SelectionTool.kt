@@ -4,10 +4,11 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.view.HapticFeedbackConstants
 import android.view.View
+import io.github.granuch.tomesmith.data.QuoteColor
 import kotlin.math.hypot
 
 /** A quote of the user in the text. */
-data class QuoteMark(val id: Long, val range: TextRange, val noted: Boolean)
+data class QuoteMark(val id: Long, val range: TextRange, val noted: Boolean, val color: QuoteColor = QuoteColor.BLUE)
 
 /**
  * [settled] is false while a finger is still changing it. [below] says that it lies in the lower part of the

@@ -3,6 +3,7 @@ package io.github.granuch.tomesmith.library
 import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.data.BookStatus
 import io.github.granuch.tomesmith.data.LibraryBook
+import io.github.granuch.tomesmith.data.QuoteColor
 import io.github.granuch.tomesmith.data.QuoteEntity
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -20,6 +21,16 @@ class QuotesTest {
         )
         assertEquals(listOf("Two" to false, "One" to true), groups.map { it.book.title to it.here })
         assertEquals(listOf(7, 9), groups.first().quotes.map { it.startOffset })
+    }
+
+    @Test fun aColorLeavesOutBooksWithoutIt() {
+        val groups = listOf(
+            BookQuotes(book(1, "One", null), listOf(quote(1, 5), quote(1, 8).copy(color = QuoteColor.RED)), here = true),
+            BookQuotes(book(2, "Two", null), listOf(quote(2, 7)), here = false),
+        )
+        assertEquals(listOf("One" to listOf(8)), groups.only(QuoteColor.RED).map { it.book.title to it.quotes.map { quote -> quote.startOffset } })
+        assertEquals(groups, groups.only(null))
+        assertEquals(emptyList<BookQuotes>(), groups.only(QuoteColor.GREEN))
     }
 
     @Test fun otherAppsGetPlainText() {
