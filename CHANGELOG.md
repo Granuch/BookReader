@@ -7,7 +7,7 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 Pages turn calmly, in books, PDF and comics.
 
 ### Reading
-- A page glides to its place. After a tap or a volume key it starts gently and slows down before it stops. After a swipe it goes on as fast as the finger was, and then slows down; until now it jumped the rest of the way.
+- A page glides to its place, with every picture that the screen can show. After a tap or a volume key it starts gently and slows down before it stops. After a swipe it goes on as fast as the finger was, and then slows down; until now it jumped the rest of the way.
 - The next tap or swipe does not have to wait until the page has arrived, and nothing jumps when it comes earlier. A finger can also catch a page that is still moving.
 - Pages glide even if the battery saver switches animations off, and always at the same speed. Pages still change at once when you have switched animations off for the whole phone, or "Slide pages" in the text settings.
 

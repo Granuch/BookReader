@@ -3,8 +3,10 @@ package io.github.granuch.tomesmith.reader
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.SystemClock
+import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.ViewConfiguration
+import android.view.ViewTreeObserver
 import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
@@ -271,6 +273,45 @@ class BookPagerViewTest {
         repeat(3) { main { pager.turn(-1) } }
         main { pager.turn(1) }
         arriveAt(6)
+    }
+
+    /** The engine asks to be drawn one picture later when it is scrolled, and then every second step was never seen. */
+    @Test fun everyStepOfAPageIsDrawn() {
+        open(text(parts = 1, paragraphs = 60), 0)
+        next()
+        val movements = mapOf<String, () -> Unit>(
+            "tap" to { Finger(pager.width * 0.95f, pager.height / 2f).lift() },
+            "swipe" to {
+                val finger = Finger(pager.width * 0.8f, pager.height / 2f)
+                finger.moveTo(pager.width * 0.4f, pager.height / 2f)
+                finger.lift()
+            },
+        )
+        for ((name, move) in movements) {
+            Thread.sleep(700)
+            val steps = LinkedHashSet<Int>()
+            val drawn = LinkedHashSet<Int>()
+            val web = pager.getChildAt(pager.childCount - 1) as WebView
+            val watch = ViewTreeObserver.OnDrawListener { if (web.isDirty) drawn += web.scrollX }
+            val look = object : Choreographer.FrameCallback {
+                override fun doFrame(now: Long) {
+                    steps += web.scrollX
+                    Choreographer.getInstance().postFrameCallback(this)
+                }
+            }
+            main {
+                pager.viewTreeObserver.addOnDrawListener(watch)
+                Choreographer.getInstance().postFrameCallback(look)
+            }
+            move()
+            next()
+            main {
+                pager.viewTreeObserver.removeOnDrawListener(watch)
+                Choreographer.getInstance().removeFrameCallback(look)
+            }
+            assertTrue("$name: $steps", steps.size >= 8)
+            assertTrue("$name: only ${drawn.size} of ${steps.size} steps were drawn: $drawn of $steps", drawn.size >= steps.size - 2)
+        }
     }
 
     /** The part before is a neighbor too. It was seen here instead, until the turn was complete. */

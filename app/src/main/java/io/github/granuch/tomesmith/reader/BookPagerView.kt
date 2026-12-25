@@ -217,6 +217,8 @@ class BookPagerView(context: Context) : BookView(context) {
         part.web.translationX = if (inside) 0f else dx
         val from = part.left(part.page)
         part.web.scrollTo(if (inside && dx != 0f) from + ((part.left(part.page + step) - from) * abs(dx) / width).roundToInt() else from, 0)
+        // Scrolling alone asks to be drawn with the next picture of the screen, so half of the steps of [motion] were never seen.
+        part.web.invalidate()
         part.web.translationZ = 0f
         for ((i, other) in parts) if (i != index) {
             val comes = !inside && i == index + step
