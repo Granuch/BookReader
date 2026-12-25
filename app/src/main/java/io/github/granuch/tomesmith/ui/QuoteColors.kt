@@ -28,8 +28,8 @@ class QuoteInk(val line: Int, val fill: Int)
 
 /** Blue is the [accent] of the page. Yellow is the palest color on light paper, so there it has to be the strongest. */
 fun quoteInk(color: QuoteColor, accent: Int, dark: Boolean): QuoteInk = when (color) {
-    QuoteColor.BLUE -> ink(accent, 0x26)
-    QuoteColor.YELLOW -> if (dark) ink(0xE8BE4A, 0x38) else QuoteInk(0xFFB07A00.toInt(), 0x66F5C518)
+    QuoteColor.BLUE -> ink(accent, if (dark) 0x38 else 0x26)
+    QuoteColor.YELLOW -> if (dark) ink(0xE8BE4A, 0x38) else QuoteInk(0xFFCB9100.toInt(), 0x66F5C518)
     QuoteColor.GREEN -> if (dark) ink(0x6CC48D, 0x36) else ink(0x1F8A4C, 0x33)
     QuoteColor.RED -> if (dark) ink(0xF0857D, 0x3A) else ink(0xC43C35, 0x2E)
 }

@@ -175,7 +175,7 @@ class PageCountTest {
         for (name in quoteMarkNames) assertTrue(name, "::highlight($name){background-color:#" in html(dark = false))
         // The transparency comes last.
         assertTrue("::highlight(blue){background-color:#1e48b426}" in html(dark = false))
-        assertTrue("::highlight(yellowNoted){background-color:#f5c51866;text-decoration:underline;text-decoration-color:#b07a00ff}" in html(dark = false))
+        assertTrue("::highlight(yellowNoted){background-color:#f5c51866;text-decoration:underline;text-decoration-color:#cb9100ff}" in html(dark = false))
         assertTrue("::highlight(yellow){background-color:#e8be4a38}" in html(dark = true))
     }
 }
