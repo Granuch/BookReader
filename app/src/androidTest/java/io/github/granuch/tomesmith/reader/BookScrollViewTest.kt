@@ -127,6 +127,22 @@ class BookScrollViewTest {
         pieces.zipWithNext().forEach { (a, b) -> assertEquals("$pieces", a.end, b.start) }
     }
 
+    /** Found by a slow phone: the text had left the screen when its links were told, and the app crashed. */
+    @Test fun anAnswerThatComesLateDoesNoHarm() {
+        open(0)
+        last()
+        repeat(200) {
+            main {
+                view.tellPlace()
+                // In the same moment, so that the pages can only answer when the text is somewhere else.
+                view.flow(view.height * 0.7f)
+            }
+            Thread.sleep(40)
+        }
+        main { view.tellPlace() }
+        assertEquals("The end was reached", content.length, last().end)
+    }
+
     @Test fun aFingerHoldsATextThatFlows() {
         open(0)
         val page = last()
