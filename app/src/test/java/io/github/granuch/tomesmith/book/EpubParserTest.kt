@@ -115,6 +115,19 @@ class EpubParserTest {
     private fun linked(first: String, second: String) =
         parser.content(epub(container, opf(), "OEBPS/text/a one.xhtml" to "<html><body>$first</body></html>", "OEBPS/text/b.xhtml" to "<html><body>$second</body></html>"))
 
+    /** Bookmarks and quotes are kept as numbers of characters. When this changes, those that the user has already made move. */
+    @Test fun aTableIsCountedAsItAlwaysWas() {
+        val content = linked(
+            "<p>Before</p><table><thead><tr><th>Name</th> <th>Age</th></tr></thead><tbody><tr><td>no</td><td>space</td></tr>\n<tr><td><p>One</p><p>Two</p></td><td>loose</td></tr></tbody></table><p id=\"p\">After</p>",
+            "<p><a href=\"a%20one.xhtml#p\">link</a></p>",
+        )
+        val text = content.parts.single().plainText()
+        assertEquals("BeforeName AgenospaceOneTwolooseAfterlink", text)
+        assertEquals(text.length, content.length)
+        assertEquals(32, content.places["OEBPS/text/a one.xhtml#p"])
+        content.parts.single().assertOffsets(text)
+    }
+
     @Test fun findsFootnotesInAnotherFile() {
         val content = linked(
             "<p id=\"r1\">Word<sup><a href=\"b.xhtml#n1\">1</a></sup> and <a id=\"r2\" href=\"b.xhtml#n2\">[2]</a> end</p>",

@@ -106,6 +106,19 @@ class Fb2ParserTest {
         assertEquals(listOf(Chapter("One", 0, 0), Chapter("Two", 29, 0)), content.chapters)
     }
 
+    /** Bookmarks and quotes are kept as numbers of characters. When this changes, those that the user has already made move. */
+    @Test fun aTableIsCountedAsItAlwaysWas() {
+        val content = content(
+            "<body><section><p>Before</p><table><tr><th>Name</th><th>Age</th></tr><tr><td>Anna <strong>B.</strong></td><td>7</td></tr><tr><td/><td>last</td></tr></table>" +
+                "<p id=\"p\">After</p><p><a l:href=\"#p\">link</a></p></section></body>",
+        )
+        val text = content.parts.single().plainText()
+        assertEquals("BeforeName AgeAnna B. 7lastAfterlink", text)
+        assertEquals(text.length, content.length)
+        assertEquals(mapOf("p" to 27), content.places)
+        content.parts.single().assertOffsets(text)
+    }
+
     @Test fun nestedSectionsBecomeNestedChapters() {
         val content = content("<body><section><title><p>Part</p></title><section><title><p>Chapter</p><p>First</p></title><p>Text</p></section></section></body>")
         assertEquals(listOf("Part" to 0, "Chapter. First" to 1), content.chapters.map { it.title to it.depth })
