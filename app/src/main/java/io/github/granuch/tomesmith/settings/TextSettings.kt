@@ -46,6 +46,8 @@ data class TextSettings(
     val cropMargins: Boolean = true,
     /** The pages of a PDF follow one another in a long strip. */
     val scrollPages: Boolean = false,
+    /** How much blue is taken out of the page and its menus. */
+    val warmth: Int = 0,
 ) {
     /** Keeps every value in a range where a page still holds a few lines. */
     fun valid() = copy(
@@ -57,6 +59,7 @@ data class TextSettings(
         indent = indent.coerceIn(INDENTS),
         thickness = thickness.coerceIn(THICKNESSES),
         letterSpacing = letterSpacing.coerceIn(LETTER_SPACINGS),
+        warmth = warmth.coerceIn(WARMTHS),
     )
 
     companion object {
@@ -67,5 +70,6 @@ data class TextSettings(
         val INDENTS = 0..300
         val THICKNESSES = 0..5
         val LETTER_SPACINGS = 0..10
+        val WARMTHS = 0..10
     }
 }

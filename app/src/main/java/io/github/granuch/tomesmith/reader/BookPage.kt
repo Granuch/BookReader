@@ -8,7 +8,7 @@ import io.github.granuch.tomesmith.settings.TextSettings
 /** The look of a page. Colors are CSS values, for example `#1d222b`. */
 data class PageStyle(val text: String, val background: String, val accent: String, val settings: TextSettings) {
     /** Whether a page looks the same in both. The ways of turning it and the settings of a PDF are not a part of it. */
-    fun looksLike(other: PageStyle) = this == other.copy(settings = other.settings.copy(animation = settings.animation, volumeKeys = settings.volumeKeys, cropMargins = settings.cropMargins, scrollPages = settings.scrollPages))
+    fun looksLike(other: PageStyle) = this == other.copy(settings = other.settings.copy(animation = settings.animation, volumeKeys = settings.volumeKeys, cropMargins = settings.cropMargins, scrollPages = settings.scrollPages, warmth = settings.warmth))
 }
 
 /** Any address works as long as it does not exist: nothing is ever loaded from the network. */

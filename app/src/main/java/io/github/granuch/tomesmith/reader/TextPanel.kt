@@ -129,6 +129,7 @@ fun TextPanel(
                 rightToLeft?.let { on -> Toggle(R.string.text_right_to_left, on) { onDirection(if (it) ReadingDirection.RIGHT_TO_LEFT else ReadingDirection.LEFT_TO_RIGHT) } }
                 Toggle(R.string.text_animation, text.animation) { on -> onChange { it.copy(animation = on) } }
                 Toggle(R.string.text_volume_keys, text.volumeKeys) { on -> onChange { it.copy(volumeKeys = on) } }
+                Stepper(R.string.text_warmth, text.warmth.toString(), text.warmth, TextSettings.WARMTHS) { step -> onChange { it.copy(warmth = it.warmth + step) } }
                 Toggle(R.string.brightness_phone, brightness.level == null, brightness::followPhone)
                 Text(
                     text = stringResource(R.string.brightness_hint),
