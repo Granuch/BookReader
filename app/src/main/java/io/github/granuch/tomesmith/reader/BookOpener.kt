@@ -12,9 +12,11 @@ import io.github.granuch.tomesmith.book.EpubImages
 import io.github.granuch.tomesmith.book.EpubParser
 import io.github.granuch.tomesmith.book.Fb2Parser
 import io.github.granuch.tomesmith.book.FixedPages
+import io.github.granuch.tomesmith.book.PagesText
 import io.github.granuch.tomesmith.book.PdfBook
 import io.github.granuch.tomesmith.book.PdfParser
 import io.github.granuch.tomesmith.book.ReadingDirection
+import io.github.granuch.tomesmith.book.SearchResult
 import io.github.granuch.tomesmith.book.TxtParser
 import io.github.granuch.tomesmith.book.findClues
 import io.github.granuch.tomesmith.book.someLines
@@ -37,6 +39,7 @@ import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -156,6 +159,15 @@ class BookOpener(
             BookFormat.CBZ -> BookClues()
             BookFormat.PDF -> PdfBook(file).use { findClues(it.someLines(), book.identifier) }
             else -> findClues(BookText(parse(book, file)).lines(), book.identifier)
+        }
+    }
+
+    /** Looks for [query] in a book that is not open. Null when it has no words, such as a scan. Throws like [content]. */
+    suspend fun find(bookId: Long, query: String, limit: Int): SearchResult? = withFile(bookId) { book, file ->
+        when (book.format) {
+            BookFormat.CBZ -> null
+            BookFormat.PDF -> PdfBook(file).use { pdf -> if (pdf.hasLetters) PagesText(pdf).find(query, limit).last().takeIf { it.hasWords } else null }
+            else -> BookText(parse(book, file)).find(query, limit)
         }
     }
 

@@ -71,6 +71,8 @@ import io.github.granuch.tomesmith.data.FbReader
 import io.github.granuch.tomesmith.data.folderName
 import io.github.granuch.tomesmith.data.folderStart
 import io.github.granuch.tomesmith.library.BookScreen
+import io.github.granuch.tomesmith.library.BookSearchScreen
+import io.github.granuch.tomesmith.library.BookSearchViewModel
 import io.github.granuch.tomesmith.library.BookViewModel
 import io.github.granuch.tomesmith.library.CorrectionScreen
 import io.github.granuch.tomesmith.library.CorrectionViewModel
@@ -84,18 +86,19 @@ import io.github.granuch.tomesmith.library.QuotesViewModel
 import io.github.granuch.tomesmith.library.RemovalDialog
 import io.github.granuch.tomesmith.library.ReviewScreen
 import io.github.granuch.tomesmith.library.ReviewViewModel
+import io.github.granuch.tomesmith.library.SeriesScreen
+import io.github.granuch.tomesmith.library.SeriesViewModel
 import io.github.granuch.tomesmith.library.ShelfScreen
 import io.github.granuch.tomesmith.library.ShelfViewModel
 import io.github.granuch.tomesmith.library.VersionsScreen
 import io.github.granuch.tomesmith.library.VersionsViewModel
 import io.github.granuch.tomesmith.library.readPicture
 import io.github.granuch.tomesmith.library.withoutData
+import io.github.granuch.tomesmith.reader.Arrival
+import io.github.granuch.tomesmith.reader.EndActions
 import io.github.granuch.tomesmith.reader.NotesViewModel
 import io.github.granuch.tomesmith.reader.ReaderScreen
-import io.github.granuch.tomesmith.reader.EndActions
 import io.github.granuch.tomesmith.reader.ReaderViewModel
-import io.github.granuch.tomesmith.library.SeriesScreen
-import io.github.granuch.tomesmith.library.SeriesViewModel
 import io.github.granuch.tomesmith.reader.TextViewModel
 import io.github.granuch.tomesmith.settings.CatalogSection
 import io.github.granuch.tomesmith.settings.SettingsScreen
@@ -132,7 +135,11 @@ private data object SettingsRoute : NavKey
 private data object UploadRoute : NavKey
 
 @Serializable
-private data class ReaderRoute(val bookId: Long, val visited: Int? = null) : NavKey
+private data class ReaderRoute(val bookId: Long, val visited: Int? = null, val query: String? = null, val nth: Int = 0) : NavKey
+
+/** The search in the texts of all books. */
+@Serializable
+private data class BookSearchRoute(val query: String) : NavKey
 
 /** The quotes of all books when [bookId] is null. */
 @Serializable
@@ -228,6 +235,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             onShelf = { id -> backStack.add(ShelfRoute(id)) },
                             onSeries = { name -> backStack.add(SeriesRoute(name)) },
                             onVersions = { backStack.add(VersionsRoute) },
+                            onSearchBooks = { query -> backStack.add(BookSearchRoute(query)) },
                             onView = model::setView,
                             onChooseFolder = chooseFolder,
                             onRefresh = model::refresh,
@@ -353,6 +361,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             speed = speed,
                             look = it,
                             direction = direction,
+                            arrival = route.query?.let { words -> route.visited?.let { Arrival(words, it, route.nth) } },
                             fontError = fontError,
                             fonts = container.fonts,
                             onPage = model::onPage,
@@ -382,6 +391,19 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             onBack = { backStack.remove(route) },
                         )
                     }
+                }
+                entry<BookSearchRoute> { route ->
+                    val model = viewModel { BookSearchViewModel(route.query, container.search, createSavedStateHandle()) }
+                    val query by model.query.collectAsStateWithLifecycle()
+                    val state by model.state.collectAsStateWithLifecycle()
+                    BookSearchScreen(
+                        query = query,
+                        state = state,
+                        onSearch = model::find,
+                        onOpen = { id, words, hit -> backStack.add(ReaderRoute(id, hit.start, words, hit.nth)) },
+                        onBack = { backStack.remove(route) },
+                        contentPadding = padding,
+                    )
                 }
                 entry<QuotesRoute> { route ->
                     val model = viewModel { QuotesViewModel(route.bookId, container.library, container.notes) }

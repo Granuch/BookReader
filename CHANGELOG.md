@@ -11,6 +11,9 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 - Share or save your quotes as a Markdown file, which Obsidian and many other apps for notes can read: those of one book, or everything that the list shows at the moment.
 - Share a quote as a picture, with the cover, the title and the author of the book, in the colors of the page.
 
+### Library
+- Search in the text of all books. Type a word into the search of the library and choose “Search for … in the text of all books”. A found place opens its book there, and Back leads to the list again. Your place in that book stays until you turn a page.
+
 ### Safety
 - Books no longer disappear from the library when Android shows the folder as empty by mistake. Tomesmith says that the folder cannot be read right now and keeps showing your books. The backup folder is treated with the same care.
 - What you have read and marked goes into the main file of the database whenever you leave the app. Until now it could stay in a separate file for hours, and damage to that file would have cost all of it.
