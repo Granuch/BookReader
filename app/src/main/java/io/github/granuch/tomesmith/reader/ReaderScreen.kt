@@ -373,8 +373,6 @@ private fun OpenedBook(
                 }
             }
         }
-        // Far enough from the edge that the finger does not cover it.
-        if (brightness.isSliding) BrightnessMeter(brightness.level ?: 0f, Modifier.align(Alignment.CenterStart).padding(start = 88.dp))
         selection?.takeIf { it.settled }?.let { now ->
             SelectionBar(
                 top = now.below,
@@ -523,6 +521,9 @@ private fun OpenedBook(
             )
             Overlay.TEXT -> TextPanel(text, rightToLeft.takeIf { state.book.pages != null }, state.book.pages?.isArt == false, onDirection, ownFont, fontError, onText, onChooseFont, brightness, Modifier.align(Alignment.BottomCenter))
         }
+        lightFilter(text.warmth, brightness.level)?.let { LightFilter(it, Modifier.matchParentSize()) }
+        // Far enough from the edge that the finger does not cover it, and above the filter: it shows the way back from the dark.
+        if (brightness.isSliding) BrightnessMeter(brightness.level ?: 0f, Modifier.align(Alignment.CenterStart).padding(start = 88.dp))
     }
 }
 

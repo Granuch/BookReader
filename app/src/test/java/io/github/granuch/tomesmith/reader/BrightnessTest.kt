@@ -1,5 +1,7 @@
 package io.github.granuch.tomesmith.reader
 
+import androidx.compose.ui.graphics.Color
+import io.github.granuch.tomesmith.settings.TextSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -32,9 +34,30 @@ class BrightnessTest {
         control.slide(0.5f)
         assertEquals(1f, control.level!!, 0f)
         control.slide(-2f)
-        assertEquals(0f, control.level!!, 0f)
+        assertEquals(DARKEST, control.level!!, 0f)
         // Never quite black.
-        assertTrue(lightOf(0f) > 0f)
+        assertTrue(lightOf(DARKEST) > 0f)
+        val darkest = lightFilter(0, DARKEST)!!
+        assertTrue("$darkest", darkest.red in 0.3f..0.4f)
+    }
+
+    @Test fun nothingLiesOverThePageWithoutNeed() {
+        assertNull(lightFilter(0, null))
+        assertNull(lightFilter(0, 0f))
+        assertNull(lightFilter(0, 1f))
+    }
+
+    @Test fun warmLightTakesAwayBlueFirst() {
+        var before = Color.White
+        for (warmth in TextSettings.WARMTHS.drop(1)) {
+            val color = lightFilter(warmth, 0.7f)!!
+            assertEquals("The page is not darker for it", 1f, color.red, 0f)
+            assertTrue("$warmth: $color", color.green < before.green && color.blue < before.blue && color.blue < color.green && color.blue > 0.4f)
+            before = color
+        }
+        val both = lightFilter(5, -0.25f)!!
+        assertEquals(0.675f, both.red, 0.01f)
+        assertTrue(both.blue < both.green && both.green < both.red)
     }
 
     @Test fun thePhoneCanTakeOverAgain() {

@@ -37,7 +37,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
 
     val text: Flow<TextSettings> = store.data.map(::readText).distinctUntilChanged()
 
-    /** From 0 to 1 while reading, or null for the brightness of the phone. It belongs to this screen, so it is not in a backup. */
+    /** A level of `BrightnessControl` while reading, or null for the brightness of the phone. It belongs to this screen, so it is not in a backup. */
     val brightness: Flow<Float?> = store.data.map { it[BRIGHTNESS] }.distinctUntilChanged()
 
     /** The key of the user for Google Books. A secret: it is in no backup and in no log. */
@@ -131,6 +131,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             volumeKeys = settings[VOLUME_KEYS] ?: default.volumeKeys,
             cropMargins = settings[CROP_MARGINS] ?: default.cropMargins,
             scrollPages = settings[SCROLL_PAGES] ?: default.scrollPages,
+            warmth = settings[WARMTH] ?: default.warmth,
         ).valid()
     }
 
@@ -155,6 +156,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         settings[VOLUME_KEYS] = text.volumeKeys
         settings[CROP_MARGINS] = text.cropMargins
         settings[SCROLL_PAGES] = text.scrollPages
+        settings[WARMTH] = text.warmth
     }
 
     /** Settings that make sense on another phone. Folders and font files do not. */
@@ -182,6 +184,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             .put("volumeKeys", text.volumeKeys)
             .put("cropMargins", text.cropMargins)
             .put("scrollPages", text.scrollPages)
+            .put("warmth", text.warmth)
     }
 
     /** What is missing in [saved], for example because the backup is older, keeps its current value. */
@@ -212,6 +215,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
                 volumeKeys = saved.optBoolean("volumeKeys", now.volumeKeys),
                 cropMargins = saved.optBoolean("cropMargins", now.cropMargins),
                 scrollPages = saved.optBoolean("scrollPages", now.scrollPages),
+                warmth = saved.optInt("warmth", now.warmth),
             )
         }
     }
@@ -246,6 +250,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         private val VOLUME_KEYS = booleanPreferencesKey("volumeKeys")
         private val CROP_MARGINS = booleanPreferencesKey("cropMargins")
         private val SCROLL_PAGES = booleanPreferencesKey("scrollPages")
+        private val WARMTH = intPreferencesKey("warmth")
         private val ANIMATION = booleanPreferencesKey("animation")
 
         /** An unknown name, for example from a newer version, counts as not set. */
