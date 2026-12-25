@@ -192,6 +192,22 @@ class BookScrollView(context: Context) : BookView(context) {
 
     override fun isComing(step: Int) = if (step > 0) !endIsKnown() else index > 0 && parts[index - 1]?.height == 0
 
+    override val canFlow get() = true
+
+    override val flowHeight get() = height.toFloat()
+
+    override fun flow(distance: Float): Boolean {
+        if (touching || gliding || book == null) return true
+        if (isAtEnd) return false
+        pauseCounter()
+        move(distance)
+        return true
+    }
+
+    override fun tellPlace() {
+        if (!touching && !gliding && book != null) rest(moved = true)
+    }
+
     /** Moves the text up by [distance], as far as there is text. Returns how far it went. */
     private fun move(distance: Float): Float {
         val real = distance.coerceIn(-above(), below().coerceAtLeast(0f))

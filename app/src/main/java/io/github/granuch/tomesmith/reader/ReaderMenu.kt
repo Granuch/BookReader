@@ -79,6 +79,8 @@ internal fun MenuBottom(
     onJumpForward: () -> Unit,
     onContents: () -> Unit,
     onNotes: () -> Unit,
+    /** From now on the pages turn by themselves. */
+    onAuto: () -> Unit,
     /** Asks for the number of a page. Only the pages of a PDF and a comic have numbers that never change. */
     onPage: () -> Unit,
     modifier: Modifier,
@@ -155,6 +157,7 @@ internal fun MenuBottom(
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
                 PanelButton(R.drawable.ic_contents, R.string.contents, onContents)
                 PanelButton(R.drawable.ic_quote, R.string.notes, onNotes)
+                PanelButton(R.drawable.ic_auto, R.string.auto, onAuto)
             }
         }
     }

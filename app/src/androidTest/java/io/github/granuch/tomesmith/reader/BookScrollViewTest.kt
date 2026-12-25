@@ -105,6 +105,46 @@ class BookScrollViewTest {
         }
     }
 
+    /** In small steps, as when the text moves by itself. */
+    @Test fun aTextThatFlowsPassesWithoutGapsAndStopsAtTheEnd() {
+        open(0)
+        last()
+        assertTrue(view.canFlow)
+        var steps = 0
+        var going = true
+        while (going) {
+            main { going = view.flow(view.flowHeight / 40) }
+            // The next part has to be laid out while the text moves.
+            Thread.sleep(16)
+            if (++steps % 20 == 0) main { view.tellPlace() }
+            check(steps < 5_000) { "The end was never reached" }
+        }
+        main { view.tellPlace() }
+        assertEquals(content.length, last().end)
+        assertEquals("Arriving is not going on", 0, ends)
+        val pieces = generateSequence { read.poll() }.toList()
+        assertEquals(0 to content.length, pieces.first().start to pieces.last().end)
+        pieces.zipWithNext().forEach { (a, b) -> assertEquals("$pieces", a.end, b.start) }
+    }
+
+    @Test fun aFingerHoldsATextThatFlows() {
+        open(0)
+        val page = last()
+        val down = MotionEvent.obtain(1, 1, MotionEvent.ACTION_DOWN, view.width / 2f, view.height / 2f, 0)
+        main {
+            view.dispatchTouchEvent(down)
+            repeat(20) { assertTrue("It only waits", view.flow(50f)) }
+            view.dispatchTouchEvent(MotionEvent.obtain(1, 2, MotionEvent.ACTION_CANCEL, view.width / 2f, view.height / 2f, 0))
+            view.tellPlace()
+        }
+        assertEquals(page.start, last().start)
+        main {
+            view.flow(view.height / 2f)
+            view.tellPlace()
+        }
+        assertTrue(last().start > page.start)
+    }
+
     @Test fun everyTapIsOnePageMore() {
         open(0)
         var page = last()

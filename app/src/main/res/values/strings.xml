@@ -225,6 +225,13 @@
     <!-- Returns to where the reader was before a jump. -->
     <string name="back_to_percent">Back to %1$d%%</string>
     <string name="forward_to_percent">Forward to %1$d%%</string>
+    <!-- Begins to turn the pages without a finger. It has to be short. -->
+    <string name="auto">Auto</string>
+    <string name="auto_own">At your speed</string>
+    <string name="auto_percent">%1$d%% of your speed</string>
+    <string name="auto_slower">Slower</string>
+    <string name="auto_faster">Faster</string>
+    <string name="auto_stop">Stop</string>
     <string name="chapter_previous">Previous chapter</string>
     <string name="chapter_next">Next chapter</string>
     <string name="footnote">Footnote</string>

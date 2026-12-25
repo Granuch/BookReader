@@ -21,6 +21,18 @@ interface Pager {
 
     /** Takes the selection away and leaves the text as it is. */
     fun clearSelection()
+
+    /** Whether the text can move slowly by itself, and does not have to be turned page by page. */
+    val canFlow: Boolean get() = false
+
+    /** How high the piece is that [Page] stands for when it was reported last. */
+    val flowHeight: Float get() = 0f
+
+    /** Moves the text on by [distance], unless a finger holds it. False at the end of the book. */
+    fun flow(distance: Float): Boolean = false
+
+    /** Reports the place of a text that is moving, as if it had come to rest. */
+    fun tellPlace() = Unit
 }
 
 /** Colors of paper and ink, whether pages slide, whether the next page is on the left, and whether empty margins are cut off. */

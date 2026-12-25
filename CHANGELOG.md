@@ -12,6 +12,10 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 - Go to the previous and the next chapter with the arrows beside its name in the menu. The number of the page is shown there too, also while you move the slider.
 - After “Back to 12%” you can go forward again to the place that you have just left.
 - Text settings for one book: switch on “Only for this book”, and what you change then stays with this book. Everything else still follows the settings for all books.
+- Pages turn by themselves, or the text moves slowly when you scroll: “Auto” in the menu. It begins at your own reading speed, can be made slower or faster on the way, and a tap stops it. It also stops when you leave the app, or when nothing was touched for half an hour.
+
+### Fixed
+- The clock and the signs at the top of the phone can be read on the screen for a password too when the page is dark and the app is light.
 
 ### Good to know
 - This version changes the database. An older version cannot be installed over it.

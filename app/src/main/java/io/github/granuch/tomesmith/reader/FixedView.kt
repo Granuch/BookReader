@@ -624,6 +624,9 @@ abstract class FixedView(context: Context) : View(context), Pager {
     protected val density = context.resources.displayMetrics.density
     private var tracker: VelocityTracker? = null
 
+    /** Whether a finger is on the page. */
+    protected val touching get() = tracker != null
+
     /** A tap beside the selection only takes it away. */
     private var dismissing = false
 

@@ -89,7 +89,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** What is shown over the page. */
-private enum class Overlay { NONE, MENU, TEXT, CONTENTS, NOTES, QUOTE, EDITOR, LOOK_UP, NOTE, SEARCH, FOUND, GO_TO, LINK, END, PICTURE }
+private enum class Overlay { NONE, MENU, TEXT, CONTENTS, NOTES, QUOTE, EDITOR, LOOK_UP, NOTE, SEARCH, FOUND, GO_TO, LINK, END, PICTURE, AUTO }
 
 /** How long the screen stays on without a page turn. After that the phone's own timeout applies. */
 private const val SCREEN_ON_MS = 5 * 60_000L
@@ -121,6 +121,7 @@ fun ReaderScreen(
     end: EndActions,
     onBack: () -> Unit,
 ) = PageColors(look.text.theme) {
+    BarSigns(isDark(look.text.theme, isSystemInDarkTheme()))
     when (state) {
         ReaderState.Loading -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         is ReaderState.Failed -> Failure(state, onBack)
@@ -247,8 +248,10 @@ private fun OpenedBook(
     BackHandler(enabled = overlay != Overlay.NONE && overlay != Overlay.MENU) {
         overlay = if (overlay == Overlay.FOUND) Overlay.SEARCH else Overlay.NONE
     }
-    FullScreen(barsVisible = overlay == Overlay.MENU || overlay == Overlay.CONTENTS || overlay == Overlay.NOTES || overlay == Overlay.SEARCH, darkPage = isDark(text.theme, isSystemInDarkTheme()))
+    FullScreen(barsVisible = overlay == Overlay.MENU || overlay == Overlay.CONTENTS || overlay == Overlay.NOTES || overlay == Overlay.SEARCH)
     KeepScreenOn(place.page)
+    var autoPercent by rememberSaveable { mutableIntStateOf(100) }
+    if (overlay == Overlay.AUTO) AutoReading(pager, place.page, speed, autoPercent, state.book.pages != null, onStop = { overlay = Overlay.NONE })
     // A panel over the page or selected words come first.
     if (text.volumeKeys && overlay == Overlay.NONE && selection == null) TurnWithVolumeKeys { pager?.turn(it) }
     val bookmarked = hasBookmark(notes.bookmarks, place.page)
@@ -377,6 +380,7 @@ private fun OpenedBook(
                         modifier = Modifier.matchParentSize(),
                     )
                 }
+                if (overlay == Overlay.AUTO) AutoBar(autoPercent, { autoPercent = it }, { overlay = Overlay.NONE }, Modifier.matchParentSize())
             }
         }
         selection?.takeIf { it.settled }?.let { now ->
@@ -407,7 +411,7 @@ private fun OpenedBook(
         }
         val ownFont = remember(text.ownFont) { text.ownFont?.let { fonts.ownFile(it.file) } }
         when (overlay) {
-            Overlay.NONE, Overlay.FOUND -> Unit
+            Overlay.NONE, Overlay.FOUND, Overlay.AUTO -> Unit
             Overlay.SEARCH -> SearchPanel(
                 words = words,
                 result = found,
@@ -507,6 +511,10 @@ private fun OpenedBook(
                     onJumpForward = jumpForward,
                     onContents = { overlay = Overlay.CONTENTS },
                     onNotes = { overlay = Overlay.NOTES },
+                    onAuto = {
+                        autoPercent = 100
+                        overlay = Overlay.AUTO
+                    },
                     onPage = { overlay = Overlay.GO_TO },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
@@ -680,7 +688,7 @@ internal fun ChapterBar(state: ReaderState.Ready, offset: Int, rightToLeft: Bool
 }
 
 @Composable
-private fun FullScreen(barsVisible: Boolean, darkPage: Boolean) {
+private fun FullScreen(barsVisible: Boolean) {
     val window = LocalActivity.current?.window ?: return
     val controller = remember(window) { WindowCompat.getInsetsController(window, window.decorView) }
     DisposableEffect(controller, barsVisible) {
@@ -691,7 +699,13 @@ private fun FullScreen(barsVisible: Boolean, darkPage: Boolean) {
     DisposableEffect(controller) {
         onDispose { controller.show(WindowInsetsCompat.Type.systemBars()) }
     }
-    // The page may be dark while the rest of the app is light, and the other way round.
+}
+
+/** The clock and the buttons of the phone. The page, and the screen for a password, may be dark while the rest of the app is light. */
+@Composable
+private fun BarSigns(darkPage: Boolean) {
+    val window = LocalActivity.current?.window ?: return
+    val controller = remember(window) { WindowCompat.getInsetsController(window, window.decorView) }
     DisposableEffect(controller, darkPage) {
         val before = controller.isAppearanceLightStatusBars
         controller.isAppearanceLightStatusBars = !darkPage
