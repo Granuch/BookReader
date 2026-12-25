@@ -90,11 +90,11 @@ internal fun LibraryButtons(view: LibraryView, onSearch: () -> Unit, onNewShelf:
 }
 
 @Composable
-internal fun SearchRow(words: TextFieldState, onClose: () -> Unit) {
+internal fun SearchRow(words: TextFieldState, label: String, onClose: () -> Unit) {
     val focus = remember { FocusRequester() }
     Row(verticalAlignment = Alignment.CenterVertically) {
         MenuButton(R.drawable.ic_back, R.string.close, onClose)
-        SearchField(words, focus, stringResource(R.string.library_search), Modifier.weight(1f))
+        SearchField(words, focus, label, Modifier.weight(1f))
         if (words.text.isNotEmpty()) {
             MenuButton(R.drawable.ic_close, R.string.search_clear, {
                 words.clearText()

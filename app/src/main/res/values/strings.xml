@@ -199,6 +199,7 @@
     <!-- When a finger was held on a page of a PDF. -->
     <string name="pdf_no_words">There are no words to select here. Scanned pages are only pictures.</string>
     <string name="pdf_words_android">This phone cannot tell the words of a PDF yet. A Google Play system update brings that, see the settings of the phone. Bookmarks work without it.</string>
+    <string name="quotes_search">Search in quotes and notes</string>
     <string name="quotes_share">Share all quotes of this book</string>
     <string name="quotes_book_gone">This book is not on the phone any more.</string>
     <plurals name="quotes_count">

@@ -33,6 +33,19 @@ class QuotesTest {
         assertEquals(emptyList<BookQuotes>(), groups.only(QuoteColor.GREEN))
     }
 
+    @Test fun everyWordIsLookedForInTheQuoteTheNoteAndTheBook() {
+        val groups = listOf(
+            BookQuotes(book(1, "The Road", "Anna Example"), listOf(quote(1, 5), quote(1, 8, "Ещё раз перечитать")), here = true),
+            BookQuotes(book(2, "Two", null), listOf(quote(2, 7).copy(color = QuoteColor.RED)), here = true),
+        )
+        fun found(query: String, color: QuoteColor? = null) = groups.only(color, query).flatMap { it.quotes }.map { it.startOffset }
+        assertEquals("Case and the dots of the letter yo do not count", listOf(8), found("еще ПЕРЕ"))
+        assertEquals("One word in the book and one in the quote", listOf(5), found("example 5"))
+        assertEquals(listOf(5, 8), found(" road "))
+        assertEquals(listOf(7), found("words", QuoteColor.RED))
+        assertEquals("Not all of the words are there", emptyList<Int>(), found("road two"))
+    }
+
     @Test fun otherAppsGetPlainText() {
         val group = BookQuotes(book(1, "The Road", "A. Example"), listOf(quote(1, 1), quote(1, 2, "Mine")), here = true)
         assertEquals("A. Example, The Road\n\n\u201Cwords 1\u201D\n\n\u201Cwords 2\u201D\nNote: Mine", quotesAsText(group, "Note"))
