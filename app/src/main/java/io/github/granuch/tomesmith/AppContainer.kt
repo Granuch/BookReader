@@ -4,6 +4,8 @@ import android.app.Application
 import android.app.UiModeManager
 import android.content.Context
 import android.content.Intent
+import android.database.SQLException
+import android.util.Log
 import android.util.Xml
 import io.github.granuch.tomesmith.backup.BackupArchive
 import io.github.granuch.tomesmith.backup.BackupManager
@@ -31,6 +33,7 @@ import io.github.granuch.tomesmith.upload.BookReceiver
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -91,9 +94,24 @@ class AppContainer(private val context: Context) {
     /** Saves the time of the last page and then, once a day, everything. */
     fun readingPaused() {
         val saving = recorder.paused()
+        lastPage = saving
         scope.launch {
             saving?.join()
             backups.backUpIfDue()
+        }
+    }
+
+    private var lastPage: Job? = null
+
+    /** The app is not seen any more. */
+    fun left() {
+        scope.launch {
+            lastPage?.join()
+            try {
+                if (!database.mergeJournal()) Log.i("AppContainer", "The database is in use, its journal stays for now")
+            } catch (e: SQLException) {
+                Log.w("AppContainer", "The journal of the database cannot be merged", e)
+            }
         }
     }
 

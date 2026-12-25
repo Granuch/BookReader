@@ -6,6 +6,7 @@ import androidx.room3.Database
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
 import androidx.room3.migration.AutoMigrationSpec
+import androidx.room3.useWriterConnection
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
@@ -48,6 +49,15 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun reading(): ReadingDao
 
     abstract fun notes(): NotesDao
+
+    /**
+     * Moves everything from the journal, where SQLite writes first, into the main file and empties the journal. By
+     * itself SQLite does that only after about a thousand changes, and until then a damaged journal would cost all of
+     * them. Returns false when the database is in use at the moment. Then the journal stays, and nothing is lost.
+     */
+    suspend fun mergeJournal(): Boolean = useWriterConnection { connection ->
+        connection.usePrepared("PRAGMA wal_checkpoint(TRUNCATE)") { it.step() && it.getLong(0) == 0L }
+    }
 
     /** The days of books that are finished already: when their last page was shown for the first time. */
     class FinishDays : AutoMigrationSpec {
