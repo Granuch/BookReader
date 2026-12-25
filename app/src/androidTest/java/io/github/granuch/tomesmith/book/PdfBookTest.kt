@@ -6,6 +6,8 @@ import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
+import android.os.Build
+import android.os.ext.SdkExtensions
 import android.util.Base64
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -18,10 +20,16 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+
+/**
+ * Whether this Android can tell the letters of a PDF, find its links to the web and take a password. Older ones learn it
+ * from Google Play, which an emulator does not have. Decided here and not by the app, or a mistake there would skip the tests.
+ */
+internal val newPdf = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM || SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) >= 13
 
 /** A page of every size in [sizes], white with a red square of 100 points in the corner. */
 fun pdf(vararg sizes: Pair<Int, Int>): ByteArray = PdfDocument().run {
@@ -109,6 +117,7 @@ class PdfBookTest {
     }
 
     @Test fun everyLetterHasItsPlace() {
+        assumeTrue("This Android cannot tell the letters", newPdf)
         file.writeBytes(textPdf(listOf("Hello, дорога.", "A find con-", "nected")))
         PdfBook(file).use { book ->
             assertTrue(book.hasLetters)
@@ -148,9 +157,10 @@ class PdfBookTest {
         file.writeBytes(linkedPdf())
         PdfBook(file).use { book ->
             val links = book.links(0)
-            assertEquals("The one to a file is left out", listOf(1 to null, null to "https://example.org/book"), links.map { it.page to it.address })
+            // An older Android tells nothing about the web.
+            assertEquals("The one to a file is left out", listOf(1 to null) + if (newPdf) listOf(null to "https://example.org/book") else emptyList(), links.map { it.page to it.address })
             assertEquals(1, links.linkAt(100f, 50f, 0f)?.page)
-            assertEquals("https://example.org/book", links.linkAt(100f, 90f, 0f)?.address)
+            if (newPdf) assertEquals("https://example.org/book", links.linkAt(100f, 90f, 0f)?.address)
             assertNull(links.linkAt(100f, 130f, 0f))
             assertEquals(emptyList<PageLink>(), book.links(1))
         }
@@ -174,7 +184,11 @@ class PdfBookTest {
     @Test fun aPasswordOpensTheFile() {
         file.writeBytes(lockedPdf)
         for (wrong in listOf(null, "Open sesame")) assertEquals(BookError.LOCKED, assertThrows(BookException::class.java) { PdfBook(file, wrong) }.error)
-        PdfBook(file, PASSWORD).use { assertEquals(1, it.pageCount) }
+        if (newPdf) {
+            PdfBook(file, PASSWORD).use { assertEquals(1, it.pageCount) }
+        } else {
+            assertEquals("Nobody can open it on this Android", BookError.LOCKED, assertThrows(BookException::class.java) { PdfBook(file, PASSWORD) }.error)
+        }
         assertNull("Nobody has seen its pages yet", PdfParser().metadata(file).cover)
     }
 

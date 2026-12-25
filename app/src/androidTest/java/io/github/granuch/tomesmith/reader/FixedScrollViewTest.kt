@@ -11,11 +11,13 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.granuch.tomesmith.book.PdfBook
 import io.github.granuch.tomesmith.book.pdf
+import io.github.granuch.tomesmith.book.newPdf
 import io.github.granuch.tomesmith.book.textPdf
 import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -154,6 +156,7 @@ class FixedScrollViewTest {
     }
 
     @Test fun wordsAreSelectedOnTheirPage() {
+        assumeTrue("This Android cannot tell the letters", newPdf)
         open(textPdf(listOf("First page"), listOf("Second one")))
         // The book ends with its second page of 300 x 400, so that page lies at the lower edge.
         main { view.goTo(1) }

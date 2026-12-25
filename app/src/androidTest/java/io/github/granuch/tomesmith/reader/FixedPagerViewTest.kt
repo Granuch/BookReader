@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -17,6 +18,7 @@ import io.github.granuch.tomesmith.book.PageLink
 import io.github.granuch.tomesmith.book.PdfBook
 import io.github.granuch.tomesmith.book.comic
 import io.github.granuch.tomesmith.book.linkedPdf
+import io.github.granuch.tomesmith.book.newPdf
 import io.github.granuch.tomesmith.book.page
 import io.github.granuch.tomesmith.book.pdf
 import io.github.granuch.tomesmith.book.textPdf
@@ -28,6 +30,7 @@ import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -105,6 +108,26 @@ class FixedPagerViewTest {
             }
         }
         send(MotionEvent.ACTION_UP, way.last())
+    }
+
+    /**
+     * A tap that takes nearly as long as one may. On a slow emulator it can take longer, and then Android is right to call
+     * it a long press. Such a try says nothing about the app, so everything is done once more, beginning with [prepare].
+     */
+    private fun slowTap(at: Pair<Float, Float>, prepare: () -> Unit) {
+        repeat(10) {
+            prepare()
+            val start = SystemClock.uptimeMillis()
+            fun send(action: Int) = main { MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, pager.width * at.first, pager.height * at.second, 0).let { pager.dispatchTouchEvent(it); it.recycle() } }
+            send(MotionEvent.ACTION_DOWN)
+            Thread.sleep((start + 290 - SystemClock.uptimeMillis()).coerceAtLeast(0))
+            send(MotionEvent.ACTION_UP)
+            if (SystemClock.uptimeMillis() - start < ViewConfiguration.getLongPressTimeout()) return
+            Thread.sleep(1_000)
+            main { pager.clearSelection() }
+            shown.clear()
+        }
+        error("This emulator is too slow for a tap")
     }
 
     private fun picture(): Bitmap {
@@ -452,10 +475,12 @@ class FixedPagerViewTest {
         Thread.sleep(300)
         touch(spot(250f, 50f))
         assertEquals("At the side, where a tap turns", 1, followed.poll(5, TimeUnit.SECONDS)?.page)
-        touch(spot(150f, 90f))
-        assertEquals("In the middle, where a tap opens the menu", "https://example.org/book", followed.poll(5, TimeUnit.SECONDS)?.address)
-        nothing()
-        assertEquals(0, centerTaps)
+        if (newPdf) {
+            touch(spot(150f, 90f))
+            assertEquals("In the middle, where a tap opens the menu", "https://example.org/book", followed.poll(5, TimeUnit.SECONDS)?.address)
+            nothing()
+            assertEquals(0, centerTaps)
+        }
         touch(spot(290f, 200f))
         assertEquals(1 to true, next())
     }
@@ -475,17 +500,19 @@ class FixedPagerViewTest {
         assertEquals(0 to true, next())
         assertEquals("In the middle", null, followed.poll(1, TimeUnit.SECONDS))
         assertEquals(1, centerTaps)
-        main { pager.goTo(1) }
-        assertEquals(1 to false, next())
-        main { pager.turn(-1) }
-        Thread.sleep(150)
-        touch(spot(250f, 50f), spot(250f, 50f), wait = 45)
+        slowTap(spot(250f, 50f)) {
+            main { pager.goTo(1) }
+            assertEquals(1 to false, next())
+            main { pager.turn(-1) }
+            Thread.sleep(150)
+        }
         assertEquals("At the side", listOf(0, 1), List(2) { next().first })
         assertEquals(null, followed.poll())
     }
 
     /** Opens a PDF with [pages] of text and waits for it to be drawn. */
     private fun openText(vararg pages: List<String>, paper: Int = Color.WHITE, ink: Int = Color.BLACK) {
+        assumeTrue("This Android cannot tell the letters", newPdf)
         book.close()
         file.writeBytes(textPdf(*pages))
         book = PdfBook(file)
