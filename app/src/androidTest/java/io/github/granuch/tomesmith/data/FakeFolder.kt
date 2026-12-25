@@ -1,5 +1,6 @@
 package io.github.granuch.tomesmith.data
 
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 
@@ -8,6 +9,9 @@ class FakeFolder : BookFolder {
     val files = LinkedHashMap<String, Pair<FolderFile, ByteArray>>()
     var opened = 0
     var broken = false
+
+    /** Files that are there, but not in the list. */
+    var unlisted = emptySet<String>()
 
     /** The files can be read, but not deleted. */
     var locked = false
@@ -18,14 +22,15 @@ class FakeFolder : BookFolder {
         files[id] = FolderFile(id, path, name, data.size.toLong(), modifiedAt) to data
     }
 
-    override fun list(): List<FolderFile> = if (broken) throw IOException("No access") else files.values.map { it.first }
+    override fun list(): List<FolderFile> = if (broken) throw IOException("No access") else files.filterKeys { it !in unlisted }.values.map { it.first }
 
     override fun delete(documentId: String) {
         if (broken || locked || files.remove(documentId) == null) throw IOException("Not deleted")
     }
 
     override fun open(documentId: String): InputStream {
+        val file = files[documentId] ?: throw FileNotFoundException("No such file")
         opened++
-        return files.getValue(documentId).second.inputStream()
+        return file.second.inputStream()
     }
 }

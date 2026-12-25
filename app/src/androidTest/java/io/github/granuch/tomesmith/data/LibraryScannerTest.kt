@@ -101,11 +101,13 @@ class LibraryScannerTest {
         folder.put("1", "a.fb2", fb2("Степь"))
         scan()
         val id = books().single().id
+        // A folder without anything would not be believed.
+        folder.put("2", "photo.jpg", "x")
         val session = database.reading().startSession(ReadingSessionEntity(bookId = id, startedAt = 1, zone = "UTC"))
         database.reading().addVisit(PageVisitEntity(sessionId = session, openedAt = 1, shownMs = 9, countedMs = 9, startOffset = 0, endOffset = 5))
         database.reading().savePosition(ReadingPositionEntity(id, 3, 5, 7))
         val saved = folder.files.toMap()
-        folder.files.clear()
+        folder.files.remove("1")
         scan()
         assertTrue(books().isEmpty())
         assertNull(database.reading().lastBook())
@@ -122,6 +124,25 @@ class LibraryScannerTest {
         folder.broken = true
         assertThrows(IOException::class.java) { scan() }
         assertEquals(1, books().size)
+    }
+
+    /** Seen on a phone on 2026-12-26: an empty list without any error hid the whole library. */
+    @Test fun aListWithoutFilesThatAreThereRemovesNothing() {
+        for (i in 1..3) folder.put("$i", "$i.fb2", fb2("Book $i"))
+        scan()
+        folder.unlisted = setOf("1", "2", "3")
+        assertThrows(IOException::class.java) { scan() }
+        assertEquals("Nothing is listed", 3, books().size)
+        folder.unlisted = setOf("2")
+        assertThrows(IOException::class.java) { scan() }
+        assertEquals("One folder inside is not listed", 3, books().size)
+        folder.unlisted = emptySet()
+        folder.files.remove("2")
+        assertEquals(ScanResult(0, 1, 0), scan())
+        assertEquals("What is really gone goes", listOf("Book 1", "Book 3"), books().map { it.title }.sorted())
+        folder.files.clear()
+        assertThrows(IOException::class.java) { scan() }
+        assertEquals(2, books().size)
     }
 
     @Test fun damagedFileDoesNotStopTheScan() = runBlocking {

@@ -53,9 +53,12 @@ class BackupManagerTest {
         val files = LinkedHashMap<String, ByteArray>()
         var limit = Int.MAX_VALUE
         var bookLimit = Int.MAX_VALUE
+
+        /** Nothing is listed, although everything is there and there is no error. */
+        var silent = false
         val books get() = files.keys.filter { "-book-" in it }
 
-        override fun list() = files.keys.map { BackupFile(it, it) }
+        override fun list() = if (silent) emptyList() else files.keys.map { BackupFile(it, it) }
         override fun create(name: String) = BackupFile(name, name).also { files[name] = ByteArray(0) }
         override fun write(file: BackupFile): OutputStream = object : ByteArrayOutputStream() {
             override fun close() {
@@ -63,7 +66,12 @@ class BackupManagerTest {
             }
         }
         override fun read(file: BackupFile): InputStream = files.getValue(file.name).inputStream()
-        override fun rename(file: BackupFile, name: String) = BackupFile(name, name).also { files[name] = files.remove(file.name)!! }
+        override fun rename(file: BackupFile, name: String): BackupFile {
+            // Android does not replace a file either.
+            val free = generateSequence(0) { it + 1 }.map { if (it == 0) name else "$name ($it)" }.first { it !in files }
+            files[free] = files.remove(file.name)!!
+            return BackupFile(free, free)
+        }
         override fun delete(file: BackupFile) {
             files.remove(file.name)
         }
@@ -366,6 +374,27 @@ class BackupManagerTest {
         time += 86_400_000
         work { backUpIfDue() }
         assertEquals("Everything is saved already", files, folder.files.size)
+    }
+
+    /** Seen on a phone on 2026-12-26. */
+    @Test fun noBookIsCopiedTwiceWhenTheFolderListsNothing() = runBlocking {
+        val hash = receive("Первая")
+        work { chooseFolder("folder") }
+        assertEquals(listOf(bookCopyName(hash)), folder.books)
+        read("a", minutes = 1)
+        folder.silent = true
+        time += 86_400_000
+        work { backUpNow() }
+        assertEquals("The user is told", BackupState.BOOKS_FAILED, manager.state.value)
+        assertEquals(listOf(bookCopyName(hash)), folder.books)
+        assertEquals("The progress is saved all the same", 2, folder.files.size - 1)
+        folder.silent = false
+        time += 86_400_000
+        work { backUpIfDue() }
+        // Nothing was read since then, and still the books are looked after.
+        work { backUpNow() }
+        assertEquals(BackupState.IDLE, manager.state.value)
+        assertEquals(listOf(bookCopyName(hash)), folder.books)
     }
 
     private fun zip(vararg entries: Pair<String, String>): ByteArray = ByteArrayOutputStream().also { out ->
