@@ -2,7 +2,9 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.10.0] - 2026-12-26
+
+Quotes and search: quotes in colors, as a file and as a picture, and a search in the text of all your books.
 
 ### Quotes
 - Quotes in four colors: blue, yellow, green and red. Tap a quote to change its color; the next quotes get the same one. All quotes that you have already are blue.
