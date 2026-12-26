@@ -1,0 +1,65 @@
+name: Try
+on:
+  push:
+    branches: [try-crash]
+permissions:
+  contents: read
+jobs:
+  apks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        kind: [good, broken]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: microsoft
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-provider: basic
+      - if: matrix.kind == 'broken'
+        run: |
+          sed -i 's/if (moved) untold = true/untold = moved/' app/src/main/java/io/github/granuch/tomesmith/reader/BookScrollView.kt
+          git diff --stat
+      - run: |
+          ./gradlew assembleDebug assembleDebugAndroidTest --console=plain
+          mkdir apks
+          cp app/build/outputs/apk/debug/app-debug.apk apks/app.apk
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk apks/test.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apks-${{ matrix.kind }}
+          path: apks/
+  try:
+    needs: apks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [33, 35]
+        what: [good, broken]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apks-${{ matrix.what == 'broken' && 'broken' || 'good' }}
+          path: apks
+      - run: bash .github/scripts/emulator.sh ${{ matrix.api }} reports
+      - if: ${{ startsWith(matrix.what, 'all') }}
+        run: bash .github/scripts/device-tests.sh apks reports
+      - if: ${{ !startsWith(matrix.what, 'all') }}
+        run: |
+          adb install -t apks/app.apk
+          adb install -t apks/test.apk
+          p=io.github.granuch.tomesmith
+          for i in $(seq 20); do
+            timeout 120 adb shell am instrument -w -e class $p.reader.BookScrollViewTest#aMovementIsToldAlthoughAnotherPartComes $p.debug.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' | grep -E '^OK|^Time|Assertion|Exception|Failures' | sort -u | cut -c1-400 | sed 's/^/TRY /' || true
+          done
