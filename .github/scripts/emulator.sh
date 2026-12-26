@@ -41,6 +41,12 @@ timeout 5m adb wait-for-device
 timeout 8m bash -c '
   until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done
   until adb shell dumpsys window | grep mCurrentFocus | grep -v FallbackHome | grep -q u0; do sleep 2; done'
+# On a new emulator Google Play services renew themselves some minutes after the start, and Android then ends every app
+# that has asked them for a font, in the middle of a test. Tomesmith does not need them, nor the maps, which restart all the time.
+for package in com.google.android.gms com.google.android.apps.maps; do
+  adb shell pm disable-user --user 0 "$package"
+done
+adb shell settings put global hide_error_dialogs 1
 adb shell svc power stayon true
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
