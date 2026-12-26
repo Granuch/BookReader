@@ -2,6 +2,11 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- Tomesmith could close by itself while a text was scrolled, above all with “Auto”, when the next chapter came to the top in the very moment in which the page told where its links are.
+
 ## [0.10.0] - 2026-12-26
 
 Quotes and search: quotes in colors, as a file and as a picture, and a search in the text of all your books.

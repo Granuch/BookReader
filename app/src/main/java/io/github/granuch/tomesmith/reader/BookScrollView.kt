@@ -298,8 +298,10 @@ class BookScrollView(context: Context) : BookView(context) {
         return shown
     }
 
-    /** Where a part begins on the screen. */
-    private fun topOf(part: PartView): Float = parts.subMap(index, part.index).values.sumOf { it.height } - hidden
+    /** Where a part begins on the screen. One that has answered late may be above it by now. */
+    private fun topOf(part: PartView): Float =
+        if (part.index >= index) parts.subMap(index, part.index).values.sumOf { it.height } - hidden
+        else -parts.subMap(part.index, index).values.sumOf { it.height } - hidden
 
     /** Asks every part on the screen, and answers once with everything, unless the text has moved on meanwhile. */
     private fun ask(script: (PartView, Float, Float) -> String, answer: (List<Pair<PartView, String>>) -> Unit) {
