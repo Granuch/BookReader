@@ -92,22 +92,27 @@ class FixedPagerViewTest {
         instrumentation.waitForIdleSync()
     }
 
-    /** From and to are parts of the width and the height. */
+    /**
+     * From and to are parts of the width and the height. The movements have the times of a real finger, however slowly the
+     * emulator takes them, or Android sees a finger that rests before it is lifted.
+     */
     private fun touch(vararg way: Pair<Float, Float>, wait: Long = 12) {
         val start = SystemClock.uptimeMillis()
-        fun send(action: Int, at: Pair<Float, Float>) = main {
-            val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, pager.width * at.first, pager.height * at.second, 0)
+        var time = start
+        fun send(action: Int, at: Pair<Float, Float>, time: Long) = main {
+            val event = MotionEvent.obtain(start, time, action, pager.width * at.first, pager.height * at.second, 0)
             pager.dispatchTouchEvent(event)
             event.recycle()
         }
-        send(MotionEvent.ACTION_DOWN, way.first())
+        send(MotionEvent.ACTION_DOWN, way.first(), start)
         way.toList().zipWithNext().forEach { (a, b) ->
             for (i in 1..6) {
                 Thread.sleep(wait)
-                send(MotionEvent.ACTION_MOVE, a.first + (b.first - a.first) * i / 6 to a.second + (b.second - a.second) * i / 6)
+                time += wait
+                send(MotionEvent.ACTION_MOVE, a.first + (b.first - a.first) * i / 6 to a.second + (b.second - a.second) * i / 6, time)
             }
         }
-        send(MotionEvent.ACTION_UP, way.last())
+        send(MotionEvent.ACTION_UP, way.last(), if (way.size > 1) time + wait else SystemClock.uptimeMillis())
     }
 
     /**

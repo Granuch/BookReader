@@ -66,21 +66,23 @@ class FixedScrollViewTest {
         instrumentation.waitForIdleSync()
     }
 
-    /** From and to are parts of the width and the height. */
+    /** From and to are parts of the width and the height. The movements have the times of a real finger, however slow the emulator is. */
     private fun touch(from: Pair<Float, Float>, to: Pair<Float, Float> = from, hold: Long = 0) {
         val start = SystemClock.uptimeMillis()
-        fun send(action: Int, at: Pair<Float, Float>) = main {
-            MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, view.width * at.first, view.height * at.second, 0).let { view.dispatchTouchEvent(it); it.recycle() }
+        fun send(action: Int, at: Pair<Float, Float>, time: Long = SystemClock.uptimeMillis()) = main {
+            MotionEvent.obtain(start, time, action, view.width * at.first, view.height * at.second, 0).let { view.dispatchTouchEvent(it); it.recycle() }
         }
         send(MotionEvent.ACTION_DOWN, from)
         Thread.sleep(hold)
         if (from != to) {
             for (i in 1..10) {
                 Thread.sleep(16)
-                send(MotionEvent.ACTION_MOVE, from.first + (to.first - from.first) * i / 10 to from.second + (to.second - from.second) * i / 10)
+                send(MotionEvent.ACTION_MOVE, from.first + (to.first - from.first) * i / 10 to from.second + (to.second - from.second) * i / 10, start + hold + i * 16)
             }
+            send(MotionEvent.ACTION_UP, to, start + hold + 11 * 16)
+        } else {
+            send(MotionEvent.ACTION_UP, to)
         }
-        send(MotionEvent.ACTION_UP, to)
         rest()
     }
 

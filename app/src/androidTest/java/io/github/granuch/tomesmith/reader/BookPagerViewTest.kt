@@ -244,19 +244,19 @@ class BookPagerViewTest {
     /** A quick swipe with a finger, 60 ms long. With [hold] the finger rests a moment before it is lifted. */
     private fun swipe(step: Int, hold: Long = 0) {
         val start = SystemClock.uptimeMillis()
-        fun send(action: Int, moved: Float) = main {
+        fun send(action: Int, moved: Float, time: Long) = main {
             val x = pager.width * (0.5f - step * (moved - 0.5f) * 0.6f)
-            val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, x, pager.height / 2f, 0)
+            val event = MotionEvent.obtain(start, start + time, action, x, pager.height / 2f, 0)
             pager.dispatchTouchEvent(event)
             event.recycle()
         }
-        send(MotionEvent.ACTION_DOWN, 0f)
+        send(MotionEvent.ACTION_DOWN, 0f, 0)
         for (i in 1..6) {
             Thread.sleep(10)
-            send(MotionEvent.ACTION_MOVE, i / 6f)
+            send(MotionEvent.ACTION_MOVE, i / 6f, i * 10L)
         }
         Thread.sleep(hold)
-        send(MotionEvent.ACTION_UP, 1f)
+        send(MotionEvent.ACTION_UP, 1f, 60 + maxOf(hold, 10))
     }
 
     /** Without speed only the distance counts, also when the page itself could hardly move. */
