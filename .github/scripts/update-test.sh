@@ -127,11 +127,38 @@ for table in book reading_position reading_session page_visit quote; do
   grep -q "^$table|" "$work/old.txt" || fail "The published version has written nothing into $table, so there is nothing to compare"
 done
 
+name_of() { adb shell dumpsys package "$app" | tr -d '\r' | sed -nE 's/.*versionName=(.*)/\1/p' | head -1; }
+published="$(name_of)"
 adb install -r "$work/new.apk"
 adb shell am start -W -n "$app/$app.MainActivity"
 sleep 8
 alive "The new version"
 adb exec-out screencap -p > "$reports/update-after.png"
+# What is new is told once. Between two releases both builds have the same version, and then there is nothing to tell.
+screen=""
+look() {
+  for _ in $(seq 10); do
+    adb shell rm -f /data/local/tmp/ui.xml
+    adb shell uiautomator dump /data/local/tmp/ui.xml > /dev/null 2>&1 || true
+    screen="$(adb shell cat /data/local/tmp/ui.xml 2> /dev/null)" || true
+    if grep -qF "package=\"$app\"" <<< "$screen"; then return; fi
+    sleep 1
+  done
+  fail "The app is not on the screen"
+}
+if [ "$(name_of)" != "$published" ]; then
+  look
+  grep -qF "New in version $(name_of)" <<< "$screen" || fail "The new version does not say what is new"
+  tap Close
+  sleep 2
+  adb shell am force-stop "$app"
+  adb shell am start -W -n "$app/$app.MainActivity"
+  sleep 8
+  alive "The second start"
+  look
+  if grep -qF "New in version" <<< "$screen"; then fail "What is new is told a second time"; fi
+  echo "Version $(name_of) has told once what is new since $published"
+fi
 adb shell input keyevent KEYCODE_HOME
 sleep 3
 rows new > "$work/new.txt"

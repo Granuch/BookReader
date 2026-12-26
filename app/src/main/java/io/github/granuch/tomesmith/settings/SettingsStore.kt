@@ -59,6 +59,20 @@ class SettingsStore(private val store: DataStore<Preferences>) {
     /** Every book that came before this time and that only the app has is in the backup folder. */
     val booksSavedAt: Flow<Long?> = store.data.map { it[BOOKS_SAVED] }.distinctUntilChanged()
 
+    /** The version whose news the user has seen, or with which the app came to the phone. It belongs to this phone, so it is not in a backup. */
+    val seenVersion: Flow<String?> = store.data.map { it[SEEN_VERSION] }.distinctUntilChanged()
+
+    /** The version that Android was asked to install, until it is known how that has ended. */
+    val expectedVersion: Flow<String?> = store.data.map { it[EXPECTED_VERSION] }.distinctUntilChanged()
+
+    suspend fun setSeenVersion(version: String) {
+        store.edit { it[SEEN_VERSION] = version }
+    }
+
+    suspend fun setExpectedVersion(version: String?) {
+        store.edit { if (version == null) it.remove(EXPECTED_VERSION) else it[EXPECTED_VERSION] = version }
+    }
+
     suspend fun setFolder(folder: String) {
         store.edit { it[FOLDER] = folder }
     }
@@ -259,6 +273,8 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         private val GOOGLE_KEY = stringPreferencesKey("googleBooksKey")
         private val LOOK_UP_APP = stringPreferencesKey("lookUpApp")
         private val QUOTE_COLOR = stringPreferencesKey("quoteColor")
+        private val SEEN_VERSION = stringPreferencesKey("seenVersion")
+        private val EXPECTED_VERSION = stringPreferencesKey("expectedVersion")
         private val SCROLL = booleanPreferencesKey("scroll")
         private val VOLUME_KEYS = booleanPreferencesKey("volumeKeys")
         private val CROP_MARGINS = booleanPreferencesKey("cropMargins")

@@ -35,7 +35,7 @@ Android 13 or later
 
 ## Your data stays yours
 
-Everything is stored on the phone. Tomesmith never goes online by itself: it listens in your Wi-Fi only while you receive books, asks GitHub for a new version only when you tap the button, and sends the title of a book, or a few words from it, to a catalogue only when you look it up. Books are never changed, and nothing is deleted unless you do it.
+Everything is stored on the phone. Tomesmith never goes online by itself: it listens in your Wi-Fi only while you receive books, asks GitHub for a new version and downloads it only when you tap the button, and sends the title of a book, or a few words from it, to a catalogue only when you look it up. Books are never changed, and nothing is deleted unless you do it.
 
 ## Install
 
@@ -43,7 +43,7 @@ Everything is stored on the phone. Tomesmith never goes online by itself: it lis
 2. Open it. Android asks once whether the browser may install apps.
 3. Choose the folder with your books.
 
-Updates install over the old version and keep everything. [Obtainium](https://github.com/ImranR98/Obtainium) can install them for you.
+Later versions come from the app itself: **Settings**, then **Check for a new version**. Tomesmith downloads the new version, checks that it is genuine, makes a backup, and hands it to Android. Updates install over the old version and keep everything. [Obtainium](https://github.com/ImranR98/Obtainium) can also install them for you.
 
 ## More
 

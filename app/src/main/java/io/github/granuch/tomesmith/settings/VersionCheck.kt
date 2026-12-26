@@ -37,10 +37,7 @@ data class AppVersion(val major: Int, val minor: Int, val patch: Int, val beta: 
     }
 }
 
-/**
- * Asks GitHub which release is the newest. It is the only connection that the app opens by itself, and only
- * when the user taps the button. Nothing about the user or the phone goes along.
- */
+/** Asks GitHub which release is the newest, only when the user taps the button. Nothing about the user or the phone goes along. */
 fun latestRelease(): AppVersion {
     val connection = URL(LATEST_RELEASE).openConnection() as HttpURLConnection
     try {

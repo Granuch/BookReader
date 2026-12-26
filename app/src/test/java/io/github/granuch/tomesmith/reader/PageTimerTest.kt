@@ -33,6 +33,19 @@ class PageTimerTest {
         assertNotEquals(visit.number, last.number)
     }
 
+    @Test fun askingDoesNotStopTheClock() {
+        assertNull(timer.soFar())
+        timer.resume()
+        timer.show(1, first)
+        wait(10)
+        val now = timer.soFar()!!
+        assertEquals(10_000, now.shownMs)
+        wait(5)
+        val later = timer.pause()!!
+        assertEquals("The same visit, only longer", now.copy(shownMs = 15_000), later)
+        assertNull("Nobody sees the page", timer.soFar())
+    }
+
     @Test fun idleTimeAndQuickLooksAreNotCounted() {
         timer.resume()
         timer.show(1, first)

@@ -66,6 +66,13 @@ class ReadingRecorder(
     /** Saves the time at once, because Android may stop the app from now on without a warning. */
     fun paused(): Job? = save(timer.pause())
 
+    /** Returns when everything that was read until now is saved. */
+    suspend fun finishSaving() {
+        save(timer.soFar())
+        // The lock is fair, so whoever gets it now comes after all of that.
+        mutex.withLock { }
+    }
+
     fun closed() {
         save(timer.close())
     }

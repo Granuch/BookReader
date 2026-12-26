@@ -32,7 +32,7 @@ The tests in `app/src/androidTest` need an emulator:
 ./gradlew connectedDebugAndroidTest
 ```
 
-On GitHub the workflow `device-tests.yml` runs them on Android 13 and 15 for every pull request. It also installs the published version, reads and marks something with it, puts the new one over it, and compares every row of the database. By hand the workflow can repeat the tests up to five times, to find those that fail only sometimes.
+On GitHub the workflow `device-tests.yml` runs them on Android 13 and 15 for every pull request. It also installs the published version, reads and marks something with it, puts the new one over it, and compares every row of the database. It also lets the app replace itself, as an update from the settings does. By hand the workflow can repeat the tests up to five times, to find those that fail only sometimes.
 
 ## Making a release
 
@@ -40,6 +40,10 @@ On GitHub the workflow `device-tests.yml` runs them on Android 13 and 15 for eve
 2. After the merge, put a tag with the same version on `master`, for example `v0.1.0`. A version like `0.2.0-beta.1` becomes a pre-release and takes its text from "Unreleased".
 3. The workflow `release.yml` builds the APK and runs the device tests and the update test. Only when they are green does it ask for an approval, sign the APK, and leave a draft release.
 4. Install the APK from the draft. If it is good, publish the draft. A bad release is never replaced: fix it and release the next version.
+
+The app itself looks for new versions in these releases. It loads `tomesmith-<version>.apk` and `tomesmith-<version>.apk.sha256` from the release `v<version>` and shows its text until the first line `---`. Versions that are already installed know nothing else, so these names and the signing key have to stay. After an update the app reads what is new in its own copy of `CHANGELOG.md`.
+
+To try an update before a release, a build needs the release key and a lower version than the published one. A debug build is another app for Android and cannot be updated with a release.
 
 ## Checking an APK
 

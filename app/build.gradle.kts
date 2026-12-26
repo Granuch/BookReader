@@ -86,6 +86,30 @@ android {
     }
 }
 
+/** The app reads in it what is new after an update, without the internet. */
+abstract class CopyChangelog : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val changelog: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val folder: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        changelog.get().asFile.copyTo(folder.get().file("CHANGELOG.md").asFile, overwrite = true)
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val copy = tasks.register<CopyChangelog>("copy${variant.name.replaceFirstChar(Char::uppercase)}Changelog") {
+            changelog = rootProject.layout.projectDirectory.file("CHANGELOG.md")
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(copy, CopyChangelog::folder)
+    }
+}
+
 room3 {
     schemaDirectory("$projectDir/schemas")
 }

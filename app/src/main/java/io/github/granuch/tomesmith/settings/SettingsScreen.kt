@@ -43,6 +43,7 @@ fun SettingsScreen(
     onReceive: () -> Unit,
     newest: VersionState,
     onCheckVersion: () -> Unit,
+    onUpdate: (AppVersion) -> Unit,
     contentPadding: PaddingValues,
     backup: @Composable () -> Unit,
     catalog: @Composable () -> Unit,
@@ -88,7 +89,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(24.dp))
         HorizontalDivider()
         SectionTitle(stringResource(R.string.settings_about))
-        About(newest, onCheckVersion)
+        About(newest, onCheckVersion, onUpdate)
         Spacer(Modifier.height(20.dp))
     }
 }
@@ -116,7 +117,7 @@ private fun Choice(name: String, selected: Boolean, onChoose: () -> Unit) {
 }
 
 @Composable
-private fun About(newest: VersionState, onCheck: () -> Unit) {
+private fun About(newest: VersionState, onCheck: () -> Unit, onUpdate: (AppVersion) -> Unit) {
     val context = LocalContext.current
     val version = remember(context) { installedVersion(context) }
     Text(stringResource(R.string.settings_version, version))
@@ -131,18 +132,34 @@ private fun About(newest: VersionState, onCheck: () -> Unit) {
     if (answer != null) Text(answer, Modifier.padding(top = 6.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
     Spacer(Modifier.height(12.dp))
     if (newest is VersionState.Newer) {
-        ActionButton(stringResource(R.string.version_get), { browse(context, LATEST_RELEASE) })
+        val openPage = { browse(context, LATEST_RELEASE) }
+        // To Android a test build is another app, so a release would only come next to it.
+        if (context.packageName == RELEASED_APP) {
+            ActionButton(stringResource(R.string.version_update), { onUpdate(newest.version) })
+            LinkText(stringResource(R.string.version_get), openPage)
+        } else {
+            Text(stringResource(R.string.version_test_build), Modifier.padding(bottom = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ActionButton(stringResource(R.string.version_get), openPage)
+        }
     } else {
         ActionButton(stringResource(R.string.version_check), onCheck, enabled = newest != VersionState.Checking)
     }
     Text(stringResource(R.string.version_about), Modifier.padding(top = 8.dp, bottom = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     Text(stringResource(R.string.settings_license), color = MaterialTheme.colorScheme.onSurfaceVariant)
     val page = stringResource(R.string.project_page)
-    Box(
-        modifier = Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { browse(context, "https://$page") },
-        contentAlignment = Alignment.CenterStart,
-    ) { Text(page, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge) }
+    LinkText(page) { browse(context, "https://$page") }
 }
+
+@Composable
+private fun LinkText(text: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.CenterStart,
+    ) { Text(text, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge) }
+}
+
+/** The name of the published app for Android. A debug build has another one. */
+private const val RELEASED_APP = "io.github.granuch.tomesmith"
 
 fun installedVersion(context: Context): String = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
 

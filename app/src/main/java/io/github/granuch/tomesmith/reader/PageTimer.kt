@@ -70,6 +70,9 @@ class PageTimer(private val elapsed: () -> Long, private val now: () -> Long) {
         visibleSince = elapsed()
     }
 
+    /** The current page with its time until now, while it is on the screen. Goes on counting. */
+    fun soFar(): Visit? = if (visible) measured() else null
+
     /** The screen was turned off or the reader was left. Returns the current page. */
     fun pause(): Visit? {
         if (!visible) return null

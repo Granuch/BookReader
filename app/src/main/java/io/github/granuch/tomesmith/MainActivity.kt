@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.isNavigationBarContrastEnforced = false
         val container = (application as TomesmithApp).container
+        container.greeter.begin()
         // Android repeats the old intent when the app is started from the list of recent apps.
         val repeated = savedInstanceState != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         val file = if (repeated) null else sharedFile(intent)

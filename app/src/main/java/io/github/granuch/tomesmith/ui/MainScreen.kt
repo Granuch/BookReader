@@ -109,6 +109,8 @@ import io.github.granuch.tomesmith.settings.VersionViewModel
 import io.github.granuch.tomesmith.settings.installedVersion
 import io.github.granuch.tomesmith.stats.StatisticsScreen
 import io.github.granuch.tomesmith.stats.StatisticsViewModel
+import io.github.granuch.tomesmith.update.GreetingDialog
+import io.github.granuch.tomesmith.update.UpdateDialog
 import io.github.granuch.tomesmith.upload.LOCAL_NETWORK_PERMISSION
 import io.github.granuch.tomesmith.upload.UploadScreen
 import io.github.granuch.tomesmith.upload.UploadViewModel
@@ -195,6 +197,8 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
         imports.finish()
     }
     ImportDialog(import, imports::finish)
+    val greeting by container.greeter.greeting.collectAsStateWithLifecycle()
+    GreetingDialog(greeting, container.greeter::close)
 
     Scaffold(
         bottomBar = {
@@ -338,8 +342,9 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                 }
                 entry<ReaderRoute> { route ->
                     val model = viewModel { ReaderViewModel(route.bookId, container.opener, container.library, container.reading, container.recorder, container.updater::refresh, createSavedStateHandle(), route.visited) }
-                    LifecycleResumeEffect(model) {
-                        container.recorder.resumed()
+                    LifecycleResumeEffect(model, greeting == null) {
+                        // Nobody reads the page behind the news.
+                        if (greeting == null) container.recorder.resumed()
                         onPauseOrDispose { container.readingPaused() }
                     }
                     val state by model.state.collectAsStateWithLifecycle()
@@ -457,6 +462,14 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                     val googleKey by container.settings.googleKey.collectAsStateWithLifecycle(null)
                     val versionModel = viewModel { VersionViewModel(installedVersion(context.applicationContext)) }
                     val newest by versionModel.state.collectAsStateWithLifecycle()
+                    val update by container.appUpdater.state.collectAsStateWithLifecycle()
+                    LifecycleResumeEffect(container) {
+                        container.appUpdater.onScreen.value = true
+                        onPauseOrDispose { container.appUpdater.onScreen.value = false }
+                    }
+                    val updateBackupPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { chosen: Uri? ->
+                        if (chosen != null) container.appUpdater.backUpInto(chosen.toString())
+                    }
                     theme?.let {
                         SettingsScreen(
                             theme = it,
@@ -466,6 +479,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                             onReceive = { backStack.add(UploadRoute) },
                             newest = newest,
                             onCheckVersion = versionModel::check,
+                            onUpdate = container.appUpdater::offer,
                             contentPadding = padding,
                             backup = {
                                 BackupSection(
@@ -480,6 +494,7 @@ fun MainScreen(container: AppContainer, firstBook: Long?, imports: ImportViewMod
                         )
                         TransferDialog(transferState, transfer::confirm, transfer::close)
                         RestoreDialog(step, restore::choose, restore::confirm, restore::close)
+                        UpdateDialog(update, container.appUpdater, backupFolder?.let(::folderName), onChooseFolder = { updateBackupPicker.launch(null) })
                     }
                 }
             },

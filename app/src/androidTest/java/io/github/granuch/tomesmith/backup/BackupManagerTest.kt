@@ -37,7 +37,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -395,6 +397,38 @@ class BackupManagerTest {
         work { backUpNow() }
         assertEquals(BackupState.IDLE, manager.state.value)
         assertEquals(listOf(bookCopyName(hash)), folder.books)
+    }
+
+    /** Before an update somebody waits for the answer. */
+    @Test fun whoeverAsksIsToldHowItWent() = runBlocking {
+        assertEquals("There is no folder", null, manager.backUpAndTell())
+        assertTrue(folder.files.isEmpty())
+        assertEquals(BackupState.IDLE, manager.backUpAndTell("folder"))
+        assertEquals("folder", settings.backupFolder.first())
+        assertEquals(1, folder.files.size)
+        time += 60_000
+        assertEquals(BackupState.IDLE, manager.backUpAndTell())
+        assertEquals(2, folder.files.size)
+        time += 60_000
+        folder.limit = 100
+        assertEquals(BackupState.FAILED, manager.backUpAndTell())
+        folder.limit = Int.MAX_VALUE
+        folder.bookLimit = 50
+        receive("Large")
+        assertEquals(BackupState.BOOKS_FAILED, manager.backUpAndTell())
+        allowed = false
+        assertEquals("The folder is not ours any more", BackupState.FAILED, manager.backUpAndTell())
+    }
+
+    /** The user has cancelled the update, but the backup is not left half done. */
+    @Test fun aBackupIsFinishedAlsoWhenNobodyWaits() = runBlocking {
+        settings.setBackupFolder("folder")
+        val waiting = launch(Dispatchers.Main) { manager.backUpAndTell() }
+        while (manager.state.value != BackupState.RUNNING && waiting.isActive) yield()
+        waiting.cancel()
+        while (job.children.any()) job.children.toList().joinAll()
+        assertEquals(BackupState.IDLE, manager.state.value)
+        assertEquals(1, manager.list().size)
     }
 
     private fun zip(vararg entries: Pair<String, String>): ByteArray = ByteArrayOutputStream().also { out ->
