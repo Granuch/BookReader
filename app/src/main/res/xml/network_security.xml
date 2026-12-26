@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The app opens connections of its own only after a tap, and encrypted: to look for a new version or for the data of a book. Should a book or a library ever try, it is not over plain HTTP. -->
+<!-- The app opens connections of its own only after a tap, and encrypted: to look for a new version, to load it, or to look for the data of a book. Should a book or a library ever try, it is not over plain HTTP. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false" />
 </network-security-config>

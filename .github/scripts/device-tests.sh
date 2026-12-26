@@ -31,3 +31,23 @@ if ! grep -qx "OK ($expected tests)" "$reports/tests.txt"; then
   exit 1
 fi
 echo "All $expected device tests passed"
+
+# One test lets the app replace itself, as an update does. Android ends the app for that, so it runs alone, and what counts is
+# whether Android has a newer installation afterwards that came from the app itself.
+installation() { adb shell dumpsys package "$package" | tr -d '\r' | grep -E 'lastUpdateTime=|installerPackageName='; }
+before="$(installation)"
+timeout 5m adb shell am instrument -w -e replace true -e class io.github.granuch.tomesmith.update.InstallerTest#theAppReplacesItself \
+  "$package.test/androidx.test.runner.AndroidJUnitRunner" | tr -d '\r' | tee "$reports/replace.txt" || true
+for _ in $(seq 30); do
+  after="$(installation)"
+  [ "$(grep lastUpdateTime <<< "$after")" != "$(grep lastUpdateTime <<< "$before")" ] && break
+  sleep 1
+done
+adb logcat -d > "$reports/logcat.txt" || true
+if [ "$(grep lastUpdateTime <<< "$after")" = "$(grep lastUpdateTime <<< "$before")" ] || ! grep -q "installerPackageName=$package\$" <<< "$after"; then
+  grep -E "PackageInstaller|PackageManager|AppUpdater|Installer" "$reports/logcat.txt" | tail -60 || true
+  echo "$before"; echo "$after"
+  echo "::error::The app did not replace itself"
+  exit 1
+fi
+echo "The app has replaced itself"

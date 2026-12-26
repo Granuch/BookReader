@@ -12,6 +12,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -62,5 +63,21 @@ class ReadingRecorderTest {
         val again = time
         show(400, 500)
         assertEquals(listOf(end, again), days())
+    }
+
+    /** The app is about to be replaced by a newer version. */
+    @Test fun nothingIsLostWhenTheAppEndsNow() = runBlocking {
+        val before = database.reading().summary().readMs
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            recorder.resumed()
+            recorder.pageShown(7, Page(200, 400), 200, 500, true)
+        }
+        time += 20_000
+        withContext(Dispatchers.Main) { recorder.finishSaving() }
+        assertEquals("Everything is there, without waiting for anything else", 200 to before + 20_000, database.reading().position(7)?.charOffset to database.reading().summary().readMs)
+        // The page is still on the screen when there was no update after all, and its time is not counted twice.
+        time += 10_000
+        withContext(Dispatchers.Main) { recorder.paused()?.join() }
+        assertEquals(before + 30_000, database.reading().summary().readMs)
     }
 }

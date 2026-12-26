@@ -274,6 +274,8 @@ class BookScrollViewTest {
     @Test fun aFingerScrollsAndSelectsOnBothSidesOfAPartEnd() {
         open(content.parts[1].start)
         last()
+        // Before the first part is laid out the text does not move down. When it is, it waits with its end in view.
+        repeat(400) { if ((0 until view.childCount).none { view.getChildAt(it).scrollY > 0 }) SystemClock.sleep(25) }
         // Now the end of the first part is on the screen as well.
         var start = SystemClock.uptimeMillis()
         val (x, y) = view.width / 2f to view.height / 2f

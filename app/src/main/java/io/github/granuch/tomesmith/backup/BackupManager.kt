@@ -1,5 +1,6 @@
 package io.github.granuch.tomesmith.backup
 
+import android.database.SQLException
 import android.util.Log
 import io.github.granuch.tomesmith.data.AppDatabase
 import io.github.granuch.tomesmith.data.BackupFile
@@ -13,6 +14,7 @@ import java.io.IOException
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,14 +59,28 @@ class BackupManager(
     private val mutex = Mutex()
 
     fun chooseFolder(folder: String) {
-        scope.launch {
-            access.keep(folder, write = true)
-            val old = settings.backupFolder.first()
-            settings.setBackupFolder(folder)
-            if (old != null && old != folder && old != settings.folder.first()) access.release(old)
-            backUp()
-        }
+        scope.launch { backUpInto(folder) }
     }
+
+    private suspend fun backUpInto(folder: String): BackupState {
+        access.keep(folder, write = true)
+        val old = settings.backupFolder.first()
+        settings.setBackupFolder(folder)
+        if (old != null && old != folder && old != settings.folder.first()) access.release(old)
+        return backUp()
+    }
+
+    /**
+     * Makes a backup for somebody who has to know how it went, for example before an update. A [newFolder] is chosen
+     * first, as in the settings. Null when there is no folder. The backup is finished even when nobody waits for it any more.
+     */
+    suspend fun backUpAndTell(newFolder: String? = null): BackupState? = scope.async {
+        when {
+            newFolder != null -> backUpInto(newFolder)
+            settings.backupFolder.first() == null -> null
+            else -> backUp()
+        }
+    }.await()
 
     fun backUpNow() {
         scope.launch { backUp() }
@@ -81,9 +97,9 @@ class BackupManager(
         }
     }
 
-    private suspend fun backUp() = mutex.withLock {
+    private suspend fun backUp(): BackupState = mutex.withLock {
         _state.value = BackupState.RUNNING
-        _state.value = try {
+        val result = try {
             withContext(Dispatchers.IO) { save(folder(), beforeRestore = false) }
             BackupState.IDLE
         } catch (e: BooksNotSavedException) {
@@ -92,7 +108,13 @@ class BackupManager(
         } catch (e: IOException) {
             Log.w(TAG, "The backup failed", e)
             BackupState.FAILED
+        } catch (e: SQLException) {
+            // For example because there is no room for a copy of the database.
+            Log.w(TAG, "The database cannot be copied", e)
+            BackupState.FAILED
         }
+        _state.value = result
+        result
     }
 
     /** Throws [IOException] when the folder cannot be read. */

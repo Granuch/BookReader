@@ -30,6 +30,11 @@ import io.github.granuch.tomesmith.reader.FontStore
 import io.github.granuch.tomesmith.reader.ReadingRecorder
 import io.github.granuch.tomesmith.settings.AppTheme
 import io.github.granuch.tomesmith.settings.SettingsStore
+import io.github.granuch.tomesmith.settings.installedVersion
+import io.github.granuch.tomesmith.update.AppUpdater
+import io.github.granuch.tomesmith.update.Downloads
+import io.github.granuch.tomesmith.update.Greeter
+import io.github.granuch.tomesmith.update.Installer
 import io.github.granuch.tomesmith.upload.BookReceiver
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -86,6 +91,14 @@ class AppContainer(private val context: Context) {
         scope, database, settings, access, BackupArchive(context), ownBooks, File(context.cacheDir, "backup"), AppDatabase.pendingRestore(context),
     )
 
+    val appUpdater = AppUpdater(scope, File(context.cacheDir, "update"), Downloads(), Installer(context), settings, backups::backUpAndTell) {
+        recorder.finishSaving()
+        mergeJournal()
+    }
+    val greeter = Greeter(scope, settings, installedVersion(context), Installer.wasUpdated(context)) {
+        context.assets.open("CHANGELOG.md").use { it.readBytes().decodeToString() }
+    }
+
     /**
      * The book to open on launch. After a restore into a fresh app there are books but no folder yet;
      * then the library has to come first and ask for it. It also comes first after the end of a volume,
@@ -109,11 +122,15 @@ class AppContainer(private val context: Context) {
     fun left() {
         scope.launch {
             lastPage?.join()
-            try {
-                if (!database.mergeJournal()) Log.i("AppContainer", "The database is in use, its journal stays for now")
-            } catch (e: SQLException) {
-                Log.w("AppContainer", "The journal of the database cannot be merged", e)
-            }
+            mergeJournal()
+        }
+    }
+
+    private suspend fun mergeJournal() {
+        try {
+            if (!database.mergeJournal()) Log.i("AppContainer", "The database is in use, its journal stays for now")
+        } catch (e: SQLException) {
+            Log.w("AppContainer", "The journal of the database cannot be merged", e)
         }
     }
 

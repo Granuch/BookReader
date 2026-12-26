@@ -10,6 +10,7 @@ import io.github.granuch.tomesmith.data.ReadingSessionEntity
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -49,14 +50,12 @@ class ReadingRecorder(
     /** Only the place: [page] is on the screen. */
     fun placeReached(bookId: Long, page: Page, offset: Int, length: Int, turned: Boolean) {
         val time = now()
-        scope.launch {
-            mutex.withLock {
-                reading.savePosition(ReadingPositionEntity(bookId, offset, length, time))
-                val status = library.book(bookId)?.status ?: return@withLock
-                val next = statusAfter(page, length, status, turned)
-                if (next == status) return@withLock
-                if (next == BookStatus.FINISHED) reading.finish(bookId, time, ZoneId.systemDefault().id, length) else library.setStatus(bookId, next)
-            }
+        inTurn {
+            reading.savePosition(ReadingPositionEntity(bookId, offset, length, time))
+            val status = library.book(bookId)?.status ?: return@inTurn
+            val next = statusAfter(page, length, status, turned)
+            if (next == status) return@inTurn
+            if (next == BookStatus.FINISHED) reading.finish(bookId, time, ZoneId.systemDefault().id, length) else library.setStatus(bookId, next)
         }
     }
 
@@ -65,6 +64,12 @@ class ReadingRecorder(
 
     /** Saves the time at once, because Android may stop the app from now on without a warning. */
     fun paused(): Job? = save(timer.pause())
+
+    /** Returns when everything that was read until now is saved. */
+    suspend fun finishSaving() {
+        save(timer.soFar())
+        saving.toList().joinAll()
+    }
 
     fun closed() {
         save(timer.close())
@@ -77,15 +82,21 @@ class ReadingRecorder(
     private fun save(visit: Visit?): Job? {
         if (visit == null) return null
         val zone = ZoneId.systemDefault().id
-        return scope.launch {
-            mutex.withLock {
-                val sessionId = savedSession?.takeIf { it.first == visit.session }?.second
-                    ?: reading.startSession(ReadingSessionEntity(bookId = visit.bookId, startedAt = visit.sessionStartedAt, zone = zone))
-                        .also { savedSession = visit.session to it }
-                val old = savedVisit?.takeIf { it.first == visit.number }?.second ?: 0
-                val row = PageVisitEntity(old, sessionId, visit.openedAt, visit.shownMs, visit.countedMs, visit.page.start, visit.page.end)
-                if (old == 0L) savedVisit = visit.number to reading.addVisit(row) else reading.updateVisit(row)
-            }
+        return inTurn {
+            val sessionId = savedSession?.takeIf { it.first == visit.session }?.second
+                ?: reading.startSession(ReadingSessionEntity(bookId = visit.bookId, startedAt = visit.sessionStartedAt, zone = zone))
+                    .also { savedSession = visit.session to it }
+            val old = savedVisit?.takeIf { it.first == visit.number }?.second ?: 0
+            val row = PageVisitEntity(old, sessionId, visit.openedAt, visit.shownMs, visit.countedMs, visit.page.start, visit.page.end)
+            if (old == 0L) savedVisit = visit.number to reading.addVisit(row) else reading.updateVisit(row)
         }
+    }
+
+    /** What may not be finished yet. */
+    private val saving = ArrayList<Job>()
+
+    private fun inTurn(action: suspend () -> Unit): Job {
+        saving.removeAll { it.isCompleted }
+        return scope.launch { mutex.withLock { action() } }.also { saving += it }
     }
 }

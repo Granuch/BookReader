@@ -2,6 +2,18 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Updates
+- Tomesmith can update itself. When there is a new version, “Update” in the settings shows what is new, downloads it, and hands it to Android. You can cancel while it is downloading.
+- Before anything is installed, Tomesmith makes a backup. When that is not possible, it says so and you decide.
+- A downloaded file is only installed when it is complete, newer than your version, and signed by the same hand. Otherwise it is deleted, and Tomesmith tells you why.
+- After an update Tomesmith tells you once what is new.
+- The download page is still there for when something does not work.
+
+### Safety
+- When there is too little space for a backup, Tomesmith now says that the backup failed. Until now it could close by itself.
+
 ## [0.10.1] - 2026-12-26
 
 Two repairs for a text that is scrolled: Tomesmith no longer closes by itself, and your place is no longer lost on the way to the next chapter.
