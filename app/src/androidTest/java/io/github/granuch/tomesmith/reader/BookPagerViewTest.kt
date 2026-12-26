@@ -244,19 +244,19 @@ class BookPagerViewTest {
     /** A quick swipe with a finger, 60 ms long. With [hold] the finger rests a moment before it is lifted. */
     private fun swipe(step: Int, hold: Long = 0) {
         val start = SystemClock.uptimeMillis()
-        fun send(action: Int, moved: Float) = main {
+        fun send(action: Int, moved: Float, time: Long) = main {
             val x = pager.width * (0.5f - step * (moved - 0.5f) * 0.6f)
-            val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, x, pager.height / 2f, 0)
+            val event = MotionEvent.obtain(start, start + time, action, x, pager.height / 2f, 0)
             pager.dispatchTouchEvent(event)
             event.recycle()
         }
-        send(MotionEvent.ACTION_DOWN, 0f)
+        send(MotionEvent.ACTION_DOWN, 0f, 0)
         for (i in 1..6) {
             Thread.sleep(10)
-            send(MotionEvent.ACTION_MOVE, i / 6f)
+            send(MotionEvent.ACTION_MOVE, i / 6f, i * 10L)
         }
         Thread.sleep(hold)
-        send(MotionEvent.ACTION_UP, 1f)
+        send(MotionEvent.ACTION_UP, 1f, 60 + maxOf(hold, 10))
     }
 
     /** Without speed only the distance counts, also when the page itself could hardly move. */
@@ -473,29 +473,36 @@ class BookPagerViewTest {
         assertEquals(0, highlighted("found").size)
     }
 
+    /**
+     * Its movements have the times of a real finger, however slowly the emulator takes them. With its own times a swipe
+     * had holes, and Android is right to call that a finger that rests: the page went back instead of turning.
+     */
     private inner class Finger(private var x: Float, private var y: Float) {
         private val start = SystemClock.uptimeMillis()
+        private var movedAt = 0L
 
         init {
-            send(MotionEvent.ACTION_DOWN)
+            send(MotionEvent.ACTION_DOWN, start)
         }
 
-        private fun send(action: Int) = main {
-            val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, x, y, 0)
+        private fun send(action: Int, time: Long) = main {
+            val event = MotionEvent.obtain(start, time, action, x, y, 0)
             pager.dispatchTouchEvent(event)
             event.recycle()
         }
 
         fun moveTo(x: Float, y: Float) {
             val (fromX, fromY) = this.x to this.y
+            movedAt = maxOf(movedAt, SystemClock.uptimeMillis())
             for (i in 1..5) {
                 this.x = fromX + (x - fromX) * i / 5
                 this.y = fromY + (y - fromY) * i / 5
-                send(MotionEvent.ACTION_MOVE)
+                movedAt += TOUCH_MS
+                send(MotionEvent.ACTION_MOVE, movedAt)
             }
         }
 
-        fun lift() = send(MotionEvent.ACTION_UP)
+        fun lift() = send(MotionEvent.ACTION_UP, if (movedAt > 0) movedAt + TOUCH_MS else SystemClock.uptimeMillis())
     }
 
     private class Found(val range: TextRange, val left: Float, val top: Float, val right: Float, val bottom: Float) {
@@ -854,6 +861,9 @@ class BookPagerViewTest {
     }
 
     private companion object {
+        /** How often a screen with 60 pictures in a second tells where the finger is. */
+        const val TOUCH_MS = 16L
+
         const val WORDS = "[].concat.apply([],[].map.call(document.querySelectorAll('[data-o]'),function(e){var out=[],at=-1,t=document.createTreeWalker(e,4),n,o=+e.dataset.o;" +
             "while(n=t.nextNode()){while((at=n.data.indexOf('WORD',at+1))>=0){var r=document.createRange();r.setStart(n,at);r.setEnd(n,at+4);r=r.getBoundingClientRect();" +
             "var q=document.createRange();q.setStart(n,at);q.setEnd(n,at+'WORD'.length);q=q.getClientRects();q.length==1&&r.left>=0&&r.right<=innerWidth&&out.push([o+at,r.left,r.top,q[0].right,r.bottom])}" +

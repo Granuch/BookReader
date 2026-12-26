@@ -1,8 +1,6 @@
 package io.github.granuch.tomesmith.reader
 
 import android.graphics.Color
-import android.os.Build
-import android.os.ext.SdkExtensions
 import android.util.Xml
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -18,6 +16,7 @@ import io.github.granuch.tomesmith.book.ReadingDirection
 import io.github.granuch.tomesmith.book.TextEncoding
 import io.github.granuch.tomesmith.book.comic
 import io.github.granuch.tomesmith.book.lockedPdf
+import io.github.granuch.tomesmith.book.newPdf
 import io.github.granuch.tomesmith.book.page
 import io.github.granuch.tomesmith.book.pdf
 import io.github.granuch.tomesmith.book.textPdf
@@ -134,11 +133,10 @@ class BookOpenerTest {
         assertTrue(states.dropLast(1).all { it.running })
         val found = end.found.associate { names[it.book.id] to it.hits.map { hit -> Triple(hit.start, hit.nth, hit.match) } }
         assertEquals(listOf(Triple(4, 0, "lamp"), Triple(28, 0, "LAMP")), found["a.fb2"])
-        val letters = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM || SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) >= 13
-        assertEquals("On the second page", if (letters) listOf(Triple(1, 0, "lamp"), Triple(1, 1, "lamp")) else null, found["b.pdf"])
-        assertEquals("The comic and the missing file", if (letters) 2 else 3, end.skipped)
-        assertEquals(if (letters) 2 else 1, found.size)
-        assertEquals(if (letters) 4 else 2, end.places)
+        assertEquals("On the second page", if (newPdf) listOf(Triple(1, 0, "lamp"), Triple(1, 1, "lamp")) else null, found["b.pdf"])
+        assertEquals("The comic and the missing file", if (newPdf) 2 else 3, end.skipped)
+        assertEquals(if (newPdf) 2 else 1, found.size)
+        assertEquals(if (newPdf) 4 else 2, end.places)
     }
 
     @Test fun theTextTellsWhatTheBookIs() = runBlocking {
@@ -150,7 +148,7 @@ class BookOpenerTest {
         val ids = database.library().files().associate { it.documentId to it.bookId!! }
         assertEquals(BookClues("Степь", "А. П. Чехов", "9780141439518"), opener.clues(ids.getValue("1")))
         // Older versions of Android cannot tell the letters of a page.
-        val expected = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM || SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) >= 13) BookClues("The Steppe", "Anton Chekhov") else BookClues()
+        val expected = if (newPdf) BookClues("The Steppe", "Anton Chekhov") else BookClues()
         assertEquals(expected, opener.clues(ids.getValue("2")))
         assertEquals(BookClues(), opener.clues(ids.getValue("3")))
     }
@@ -223,12 +221,13 @@ class BookOpenerTest {
         val book = database.library().books().first().single()
         assertEquals("Secret" to null, book.title to book.coverFile)
         assertEquals(BookError.LOCKED, assertThrows(BookException::class.java) { runBlocking { opener.open(book.id) } }.error)
-        opener.open(book.id, PASSWORD).use { assertEquals(1, it.content.length) }
+        if (newPdf) opener.open(book.id, PASSWORD).use { assertEquals(1, it.content.length) }
         val scope = CoroutineScope(Job() + Dispatchers.Main)
         val recorder = ReadingRecorder(scope, database.library(), database.reading())
         withContext(Dispatchers.Main) {
             val reader = ReaderViewModel(book.id, opener, database.library(), database.reading(), recorder, {}, SavedStateHandle())
-            assertEquals(ReaderState.Locked(possible = true), reader.state.first { it !is ReaderState.Loading })
+            assertEquals(ReaderState.Locked(possible = newPdf), reader.state.first { it !is ReaderState.Loading })
+            if (!newPdf) return@withContext
             reader.unlock("wrong")
             assertEquals(ReaderState.Locked(possible = true, wrong = true), reader.state.first { it is ReaderState.Locked && it.wrong && !it.opening })
             reader.unlock(PASSWORD)
