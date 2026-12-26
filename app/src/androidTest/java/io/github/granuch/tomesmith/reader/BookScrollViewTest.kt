@@ -239,7 +239,9 @@ class BookScrollViewTest {
             activity.setContentView(FrameLayout(activity).apply { addView(view) })
             view.open(OpenBook("Test", pictured, BookImages({ picture }, {}), BookFormat.FB2), style(), 0)
         }
-        last()
+        // On a slow emulator the second part is laid out later than anybody waits for one that may not come.
+        var page = last()
+        while (page.end <= pictured.parts[1].start) page = next()
         val second = (0 until view.childCount).map { view.getChildAt(it) as WebView }.first { it.translationZ > 0 && it.translationY > 0 }
         val start = SystemClock.uptimeMillis()
         val (x, y) = view.width / 2f to second.translationY + 60 * activity.resources.displayMetrics.density
