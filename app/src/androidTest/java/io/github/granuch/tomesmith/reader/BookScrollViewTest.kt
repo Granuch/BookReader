@@ -14,7 +14,6 @@ import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.book.BookText
 import io.github.granuch.tomesmith.book.ContentBuilder
 import io.github.granuch.tomesmith.settings.TextSettings
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
@@ -147,29 +146,22 @@ class BookScrollViewTest {
     /** Found by a slow emulator: the place was not saved and the piece not counted when the next part came in this very moment. */
     @Test fun aMovementIsToldAlthoughAnotherPartComes() {
         open(content.parts[1].start - 1)
-        val came = CountDownLatch(1)
+        val told = LinkedBlockingQueue<Boolean>()
         main {
             var before = 0
-            view.post(object : Runnable {
-                override fun run() {
-                    val now = (0 until view.childCount).count { view.getChildAt(it).translationZ > 0 }
-                    // Its own report is on the way now, and nobody asks again.
-                    if (before in 1 until now) return came.countDown()
-                    if (now > 0) {
-                        if (before == 0) view.flow(-20f)
-                        before = now
-                        // Again and again, so that no answer can come before the next part.
-                        view.tellPlace()
-                    }
-                    view.post(this)
+            view.onRest = { _, moved ->
+                val now = (0 until view.childCount).count { view.getChildAt(it).translationZ > 0 }
+                if (before in 1 until now) {
+                    told += moved
+                } else {
+                    // The next question is on its way as soon as the last one is answered, so a part always comes in between.
+                    if (before == 0) view.flow(-20f)
+                    before = now
+                    view.tellPlace()
                 }
-            })
+            }
         }
-        assertTrue("The next part has come", came.await(20, TimeUnit.SECONDS))
-        // The pages answer all the questions first, which takes a slow emulator some seconds.
-        val reports = arrayListOf(requireNotNull(shown.poll(30, TimeUnit.SECONDS)) { "Nobody told anything" })
-        while (reports.none { (_, moved) -> moved }) reports += shown.poll(5, TimeUnit.SECONDS) ?: break
-        assertTrue("$reports", reports.any { (_, moved) -> moved })
+        assertEquals("The first words after the next part has come tell about the movement", true, told.poll(20, TimeUnit.SECONDS))
     }
 
     @Test fun aFingerHoldsATextThatFlows() {
