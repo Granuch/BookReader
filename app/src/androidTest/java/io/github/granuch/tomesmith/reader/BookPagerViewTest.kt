@@ -538,9 +538,11 @@ class BookPagerViewTest {
     /** Holds the finger until the word is selected. The page may need a moment to tell where its letters are, and nobody lifts the finger before. */
     private fun select(word: Found) {
         val finger = hold(word.x, word.y)
-        repeat(400) { if (selections.isEmpty()) Thread.sleep(25) }
+        waitForSelection()
         finger.lift()
     }
+
+    private fun waitForSelection() = repeat(400) { if (selections.isEmpty()) Thread.sleep(25) }
 
     @Test fun aHeldFingerSelectsAWordAndItsEndsCanBePulled() {
         val content = text(parts = 1, paragraphs = 30)
@@ -619,6 +621,8 @@ class BookPagerViewTest {
         main { pager.onSelection = { selections += listOfNotNull(it) } }
         val word = find("солнце").last()
         hold(word.x, word.y).run {
+            // A finger that moves before that turns the page as usual.
+            waitForSelection()
             moveTo(pager.width - 5f, pager.height - 5f)
             val (second, turned) = next()
             assertEquals(first.end to true, second.start to turned)

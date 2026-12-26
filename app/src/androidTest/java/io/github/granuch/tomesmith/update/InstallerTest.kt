@@ -80,8 +80,12 @@ class InstallerTest {
         shell("am start -W --activity-reorder-to-front -n ${context.packageName}/${ComponentActivity::class.java.name}")
         instrumentation.runOnMainSync { installer.askAgain() }
         waitUntil("Android does not ask again") { "packageinstaller" in front().lowercase() }
-        shell("input keyevent KEYCODE_BACK")
-        assertEquals(UpdateProblem.STOPPED, runBlocking { withTimeout(30_000) { answer.await() } })
+        // When Android shows its question again, it draws it a second time, and a key can still reach the first one. So it is pressed until it is heard.
+        waitUntil("Android says nothing after a no") {
+            if (answer.isActive) shell("input keyevent KEYCODE_BACK")
+            !answer.isActive
+        }
+        assertEquals(UpdateProblem.STOPPED, runBlocking { answer.await() })
         waitUntil("Something stays with Android") { sessions() == 0 }
     }
 
