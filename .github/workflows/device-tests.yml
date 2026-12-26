@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: device-tests-${{ github.event_name }}-${{ github.ref }}
+  group: try-loop-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -104,6 +104,7 @@ jobs:
 
   # Puts the release build over the version that people have now.
   update:
+    if: ${{ false }}
     needs: apks
     runs-on: ubuntu-24.04
     timeout-minutes: 30
