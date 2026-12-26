@@ -166,7 +166,9 @@ class BookScrollViewTest {
             })
         }
         assertTrue("The next part has come", came.await(20, TimeUnit.SECONDS))
-        val reports = generateSequence { shown.poll(700, TimeUnit.MILLISECONDS) }.toList()
+        // The pages answer all the questions first, which takes a slow emulator some seconds.
+        val reports = arrayListOf(requireNotNull(shown.poll(30, TimeUnit.SECONDS)) { "Nobody told anything" })
+        while (reports.none { (_, moved) -> moved }) reports += shown.poll(5, TimeUnit.SECONDS) ?: break
         assertTrue("$reports", reports.any { (_, moved) -> moved })
     }
 
