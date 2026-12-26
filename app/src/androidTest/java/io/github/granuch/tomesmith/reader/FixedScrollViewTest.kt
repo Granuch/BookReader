@@ -37,10 +37,11 @@ class FixedScrollViewTest {
 
     @After fun close() {
         main {
-            view.release()
+            if (::view.isInitialized) view.release()
             activity.finish()
         }
-        book.close()
+        // A test that this Android cannot run ends before it opens anything.
+        if (::book.isInitialized) book.close()
         file.delete()
     }
 
