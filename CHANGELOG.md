@@ -2,7 +2,9 @@
 
 What is new in every version of Tomesmith. The form follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the numbers follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.10.1] - 2026-12-26
+
+Two repairs for a text that is scrolled: Tomesmith no longer closes by itself, and your place is no longer lost on the way to the next chapter.
 
 ### Fixed
 - Tomesmith could close by itself while a text was scrolled, above all with “Auto”, when the next chapter came to the top in the very moment in which the page told where its links are.
