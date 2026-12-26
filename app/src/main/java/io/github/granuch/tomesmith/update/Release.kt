@@ -20,10 +20,13 @@ class ReleaseFiles(version: AppVersion) {
  * keeps the files somewhere else and leads there, so with [led] its own store counts too.
  */
 internal fun isOurs(address: URL, led: Boolean): Boolean {
-    if (address.protocol != "https" || address.userInfo != null || address.port !in setOf(-1, 443) || ".." in address.path) return false
-    return when (val host = address.host.lowercase()) {
-        "github.com" -> address.path.startsWith("/$REPOSITORY/releases/download/")
-        "api.github.com" -> address.path.startsWith("/repos/$REPOSITORY/releases/tags/")
+    if (address.protocol != "https" || address.userInfo != null || address.port !in setOf(-1, 443)) return false
+    val host = address.host.lowercase()
+    // No way around through a folder above, also not in a hidden form.
+    val plain = ".." !in address.path && '%' !in address.path
+    return when (host) {
+        "github.com" -> plain && address.path.startsWith("/$REPOSITORY/releases/download/")
+        "api.github.com" -> plain && address.path.startsWith("/repos/$REPOSITORY/releases/tags/")
         else -> led && host.endsWith(".githubusercontent.com")
     }
 }

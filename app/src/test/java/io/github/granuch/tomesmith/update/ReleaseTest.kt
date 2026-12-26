@@ -28,6 +28,7 @@ class ReleaseTest {
         for (address in listOf(
             "http://github.com$path", "https://github.com:8443$path", "https://me@github.com$path", "https://github.com.example.com$path", "https://example.com$path",
             "https://github.com/Somebody/Tomesmith/releases/download/v0.10.2/tomesmith-0.10.2.apk", "https://github.com/Granuch/Tomesmith/releases/download/../../../../Somebody/x.apk",
+            "https://github.com/Granuch/Tomesmith/releases/download/%2e%2e/%2e%2e/%2e%2e/%2e%2e/Somebody/x.apk",
             "https://github.com/login", "https://api.github.com/user", "https://githubusercontent.com/x", "https://evilgithubusercontent.com/x",
         )) {
             assertFalse(address, isOurs(URL(address), led = false))
