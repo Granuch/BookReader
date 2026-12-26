@@ -55,6 +55,7 @@ class InstallerTest {
     /** The part of Android that has the window in front. */
     private fun front() = shell("dumpsys window").lineSequence().firstOrNull { "mCurrentFocus" in it }.orEmpty()
 
+    /** Android forgets one that is over in its own time, some moments later. */
     private fun sessions() = context.packageManager.packageInstaller.mySessions.size
 
     private fun waitUntil(what: String, condition: () -> Boolean) {
@@ -100,14 +101,14 @@ class InstallerTest {
         assertEquals(UpdateProblem.DAMAGED, installer.check(file))
         val answer = scope.async { installer.install(file) { } }
         assertEquals(UpdateProblem.INSTALL, runBlocking { withTimeout(60_000) { answer.await() } })
-        assertEquals(0, sessions())
+        waitUntil("Something stays with Android") { sessions() == 0 }
     }
 
     @Test fun whatWasNotHandedOverIsForgotten() {
         context.packageManager.packageInstaller.createSession(SessionParams(SessionParams.MODE_FULL_INSTALL))
         assertEquals(1, sessions())
         Installer(context).clean()
-        assertEquals(0, sessions())
+        waitUntil("Something stays with Android") { sessions() == 0 }
     }
 
     /**
