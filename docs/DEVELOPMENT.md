@@ -26,17 +26,19 @@ CI runs the same command on every push and pull request:
 ./gradlew assembleDebug lintDebug testDebugUnitTest
 ```
 
-The tests in `app/src/androidTest` need a device or an emulator and do not run in CI:
+The tests in `app/src/androidTest` need an emulator:
 
 ```sh
 ./gradlew connectedDebugAndroidTest
 ```
 
+On GitHub the workflow `device-tests.yml` runs them on Android 13 and 15 for every pull request. It also installs the published version, reads and marks something with it, puts the new one over it, and compares every row of the database. By hand the workflow can repeat the tests up to five times, to find those that fail only sometimes.
+
 ## Making a release
 
 1. In a pull request, set the version in `version.properties` and turn "Unreleased" in `CHANGELOG.md` into that version with the date.
 2. After the merge, put a tag with the same version on `master`, for example `v0.1.0`. A version like `0.2.0-beta.1` becomes a pre-release and takes its text from "Unreleased".
-3. The workflow `release.yml` builds the APK, waits for an approval before it signs, and leaves a draft release.
+3. The workflow `release.yml` builds the APK and runs the device tests and the update test. Only when they are green does it ask for an approval, sign the APK, and leave a draft release.
 4. Install the APK from the draft. If it is good, publish the draft. A bad release is never replaced: fix it and release the next version.
 
 ## Checking an APK

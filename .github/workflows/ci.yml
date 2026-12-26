@@ -1,9 +1,9 @@
 name: CI
 
 on:
+  # Every change comes through a pull request. Pushes to its branch are checked there, and only once.
   push:
-    # Tags have a workflow of their own.
-    branches: ["**"]
+    branches: [master]
   pull_request:
 
 permissions:
