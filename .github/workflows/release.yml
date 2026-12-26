@@ -73,17 +73,23 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           {
-            echo "## Tomesmith $VERSION is built and waits for the signature"
+            echo "## Tomesmith $VERSION is built"
             echo
-            echo "At the top of this page: **Review deployments**, tick **release**, **Approve and deploy**. About a minute later the draft is ready."
+            echo "When the device tests are green, about 15 minutes later, at the top of this page: **Review deployments**, tick **release**, **Approve and deploy**. About a minute later the draft is ready."
             echo
             cat release/notes.md
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # Waits for approval in the environment "release", the only place with the key. Gradle
-  # and its plugins never run here, only the signing tool of the Android SDK.
+  # All device tests, and an update over the version that is published now.
+  device-tests:
+    uses: ./.github/workflows/device-tests.yml
+    permissions:
+      contents: read
+
+  # Waits for approval in the environment "release", the only place with the key, and nobody is asked before
+  # the device tests are green. Gradle and its plugins never run here, only the signing tool of the Android SDK.
   sign:
-    needs: build
+    needs: [build, device-tests]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment:
