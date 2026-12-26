@@ -14,6 +14,7 @@ import io.github.granuch.tomesmith.book.BookFormat
 import io.github.granuch.tomesmith.book.BookText
 import io.github.granuch.tomesmith.book.ContentBuilder
 import io.github.granuch.tomesmith.settings.TextSettings
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
@@ -141,6 +142,32 @@ class BookScrollViewTest {
         }
         main { view.tellPlace() }
         assertEquals("The end was reached", content.length, last().end)
+    }
+
+    /** Found by a slow emulator: the place was not saved and the piece not counted when the next part came in this very moment. */
+    @Test fun aMovementIsToldAlthoughAnotherPartComes() {
+        open(content.parts[1].start - 1)
+        val came = CountDownLatch(1)
+        main {
+            var before = 0
+            view.post(object : Runnable {
+                override fun run() {
+                    val now = (0 until view.childCount).count { view.getChildAt(it).translationZ > 0 }
+                    // Its own report is on the way now, and nobody asks again.
+                    if (before in 1 until now) return came.countDown()
+                    if (now > 0) {
+                        if (before == 0) view.flow(-20f)
+                        before = now
+                        // Again and again, so that no answer can come before the next part.
+                        view.tellPlace()
+                    }
+                    view.post(this)
+                }
+            })
+        }
+        assertTrue("The next part has come", came.await(20, TimeUnit.SECONDS))
+        val reports = generateSequence { shown.poll(700, TimeUnit.MILLISECONDS) }.toList()
+        assertTrue("$reports", reports.any { (_, moved) -> moved })
     }
 
     @Test fun aFingerHoldsATextThatFlows() {

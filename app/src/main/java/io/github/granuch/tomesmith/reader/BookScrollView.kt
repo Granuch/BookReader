@@ -36,6 +36,12 @@ class BookScrollView(context: Context) : BookView(context) {
 
     private val window = ReadingWindow()
     private var reports = 0
+
+    /**
+     * The text was moved, but the pages have not answered yet where it is now. When another part comes in this very
+     * moment, its report takes the place of that one and has to tell about the movement too.
+     */
+    private var untold = false
     private val scroller = OverScroller(context)
     private var scrolled = 0
     private var tracker: VelocityTracker? = null
@@ -80,6 +86,7 @@ class BookScrollView(context: Context) : BookView(context) {
         clearSelection()
         anchor = offset
         reports++
+        untold = false
         // Until the next parts are there, it could be seen below the text.
         stopCounter()
         val part = parts[partWith(offset)]?.takeIf { it.height > 0 } ?: return rebuild(keepShown = true)
@@ -120,6 +127,7 @@ class BookScrollView(context: Context) : BookView(context) {
         stopGliding()
         clearSelection()
         reports++
+        untold = false
         screenChanged()
         if (width == 0 || height == 0) return
         prepareCount()
@@ -319,19 +327,22 @@ class BookScrollView(context: Context) : BookView(context) {
 
     private fun rest(moved: Boolean) {
         reports++
+        if (moved) untold = true
+        val moves = untold
         screenChanged()
         tellNumber(jumped = true)
         ask({ part, from, to -> "shown($from,$to,${(height / 2f - topOf(part)) / density})" }) { answers ->
             val numbers = answers.map { (part, result) -> numbers(result, 3) ?: return@ask fail("Part ${part.index} did not report its text: $result") }
+            untold = false
             val length = book!!.content.length
             val page = Page(numbers.first()[0].toInt(), if (endIsKnown() && below() < 1) length else numbers.last()[1].toInt())
             // A picture higher than the screen has neither a beginning nor an end on it.
             val shown = if (page.end > page.start) page else Page(page.start, minOf(page.start + 1, length))
             val middle = numbers.lastOrNull { it[2] >= 0 }?.get(2)?.toInt() ?: shown.start
-            if (moved) anchor = shown.start
+            if (moves) anchor = shown.start
             if (quotes.any { it.range.start < shown.end && it.range.end > shown.start }) withLetters { }
-            onRest(shown, moved)
-            window.shown(shown, middle, length, jumped = !moved)?.let { onRead(it, moved) }
+            onRest(shown, moves)
+            window.shown(shown, middle, length, jumped = !moves)?.let { onRead(it, moves) }
         }
         ask({ _, from, to -> "linksBetween($from,$to)" }) { answers -> placeLinks(answers.map { (part, result) -> result to topOf(part) }) }
     }

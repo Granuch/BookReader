@@ -6,6 +6,7 @@ What is new in every version of Tomesmith. The form follows [Keep a Changelog](h
 
 ### Fixed
 - Tomesmith could close by itself while a text was scrolled, above all with “Auto”, when the next chapter came to the top in the very moment in which the page told where its links are.
+- While a text is scrolled, a movement to the next chapter could get lost when that chapter was not ready yet: the place in the book stayed where it was before, and the text just read was missing in the statistics.
 
 ## [0.10.0] - 2026-12-26
 
