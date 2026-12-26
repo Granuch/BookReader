@@ -191,8 +191,8 @@ class BookScrollViewTest {
         assertTrue("$end", end.end - end.start > 200)
     }
 
-    private fun send(start: Long, action: Int, x: Float, y: Float) = main {
-        val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, x, y, 0)
+    private fun send(start: Long, action: Int, x: Float, y: Float, time: Long = SystemClock.uptimeMillis()) = main {
+        val event = MotionEvent.obtain(start, time, action, x, y, 0)
         view.dispatchTouchEvent(event)
         event.recycle()
     }
@@ -206,15 +206,15 @@ class BookScrollViewTest {
         }
         val (second, moved) = requireNotNull(shown.poll(5, TimeUnit.SECONDS)) { "Nobody noticed that the text has stopped" }
         assertTrue("$first $second", moved && second.start in first.start + 1..first.end)
-        // A quick finger, and the text goes on without it.
+        // A quick finger, and the text goes on without it. On a slow emulator its own times would be those of a slow finger.
         val start = SystemClock.uptimeMillis()
         val x = view.width / 2f
         send(start, MotionEvent.ACTION_DOWN, x, view.height * 0.7f)
         for (i in 1..5) {
             SystemClock.sleep(12)
-            send(start, MotionEvent.ACTION_MOVE, x, view.height * (0.7f - 0.05f * i))
+            send(start, MotionEvent.ACTION_MOVE, x, view.height * (0.7f - 0.05f * i), start + i * 12)
         }
-        send(start, MotionEvent.ACTION_UP, x, view.height * 0.45f)
+        send(start, MotionEvent.ACTION_UP, x, view.height * 0.45f, start + 6 * 12)
         val (third, movedOn) = requireNotNull(shown.poll(5, TimeUnit.SECONDS)) { "Nobody noticed that the text has stopped" }
         assertTrue("$second $third", movedOn && third.start > second.start)
     }
