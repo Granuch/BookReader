@@ -10,6 +10,8 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageInstaller.SessionParams
 import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import java.io.File
 import java.io.IOException
@@ -64,6 +66,22 @@ class Installer(
         // Other apps cannot reach it. Android can, because it sends the answer in the name of this app.
         context.registerReceiver(receiver, IntentFilter(action), Context.RECEIVER_NOT_EXPORTED)
         var session: Int? = null
+        // A second way to hear that it is over. Without it a lost answer would leave the user waiting for nothing.
+        val main = Handler(Looper.getMainLooper())
+        val ending = object : PackageInstaller.SessionCallback() {
+            override fun onCreated(sessionId: Int) = Unit
+            override fun onBadgingChanged(sessionId: Int) = Unit
+            override fun onActiveChanged(sessionId: Int, active: Boolean) = Unit
+            override fun onProgressChanged(sessionId: Int, progress: Float) = Unit
+            override fun onFinished(sessionId: Int, success: Boolean) {
+                // The answer itself says more, so it goes first.
+                val status = if (success) PackageInstaller.STATUS_SUCCESS else if (question != null) PackageInstaller.STATUS_FAILURE_ABORTED else PackageInstaller.STATUS_FAILURE
+                val answer = Intent().putExtra(PackageInstaller.EXTRA_SESSION_ID, sessionId).putExtra(PackageInstaller.EXTRA_STATUS, status)
+                main.postDelayed({ answers.trySend(answer) }, ANSWER_FIRST_MS)
+            }
+        }
+        val installer = installer
+        installer.registerSessionCallback(ending, main)
         try {
             val id = installer.createSession(paramsFor(apk)).also { session = it }
             withContext(Dispatchers.IO) {
@@ -88,6 +106,7 @@ class Installer(
             return refused(e)
         } finally {
             context.unregisterReceiver(receiver)
+            installer.unregisterSessionCallback(ending)
             question = null
             session?.let(::forget)
         }
@@ -152,6 +171,7 @@ class Installer(
     companion object {
         private const val TAG = "Installer"
         private const val PATIENCE_MS = 3 * 60_000L
+        private const val ANSWER_FIRST_MS = 3_000L
         private val WITH_SIGNERS = PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong())
 
         /** An installed app, usually this one. */

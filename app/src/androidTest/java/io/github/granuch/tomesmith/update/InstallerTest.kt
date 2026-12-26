@@ -58,10 +58,18 @@ class InstallerTest {
     /** Android forgets one that is over in its own time, some moments later. */
     private fun sessions() = context.packageManager.packageInstaller.mySessions.size
 
-    private fun waitUntil(what: String, condition: () -> Boolean) {
-        val end = System.currentTimeMillis() + 30_000
+    private fun asks() = "packageinstaller" in front().lowercase()
+
+    /** The user opens the app again and taps "Show the question again". */
+    private fun comeBack(installer: Installer) {
+        shell("am start -W --activity-reorder-to-front -n ${context.packageName}/${ComponentActivity::class.java.name}")
+        instrumentation.runOnMainSync { installer.askAgain() }
+    }
+
+    private fun waitUntil(what: String, seconds: Int = 30, condition: () -> Boolean) {
+        val end = System.currentTimeMillis() + seconds * 1_000
         while (!condition()) {
-            if (System.currentTimeMillis() > end) fail("$what. In front: ${front()}")
+            if (System.currentTimeMillis() > end) fail("$what. In front: ${front()}, sessions: ${sessions()}")
             Thread.sleep(200)
         }
     }
@@ -71,18 +79,21 @@ class InstallerTest {
         assertTrue(installer.isAllowed())
         var questions = 0
         val answer = scope.async { installer.install(own) { questions++ } }
-        waitUntil("Android does not ask") { "packageinstaller" in front().lowercase() }
+        waitUntil("Android does not ask") { asks() }
         assertEquals(1, questions)
         // Leaving it is no answer yet, and the question can be shown again.
         shell("input keyevent KEYCODE_HOME")
-        waitUntil("The question is still there") { "packageinstaller" !in front().lowercase() }
+        waitUntil("The question is still there") { !asks() }
         assertTrue("It has ended without an answer", answer.isActive)
-        shell("am start -W --activity-reorder-to-front -n ${context.packageName}/${ComponentActivity::class.java.name}")
-        instrumentation.runOnMainSync { installer.askAgain() }
-        waitUntil("Android does not ask again") { "packageinstaller" in front().lowercase() }
-        // When Android shows its question again, it draws it a second time, and a key can still reach the first one. So it is pressed until it is heard.
-        waitUntil("Android says nothing after a no") {
-            if (answer.isActive) shell("input keyevent KEYCODE_BACK")
+        comeBack(installer)
+        waitUntil("Android does not ask again") { asks() }
+        // When Android shows its question again, it draws it a second time, and a key can still reach the first one. On a busy
+        // phone the question may also only go away, without an answer. Then the user finds it in the app and answers it there.
+        waitUntil("Android does not hear the no", seconds = 90) {
+            if (answer.isActive) {
+                if (asks()) shell("input keyevent KEYCODE_BACK") else comeBack(installer)
+                Thread.sleep(2_000)
+            }
             !answer.isActive
         }
         assertEquals(UpdateProblem.STOPPED, runBlocking { answer.await() })
@@ -92,7 +103,7 @@ class InstallerTest {
     @Test fun cancellingTakesTheFileBackFromAndroid() {
         val installer = Installer(context, userAction = SessionParams.USER_ACTION_REQUIRED)
         val answer = scope.async { installer.install(own) { } }
-        waitUntil("Android does not ask") { "packageinstaller" in front().lowercase() }
+        waitUntil("Android does not ask") { asks() }
         assertEquals(1, sessions())
         answer.cancel()
         waitUntil("The file stays with Android") { sessions() == 0 }
