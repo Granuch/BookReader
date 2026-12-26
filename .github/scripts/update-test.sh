@@ -15,7 +15,8 @@ mkdir -p "$reports"
 
 fail() {
   trap - ERR
-  echo "::error::$1"
+  # Not to the usual output: that of [rows] goes into a file.
+  echo "::error::$1" >&2
   adb logcat -d > "$reports/update-logcat.txt" || true
   adb exec-out screencap -p > "$reports/update-screen.png" || true
   exit 1
@@ -54,11 +55,22 @@ alive() {
   if grep -q "Process: $app," "$work/crashes"; then fail "$1: the app has crashed"; fi
 }
 
+# Makes the emulator let the script read the database of the app. The connection breaks off when it changes over, sometimes
+# before the answer has come, so only the result counts.
+become_root() {
+  for _ in $(seq 10); do
+    [ "$(adb shell id -u < /dev/null 2> /dev/null | tr -d '\r')" = 0 ] && return
+    adb root > /dev/null 2>&1 || true
+    sleep 1
+    timeout 30 adb wait-for-device || true
+  done
+  fail "The emulator gives no access to the database"
+}
+
 # Every row of every table as one line. [columns] keeps what the published version knows, so that a new column is no difference.
 rows() {
   # Only now: an address that root hands over gives the app no permission to read the book.
-  adb root > /dev/null
-  adb wait-for-device
+  become_root
   adb shell am force-stop "$app"
   adb shell "rm -rf /data/local/tmp/db && mkdir /data/local/tmp/db && cp /data/data/$app/databases/library.db* /data/local/tmp/db/"
   local sql
