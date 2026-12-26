@@ -143,6 +143,27 @@ class BookScrollViewTest {
         assertEquals("The end was reached", content.length, last().end)
     }
 
+    /** Found by a slow emulator: the place was not saved and the piece not counted when the next part came in this very moment. */
+    @Test fun aMovementIsToldAlthoughAnotherPartComes() {
+        open(content.parts[1].start - 1)
+        val told = LinkedBlockingQueue<Boolean>()
+        main {
+            var before = 0
+            view.onRest = { _, moved ->
+                val now = (0 until view.childCount).count { view.getChildAt(it).translationZ > 0 }
+                if (before in 1 until now) {
+                    told += moved
+                } else {
+                    // The next question is on its way as soon as the last one is answered, so a part always comes in between.
+                    if (before == 0) view.flow(-20f)
+                    before = now
+                    view.tellPlace()
+                }
+            }
+        }
+        assertEquals("The first words after the next part has come tell about the movement", true, told.poll(20, TimeUnit.SECONDS))
+    }
+
     @Test fun aFingerHoldsATextThatFlows() {
         open(0)
         val page = last()
