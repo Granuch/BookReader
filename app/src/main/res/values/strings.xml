@@ -556,7 +556,7 @@
     <string name="news_point">• %1$s</string>
     <string name="update_no_news">GitHub did not tell what is new in this version. You can read it on the download page.</string>
     <string name="update_about">Tomesmith saves a backup first. It closes while Android installs the new version. Open it again afterwards.</string>
-    <string name="update_permission">Android has to know that Tomesmith may install apps. It is needed only once, and Tomesmith uses it only for its own new versions. Switch it on on the next page and come back here.</string>
+    <string name="update_permission">Android has to know that Tomesmith may install apps. It is needed only once, and Tomesmith uses it only for its own new versions. On the next page switch it on, then come back here.</string>
     <string name="update_permission_open">Open the page</string>
     <string name="update_permission_missing">This phone does not show the page. Look for “Install unknown apps” in its settings.</string>
     <string name="update_downloading">Downloading the new version…</string>
